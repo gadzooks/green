@@ -254,6 +254,12 @@ importers:
 
   packages/engine: {}
 
+  widget:
+    devDependencies:
+      '@types/scriptable-ios':
+        specifier: ^1.7.9
+        version: 1.7.9
+
 packages:
 
   '@apideck/better-ajv-errors@0.3.7':
@@ -1595,6 +1601,9 @@ packages:
 
   '@types/resolve@1.20.2':
     resolution: {integrity: sha512-60BCwRFOZCQhDncwQdxxeOEEkbc5dIMccYLwbxsS4TUNeVECQ/pBJ0j09mrHOl/JJvpRPGwO9SvE4nR2Nb/a4Q==}
+
+  '@types/scriptable-ios@1.7.9':
+    resolution: {integrity: sha512-adyPCwQA4G7jWBoGbj4iK3fHX1J6PnwsXMMB7kaEtJCYEuZLErRucahoYP76ksACvowdW6wgjOvOSqU5Eu6Ksg==}
 
   '@types/trusted-types@2.0.7':
     resolution: {integrity: sha512-ScaPdn1dQczgbl0QFTeTOmVHFULt394XJgOQNoyVhZ6r2vLnMLJfBPd53SB52T/3G36VI1/g2MZaX0cwDuXsfw==}
@@ -4200,6 +4209,8 @@ snapshots:
       csstype: 3.2.4
 
   '@types/resolve@1.20.2': {}
+
+  '@types/scriptable-ios@1.7.9': {}
 
   '@types/trusted-types@2.0.7': {}
 

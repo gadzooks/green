@@ -1,0 +1,13 @@
+{
+  "name": "@grow/widget",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p ."
+  },
+  "devDependencies": {
+    "@types/scriptable-ios": "^1.7.9"
+  }
+}
