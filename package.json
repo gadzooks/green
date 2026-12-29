@@ -1,0 +1,20 @@
+{
+  "name": "grow",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.23.0",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "art": "pnpm --filter @grow/art export",
+    "build": "pnpm art && pnpm --filter @grow/web build",
+    "dev": "pnpm --parallel --filter @grow/api --filter @grow/web dev",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck"
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}
