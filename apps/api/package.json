@@ -6,7 +6,7 @@
   "scripts": {
     "tokens": "node scripts/make-tokens.ts",
     "db:local": "wrangler d1 migrations apply DB --local",
-    "dev": "wrangler dev --port 8787",
+    "dev": "wrangler dev --port 8797",
     "test": "vitest run",
     "typecheck": "wrangler types > /dev/null && tsc -p ."
   },

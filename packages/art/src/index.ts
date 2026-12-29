@@ -91,7 +91,7 @@ export function renderTree(stage: number, cond: Condition): string {
 /** App icon: a sprout on a solid square, inset for maskable cropping. */
 export function renderIcon(): string {
   const art = renderTree(2, "thriving").replace("<svg ", '<svg x="35" y="30" width="130" height="130" ');
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" fill="#f3efe2"/>${art}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" fill="#bfe0ea"/>${art}</svg>`;
 }
 
 export const STAGES = CONFIG.stages.map((_, stage) => stage);
