@@ -34,7 +34,8 @@ These are defaults. Check current docs and free-tier limits before starting, and
 - API: Hono on Cloudflare Workers, with D1 (SQLite)
 - Web: React + Vite PWA, served by the same Worker so there is one origin and one deploy
 - iPhone widget: one Scriptable JS file
-- Watch: Monkey C, Connect IQ SDK, product ID `fr970` (confirm in the SDK Manager)
+- Worker tests: `@cloudflare/vitest-plugin`, the new name for `@cloudflare/vitest-pool-workers`
+- Watch: Monkey C, Connect IQ SDK 9.3.1, product ID `fr970` (confirmed in the installed SDK)
 
 ```
 apps/api/        Hono routes, D1 migrations
@@ -133,6 +134,8 @@ Also test: DST changes, day boundaries by timezone, a settings change mid-histor
 {"v":1,"stage":1,"cond":"thriving","health":90,"growth":45,"next":60,"asOf":1798351200}
 ```
 
+`next` is `null` at the last stage. `asOf` is Unix seconds.
+
 Ingest payload:
 
 ```json
@@ -153,11 +156,13 @@ Ingest payload:
 
 - One SVG generator, `(stage, condition) -> SVG`, giving 24 images. Original artwork.
 - A build script exports PNGs: one set served by the Worker for the widget, and one sized for the watch and bundled in the app.
+- Images are served as public static files at `/art/{stage}-{cond}.png`, with no token.
 - Use placeholder shapes until M3. Each stage and condition must be distinguishable at watch size, and not by color alone.
 
 ## Client notes
 
 **Scriptable widget**
+- API docs are at `https://scriptable.app/docs/`. The old `docs.scriptable.app` page links are dead.
 - iOS cannot show a PWA as a widget. Scriptable runs JS that builds a native one.
 - It does not draw SVG directly, so load the PNG.
 - iOS decides when widgets refresh. Set `refreshAfterDate`, but expect lag.
@@ -169,6 +174,7 @@ Ingest payload:
 - Background runs stop after 30 seconds and have very little memory. Keep that code minimal and annotate it `(:background)`.
 - Return data with `Background.exit`, save it to `Storage`, and draw from there. Never fetch while drawing.
 - Requests go through the paired phone, so offline is normal. Show the last state, with a small marker after 6 hours.
+- The `fr970` screen is 454x454. Memory limits are 128 KB for the watch face and 64 KB for its background service.
 - Load only the current tree image.
 - The display is AMOLED. Provide a low-power always-on view with few lit pixels to respect burn-in limits.
 - Editing settings on a sideloaded app is awkward. Put the API URL and read token in a gitignored resource file, with a committed example.
@@ -187,7 +193,7 @@ Finish and demo each one before starting the next.
 ### M0: Walking skeleton
 Prove every connection with placeholder art and one stored tree state.
 - [ ] Worker and D1 deployed over HTTPS with token auth
-- [ ] `/v1/tree` returns a row from the database
+- [x] `/v1/tree` returns a row from the database
 - [ ] PWA shows it and installs to the Home Screen
 - [ ] Scriptable widget shows it on the real iPhone
 - [ ] Watch face shows it in the simulator, then on the real watch
