@@ -49,10 +49,12 @@ function Grow({ token, onLeave }: { token: string; onLeave: (rejected: boolean) 
     if (saved.kind === "ok") setSettings(saved.data.settings);
     if (saved.kind === "forbidden") setSettings("view only");
     if (tree.kind !== "ok") return setProblem(tree.kind === "failed" ? tree.message : "No access");
+    // Without settings there is nothing to log with, so say why the buttons are missing.
+    const settingsProblem = saved.kind === "failed" ? `Can't load your settings. ${saved.message}` : null;
     const next = { tree: tree.data, fetchedAt: Date.now() };
     saveSnapshot(next);
     setSnapshot(next);
-    setProblem(null);
+    setProblem(settingsProblem);
   }, [api, token, onLeave]);
 
   useEffect(() => {

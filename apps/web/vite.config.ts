@@ -9,6 +9,9 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: "autoUpdate",
+      // Registered in src/update.ts. That also turns off the plugin's own takeover options,
+      // so they are set below.
+      injectRegister: false,
       manifest: {
         name: "Grow",
         short_name: "Grow",
@@ -23,6 +26,8 @@ export default defineConfig({
         ],
       },
       workbox: {
+        skipWaiting: true,
+        clientsClaim: true,
         // Includes the tree art, so the last state can be drawn offline.
         globPatterns: ["**/*.{js,css,html,png}"],
         // The API is never answered from the app shell.
