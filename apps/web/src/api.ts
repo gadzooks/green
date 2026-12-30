@@ -1,25 +1,69 @@
-import type { TreeState } from "@grow/engine";
+import type { Day, Settings, SettingsVersion, TreeState } from "@grow/engine";
 
-export type TreeResult =
-  | { kind: "ok"; tree: TreeState }
+export type Result<T> =
+  | { kind: "ok"; data: T }
   | { kind: "unauthorized" }
+  /** The token is valid but can only view the tree. */
+  | { kind: "forbidden" }
   | { kind: "failed"; message: string };
 
-/** Same characters the server accepts. Others would make fetch throw as if offline. */
-export const isTokenShaped = (token: string) => /^[A-Za-z0-9._~+/-]+=*$/.test(token);
-
-export async function fetchTree(token: string): Promise<TreeResult> {
+async function send<T>(method: string, path: string, token?: string, body?: unknown): Promise<Result<T>> {
   let res: Response;
   try {
-    res = await fetch("/v1/tree", { headers: { authorization: `Bearer ${token}` } });
+    res = await fetch(`/v1${path}`, {
+      method,
+      headers: token ? { authorization: `Bearer ${token}` } : {},
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
   } catch {
     return { kind: "failed", message: "Can't reach the server" };
   }
   if (res.status === 401) return { kind: "unauthorized" };
-  if (!res.ok) return { kind: "failed", message: `Server error ${res.status}` };
+  if (res.status === 403) return { kind: "forbidden" };
   try {
-    return { kind: "ok", tree: await res.json() };
+    const data = res.status === 204 ? undefined : await res.json();
+    if (res.ok) return { kind: "ok", data: data as T };
+    return { kind: "failed", message: (data as { error?: string }).error ?? `Server error ${res.status}` };
   } catch {
     return { kind: "failed", message: "The server sent an unreadable reply" };
   }
+}
+
+export interface Person {
+  id: number;
+  name: string;
+}
+export interface History {
+  days: Day[];
+  workouts: { id: number; date: string; minutes: number; type: string }[];
+  weights: { date: string; kg: number }[];
+}
+
+export const joinWithCode = (code: string) =>
+  send<{ readToken: string; writeToken: string }>("POST", "/join", undefined, { code });
+
+export const client = (token: string) => ({
+  tree: () => send<TreeState>("GET", "/tree", token),
+  me: () => send<{ name: string; owner: boolean }>("GET", "/me", token),
+  settings: () => send<{ settings: SettingsVersion | null }>("GET", "/settings", token),
+  saveSettings: (settings: Settings) => send<{ settings: SettingsVersion }>("PUT", "/settings", token, settings),
+  history: (from: string, to: string) => send<History>("GET", `/history?from=${from}&to=${to}`, token),
+  addWorkout: (workout: { start: string; minutes: number; type: string }) =>
+    send<{ id: number }>("POST", "/workouts", token, workout),
+  deleteWorkout: (id: number) => send<void>("DELETE", `/workouts/${id}`, token),
+  setCalories: (date: string, kcal: number) => send<void>("PUT", `/calories/${date}`, token, { kcal }),
+  setWeight: (date: string, kg: number) => send<void>("PUT", `/weight/${date}`, token, { kg }),
+  people: () => send<{ people: Person[] }>("GET", "/people", token),
+  invite: (who: { name: string } | { personId: number }) =>
+    send<{ code: string; name: string }>("POST", "/invites", token, who),
+});
+export type Client = ReturnType<typeof client>;
+
+/** What someone typed on the connect screen: a 12-character invite code or a token. */
+export function readCredential(input: string): { code: string } | { token: string } | null {
+  const value = input.trim();
+  const letters = value.replace(/[\s-]/g, "");
+  if (/^[A-Za-z0-9]{12}$/.test(letters)) return { code: letters };
+  // Only characters the server accepts. Others would make fetch throw as if offline.
+  return /^[A-Za-z0-9._~+/-]+=*$/.test(value) ? { token: value } : null;
 }

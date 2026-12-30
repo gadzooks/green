@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { age } from "../src/age.ts";
-import { fetchTree, isTokenShaped } from "../src/api.ts";
+import { client, readCredential } from "../src/api.ts";
+import { workoutStart } from "../src/LogButtons.tsx";
+import { fromKg, toKg } from "../src/units.ts";
 
 afterEach(() => vi.unstubAllGlobals());
 
-describe("fetchTree", () => {
+describe("the API client", () => {
   const stub = (impl: () => Promise<Response>) => {
     const fetch = vi.fn(impl);
     vi.stubGlobal("fetch", fetch);
@@ -12,27 +14,44 @@ describe("fetchTree", () => {
   };
 
   it("sends the token in a header, not the URL", async () => {
-    const tree = { v: 1 };
-    const fetch = stub(async () => Response.json(tree));
-    expect(await fetchTree("secret")).toEqual({ kind: "ok", tree });
-    expect(fetch).toHaveBeenCalledWith("/v1/tree", { headers: { authorization: "Bearer secret" } });
+    const fetch = stub(async () => Response.json({ v: 1 }));
+    expect(await client("secret").tree()).toEqual({ kind: "ok", data: { v: 1 } });
+    expect(fetch).toHaveBeenCalledWith("/v1/tree", { method: "GET", headers: { authorization: "Bearer secret" } });
   });
 
   it.each([
-    ["a rejected token", async () => new Response("{}", { status: 401 }), "unauthorized"],
-    ["a server error", async () => new Response("{}", { status: 500 }), "failed"],
-    ["a reply that isn't JSON", async () => new Response("<html>"), "failed"],
-    ["being offline", async () => { throw new TypeError("offline"); }, "failed"],
-  ])("handles %s", async (_, impl, kind) => {
+    ["a rejected token", async () => new Response("{}", { status: 401 }), { kind: "unauthorized" }],
+    ["a read token", async () => new Response("{}", { status: 403 }), { kind: "forbidden" }],
+    ["an explained error", async () => Response.json({ error: "kcal is wrong" }, { status: 400 }), { kind: "failed", message: "kcal is wrong" }],
+    ["a reply that isn't JSON", async () => new Response("<html>"), { kind: "failed" }],
+    ["an empty success", async () => new Response(null, { status: 204 }), { kind: "ok" }],
+    ["being offline", async () => { throw new TypeError("offline"); }, { kind: "failed" }],
+  ])("handles %s", async (_, impl, expected) => {
     stub(impl);
-    expect((await fetchTree("t")).kind).toBe(kind);
+    expect(await client("t").tree()).toMatchObject(expected);
   });
 });
 
-it.each([["aB3_-x", true], ["two words", false], ["“quoted”", false], ["", false]])(
-  "token shape of %j is %s", (value, ok) => {
-    expect(isTokenShaped(value)).toBe(ok);
-  });
+it.each([
+  ["ABCD-EFGH-JK23", { code: "ABCDEFGHJK23" }],
+  [" abcd efgh jk23 ", { code: "abcdefghjk23" }],
+  ["aB3_-x0123456789", { token: "aB3_-x0123456789" }],
+  ["two words", null], ["“quoted”", null], ["", null],
+])("reads %j as a code or token", (typed, expected) => {
+  expect(readCredential(typed)).toEqual(expected);
+});
+
+it("converts weights without drift", () => {
+  expect(fromKg(toKg(180.5, "lb"), "lb")).toBe(180.5);
+  expect(fromKg(toKg(80, "kg"), "kg")).toBe(80);
+  expect(fromKg(100, "lb")).toBe(220.5);
+});
+
+it("starts today's workout now and a past one around noon", () => {
+  const now = new Date("2026-06-05T09:08:07.006");
+  expect(workoutStart("2026-06-05", "2026-06-05", now)).toBe(now.toISOString());
+  expect(new Date(workoutStart("2026-06-03", "2026-06-05", now))).toEqual(new Date("2026-06-03T12:00:07.006"));
+});
 
 it.each([
   [30_000, "just now"],

@@ -1,8 +1,15 @@
 import { CONFIG } from "@grow/engine";
+import type { ReactNode } from "react";
 import { age } from "./age.ts";
 import type { Snapshot } from "./storage.ts";
 
-export function TreeView({ snapshot, problem }: { snapshot: Snapshot; problem: string | null }) {
+interface Props {
+  snapshot: Snapshot;
+  problem: string | null;
+  children?: ReactNode;
+}
+
+export function TreeView({ snapshot, problem, children }: Props) {
   const { stage, cond, health, growth, next } = snapshot.tree;
   const name = CONFIG.stages[stage]?.name ?? `stage ${stage}`;
   const nextName = CONFIG.stages[stage + 1]?.name;
@@ -20,6 +27,7 @@ export function TreeView({ snapshot, problem }: { snapshot: Snapshot; problem: s
         {problem && (
           <p role="status">{problem}. Showing your tree from {age(snapshot.fetchedAt, Date.now())}.</p>
         )}
+        {children}
       </section>
     </main>
   );
