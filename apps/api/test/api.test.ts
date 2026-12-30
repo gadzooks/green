@@ -1,0 +1,232 @@
+import { applyD1Migrations, reset } from "cloudflare:test";
+import { env, exports } from "cloudflare:workers";
+import { addDays, dateIn } from "@grow/engine";
+import { beforeEach, describe, expect, it } from "vitest";
+
+const OWNER = "test-write";
+const SETTINGS = {
+  calorieTarget: 2000, calorieTolerancePct: 10, weeklyWorkoutTarget: 3, minWorkoutMinutes: 20,
+  goalWeightKg: null, units: "lb", weekStartsOn: 1, timezone: "UTC",
+};
+const today = () => dateIn("UTC", Date.now());
+
+async function call(method: string, path: string, token?: string, body?: unknown) {
+  const res = await exports.default.fetch(`http://grow.test/v1${path}`, {
+    method,
+    headers: token ? { authorization: `Bearer ${token}` } : {},
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  const text = await res.text();
+  return { status: res.status, headers: res.headers, body: text ? JSON.parse(text) : null };
+}
+
+async function join(name: string) {
+  const { body } = await call("POST", "/invites", OWNER, { name });
+  return (await call("POST", "/join", undefined, { code: body.code })).body as { readToken: string; writeToken: string };
+}
+
+/** Puts a person's start in the past, which the API never allows. */
+const startOn = (date: string, personId = 1) =>
+  env.DB.prepare("INSERT INTO settings VALUES (?, ?, ?)").bind(personId, date, JSON.stringify(SETTINGS)).run();
+
+beforeEach(async () => {
+  await reset();
+  await applyD1Migrations(env.DB, env.TEST_MIGRATIONS);
+});
+
+describe("auth", () => {
+  it.each([
+    ["no token", undefined, 401], ["a wrong token", "Bearer nope", 401],
+    ["an empty token", "Bearer ", 400], ["the wrong scheme", "Basic test-read", 400],
+  ])("rejects %s", async (_, authorization, status) => {
+    const res = await exports.default.fetch("http://grow.test/v1/tree", { headers: authorization ? { authorization } : {} });
+    expect(res.status).toBe(status);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(await res.json()).toEqual({ error: expect.any(String) });
+  });
+
+  it("limits the read token to reading the tree", async () => {
+    expect((await call("GET", "/tree", "test-read")).status).toBe(200);
+    for (const [method, path] of [
+      ["GET", "/settings"], ["PUT", "/settings"], ["GET", "/history"], ["POST", "/workouts"], ["DELETE", "/workouts/1"],
+      ["PUT", `/calories/${today()}`], ["PUT", `/weight/${today()}`], ["GET", "/people"], ["POST", "/invites"],
+    ] as const) {
+      expect((await call(method, path, "test-read")).status, `${method} ${path}`).toBe(403);
+      expect((await call(method, path)).status, `${method} ${path}`).toBe(401);
+    }
+  });
+
+  it("returns JSON 404 for unknown routes and hides internal errors", async () => {
+    expect(await call("GET", "/nope", OWNER)).toMatchObject({ status: 404, body: { error: "Not found" } });
+    await env.DB.exec("DROP TABLE workouts");
+    expect(await call("GET", "/tree", OWNER)).toMatchObject({ status: 500, body: { error: "Internal error" } });
+  });
+});
+
+describe("the tree", () => {
+  it("is a seed before setup", async () => {
+    const { body } = await call("GET", "/tree", OWNER);
+    expect(body).toEqual({ v: 1, stage: 0, cond: "thriving", health: 80, growth: 0, next: 20, asOf: expect.any(Number) });
+  });
+
+  it("grows when a workout is logged and goes back when it is deleted", async () => {
+    await call("PUT", "/settings", OWNER, SETTINGS);
+    const { status, body } = await call("POST", "/workouts", OWNER, { start: new Date().toISOString(), minutes: "42" });
+    expect(status).toBe(201);
+    expect((await call("GET", "/tree", OWNER)).body).toMatchObject({ growth: 10, health: 85 });
+    expect((await call("DELETE", `/workouts/${body.id}`, OWNER)).status).toBe(204);
+    expect((await call("GET", "/tree", OWNER)).body).toMatchObject({ growth: 0, health: 80 });
+    expect((await call("DELETE", `/workouts/${body.id}`, OWNER)).status).toBe(404);
+  });
+
+  it("scores yesterday's calories, and clears them with zero", async () => {
+    const yesterday = addDays(today(), -1);
+    await startOn(yesterday);
+    await call("PUT", `/calories/${yesterday}`, OWNER, { kcal: 2000 });
+    expect((await call("GET", "/tree", OWNER)).body.growth).toBe(5);
+    await call("PUT", `/calories/${yesterday}`, OWNER, { kcal: 3000 });
+    expect((await call("GET", "/tree", OWNER)).body).toMatchObject({ growth: 0, health: 72 });
+    await call("PUT", `/calories/${yesterday}`, OWNER, { kcal: 0 });
+    expect((await call("GET", "/tree", OWNER)).body).toMatchObject({ growth: 0, health: 80 });
+  });
+
+  it("prefers a manual calorie total over a synced one", async () => {
+    const yesterday = addDays(today(), -1);
+    await startOn(yesterday);
+    await call("PUT", `/calories/${yesterday}`, OWNER, { kcal: 2000 });
+    await env.DB.prepare("INSERT INTO calories VALUES (1, ?, 'health', 9000)").bind(yesterday).run();
+    expect((await call("GET", "/tree", OWNER)).body.growth).toBe(5);
+  });
+});
+
+describe("settings", () => {
+  it("saves a version starting today, and keeps earlier ones", async () => {
+    expect((await call("GET", "/settings", OWNER)).body).toEqual({ settings: null });
+    await startOn("2026-01-05");
+    await call("PUT", "/settings", OWNER, { ...SETTINGS, calorieTarget: "1800" });
+    await call("PUT", "/settings", OWNER, { ...SETTINGS, calorieTarget: 1900 });
+    expect((await call("GET", "/settings", OWNER)).body.settings).toMatchObject({ calorieTarget: 1900, effectiveFrom: today() });
+    const { results } = await env.DB.prepare("SELECT effective_from FROM settings ORDER BY 1").all();
+    expect(results.map((r) => r.effective_from)).toEqual(["2026-01-05", today()]);
+  });
+
+  it.each([
+    ["calorieTarget", undefined], ["calorieTarget", "lots"], ["calorieTarget", ""], ["weeklyWorkoutTarget", 8],
+    ["weekStartsOn", 1.5], ["units", "stone"], ["timezone", "Mars/Base"], ["goalWeightKg", -1],
+  ])("names the bad field for %s = %j", async (field, value) => {
+    const { status, body } = await call("PUT", "/settings", OWNER, { ...SETTINGS, [field]: value });
+    expect(status).toBe(400);
+    expect(body.error).toContain(field);
+  });
+});
+
+describe("logging", () => {
+  it.each([
+    ["POST", "/workouts", { start: "2026-12-26T08:00:00", minutes: 30 }, "start"],
+    ["POST", "/workouts", { start: "2999-01-01T00:00:00Z", minutes: 30 }, "start"],
+    ["POST", "/workouts", { start: "2026-12-26T08:00:00-08:00", minutes: 0 }, "minutes"],
+    ["PUT", "/calories/2026-02-30", { kcal: 2000 }, "date"],
+    ["PUT", "/calories/2999-01-01", { kcal: 2000 }, "date"],
+    ["PUT", "/calories/2026-12-01", {}, "kcal"],
+    ["PUT", "/weight/2026-12-01", { kg: 5 }, "kg"],
+    ["PUT", "/weight/2026-12-01", [], "JSON object"],
+  ])("rejects %s %s %j", async (method, path, body, mention) => {
+    const res = await call(method, path, OWNER, body);
+    expect(res.status).toBe(400);
+    expect(res.body.error).toContain(mention);
+  });
+
+  it("returns days, workouts and weights in the range", async () => {
+    const [yesterday, day] = [addDays(today(), -1), today()];
+    await startOn(yesterday);
+    await call("POST", "/workouts", OWNER, { start: new Date().toISOString(), minutes: 30, type: "Run" });
+    await call("PUT", `/weight/${day}`, OWNER, { kg: 80 });
+    await call("PUT", `/weight/${day}`, OWNER, { kg: 79.5 });
+    const { body } = await call("GET", `/history?from=${day}&to=${day}`, OWNER);
+    expect(body.days).toEqual([expect.objectContaining({ date: day, workout: true, calories: "pending", growth: 10 })]);
+    expect(body.workouts).toEqual([expect.objectContaining({ date: day, type: "Run", minutes: 30, source: "manual" })]);
+    expect(body.weights).toEqual([{ date: day, kg: 79.5 }]);
+    expect((await call("GET", "/history?from=x&to=y", OWNER)).status).toBe(400);
+  });
+});
+
+describe("people", () => {
+  it("gives an invited person their own empty tree", async () => {
+    await call("PUT", "/settings", OWNER, SETTINGS);
+    await call("POST", "/workouts", OWNER, { start: new Date().toISOString(), minutes: 30 });
+    const sam = await join("Sam");
+    expect((await call("GET", "/me", sam.writeToken)).body).toEqual({ name: "Sam", owner: false });
+    expect((await call("GET", "/me", OWNER)).body).toEqual({ name: "Owner", owner: true });
+    expect((await call("GET", "/tree", sam.readToken)).body.growth).toBe(0);
+    expect((await call("GET", "/settings", sam.writeToken)).body).toEqual({ settings: null });
+    expect((await call("GET", "/settings", sam.readToken)).status).toBe(403);
+  });
+
+  it("keeps each person's logs apart", async () => {
+    const [sam, kim] = [await join("Sam"), await join("Kim")];
+    const start = new Date().toISOString();
+    const ids: number[] = [];
+    for (const { writeToken } of [sam, kim]) {
+      await call("PUT", "/settings", writeToken, SETTINGS);
+      ids.push((await call("POST", "/workouts", writeToken, { start, minutes: 30 })).body.id);
+    }
+    await call("PUT", `/weight/${today()}`, sam.writeToken, { kg: 80 });
+    expect((await call("DELETE", `/workouts/${ids[0]}`, kim.writeToken)).status).toBe(404);
+    expect((await call("DELETE", `/workouts/${ids[0]}`, OWNER)).status).toBe(404);
+    const history = (await call("GET", `/history?from=${today()}&to=${today()}`, kim.writeToken)).body;
+    expect(history.workouts.map((w: { id: number }) => w.id)).toEqual([ids[1]]);
+    expect(history.weights).toEqual([]);
+    expect((await call("GET", "/tree", sam.readToken)).body.growth).toBe(10);
+  });
+
+  it("lets only the owner invite people or list them", async () => {
+    const sam = await join("Sam");
+    expect((await call("POST", "/invites", sam.writeToken, { name: "Eve" })).status).toBe(403);
+    expect((await call("GET", "/people", sam.writeToken)).status).toBe(403);
+    expect((await call("GET", "/people", OWNER)).body).toEqual({ people: [{ id: 2, name: "Sam" }] });
+  });
+
+  it("accepts a code once, however it is typed", async () => {
+    const { body } = await call("POST", "/invites", OWNER, { name: "Sam" });
+    expect(body.code).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+    const typed = ` ${body.code.toLowerCase().replaceAll("-", " ")} `;
+    expect((await call("POST", "/join", undefined, { code: typed })).status).toBe(201);
+    expect((await call("POST", "/join", undefined, { code: body.code })).status).toBe(400);
+    expect((await call("GET", "/people", OWNER)).body.people).toHaveLength(1);
+  });
+
+  it("creates one person when a code is used twice at once", async () => {
+    const { body } = await call("POST", "/invites", OWNER, { name: "Sam" });
+    const tries = await Promise.all([1, 2, 3].map(() => call("POST", "/join", undefined, { code: body.code })));
+    expect(tries.map((t) => t.status).sort()).toEqual([201, 400, 400]);
+    expect((await call("GET", "/people", OWNER)).body.people).toHaveLength(1);
+  });
+
+  it("refuses wrong and expired codes", async () => {
+    expect((await call("POST", "/join", undefined, { code: "AAAA-AAAA-AAAA" })).status).toBe(400);
+    const { body } = await call("POST", "/invites", OWNER, { name: "Sam" });
+    await env.DB.exec("UPDATE invites SET expires_at = unixepoch() - 1");
+    expect((await call("POST", "/join", undefined, { code: body.code })).status).toBe(400);
+  });
+
+  it("replaces lost tokens without losing the tree", async () => {
+    const old = await join("Sam");
+    await call("PUT", "/settings", old.writeToken, SETTINGS);
+    await call("POST", "/workouts", old.writeToken, { start: new Date().toISOString(), minutes: 30 });
+    const { body } = await call("POST", "/invites", OWNER, { personId: 2 });
+    expect((await call("GET", "/tree", old.readToken)).status).toBe(200);
+    const fresh = (await call("POST", "/join", undefined, { code: body.code })).body;
+    expect((await call("GET", "/tree", old.readToken)).status).toBe(401);
+    expect((await call("GET", "/tree", old.writeToken)).status).toBe(401);
+    expect((await call("GET", "/tree", fresh.readToken)).body.growth).toBe(10);
+    expect((await call("POST", "/invites", OWNER, { personId: 99 })).status).toBe(404);
+    expect((await call("POST", "/invites", OWNER, { personId: 1 })).status).toBe(400);
+  });
+
+  it("stores no usable tokens or codes", async () => {
+    const { body } = await call("POST", "/invites", OWNER, { name: "Sam" });
+    const tokens = (await call("POST", "/join", undefined, { code: body.code })).body;
+    const dump = JSON.stringify([(await env.DB.prepare("SELECT * FROM people").all()).results, (await env.DB.prepare("SELECT * FROM invites").all()).results]);
+    for (const secret of [body.code, body.code.replaceAll("-", ""), tokens.readToken, tokens.writeToken]) expect(dump).not.toContain(secret);
+  });
+});

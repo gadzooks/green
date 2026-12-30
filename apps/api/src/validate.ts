@@ -1,0 +1,67 @@
+import { isDate, isTimezone, type Settings } from "@grow/engine";
+import { HTTPException } from "hono/http-exception";
+
+export type Body = Record<string, unknown>;
+
+export const fail = (status: 400 | 403 | 404, error: string): never => {
+  throw new HTTPException(status, { res: Response.json({ error }, { status }) });
+};
+
+export async function readBody(request: { json(): Promise<unknown> }): Promise<Body> {
+  const body = await request.json().catch(() => null);
+  if (typeof body !== "object" || body === null || Array.isArray(body)) return fail(400, "Send a JSON object");
+  return body as Body;
+}
+
+/** Accepts numbers sent as text, because iOS Shortcuts often does that. */
+export function number(body: Body, field: string, min: number, max: number, whole = false): number {
+  const raw = body[field];
+  const value = typeof raw === "string" && raw.trim() !== "" ? Number(raw) : raw;
+  if (typeof value !== "number" || !(value >= min && value <= max) || (whole && !Number.isInteger(value))) {
+    return fail(400, `${field} must be a ${whole ? "whole " : ""}number from ${min} to ${max}`);
+  }
+  return value;
+}
+
+export function text(body: Body, field: string, max: number): string {
+  const value = body[field];
+  if (typeof value !== "string" || !value.trim() || value.trim().length > max) {
+    return fail(400, `${field} must be text of 1 to ${max} characters`);
+  }
+  return value.trim();
+}
+
+export function date(value: unknown, field: string): string {
+  return isDate(value) ? value : fail(400, `${field} must be a date like 2026-12-26`);
+}
+
+/** A date that has started somewhere in the world. The furthest timezone is UTC+14. */
+export function loggableDate(value: unknown, now: number): string {
+  const day = date(value, "date");
+  return Date.parse(day) <= now + 14 * 3_600_000 ? day : fail(400, "date can't be in the future");
+}
+
+export function instant(body: Body, field: string, now: number): number {
+  const value = body[field];
+  const hasZone = typeof value === "string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d.*(Z|[+-]\d\d:?\d\d)$/.test(value);
+  const ms = hasZone ? Date.parse(value) : NaN;
+  if (Number.isNaN(ms)) return fail(400, `${field} must be a time with a timezone, like 2026-12-26T08:00:00-08:00`);
+  return ms <= now + 10 * 60_000 ? ms : fail(400, `${field} can't be in the future`);
+}
+
+export function settings(body: Body): Settings {
+  const units = body.units;
+  if (units !== "lb" && units !== "kg") return fail(400, "units must be lb or kg");
+  const timezone = text(body, "timezone", 64);
+  if (!isTimezone(timezone)) return fail(400, "timezone must be an IANA name like America/Los_Angeles");
+  return {
+    calorieTarget: number(body, "calorieTarget", 500, 10000, true),
+    calorieTolerancePct: number(body, "calorieTolerancePct", 0, 50, true),
+    weeklyWorkoutTarget: number(body, "weeklyWorkoutTarget", 0, 7, true),
+    minWorkoutMinutes: number(body, "minWorkoutMinutes", 1, 600, true),
+    goalWeightKg: body.goalWeightKg == null ? null : number(body, "goalWeightKg", 20, 500),
+    units,
+    weekStartsOn: number(body, "weekStartsOn", 0, 6, true),
+    timezone,
+  };
+}
