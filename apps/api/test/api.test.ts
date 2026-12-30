@@ -50,6 +50,7 @@ describe("auth", () => {
     for (const [method, path] of [
       ["GET", "/settings"], ["PUT", "/settings"], ["GET", "/history"], ["POST", "/workouts"], ["DELETE", "/workouts/1"],
       ["PUT", `/calories/${today()}`], ["PUT", `/weight/${today()}`], ["GET", "/people"], ["POST", "/invites"],
+      ["POST", "/ingest/health"],
     ] as const) {
       expect((await call(method, path, "test-read")).status, `${method} ${path}`).toBe(403);
       expect((await call(method, path)).status, `${method} ${path}`).toBe(401);
@@ -147,6 +148,74 @@ describe("logging", () => {
     expect(body.workouts).toEqual([expect.objectContaining({ date: day, type: "Run", minutes: 30, source: "manual" })]);
     expect(body.weights).toEqual([{ date: day, kg: 79.5 }]);
     expect((await call("GET", "/history?from=x&to=y", OWNER)).status).toBe(400);
+  });
+});
+
+describe("health ingest", () => {
+  const ingest = (body: unknown, token = OWNER) => call("POST", "/ingest/health", token, body);
+  const rows = async (table: string) => (await env.DB.prepare(`SELECT * FROM ${table}`).all()).results;
+
+  it("changes nothing when the same data is sent again", async () => {
+    const yesterday = addDays(today(), -1);
+    await startOn(yesterday);
+    const body = {
+      calories: [{ date: yesterday, kcal: "1950" }],
+      workouts: [{ start: `${yesterday}T08:00:00Z`, minutes: "42.5", type: "Running" }],
+    };
+    expect(await ingest(body)).toMatchObject({ status: 200, body: { calories: 1, workouts: 1 } });
+    const before = [await rows("calories"), await rows("workouts")];
+    const tree = (await call("GET", "/tree", OWNER)).body;
+    expect(tree).toMatchObject({ growth: 15, health: 90 });
+    await ingest(body);
+    expect([await rows("calories"), await rows("workouts")]).toEqual(before);
+    expect((await call("GET", "/tree", OWNER)).body).toMatchObject({ growth: 15, health: 90 });
+  });
+
+  it("recognizes a workout sent with a different timezone offset", async () => {
+    await ingest({ workouts: [{ start: "2026-12-26T08:00:00-08:00", minutes: 42 }] });
+    await ingest({ workouts: [{ start: "2026-12-26T16:00:00Z", minutes: 45 }] });
+    expect(await rows("workouts")).toEqual([expect.objectContaining({ minutes: 45, type: "Workout", source: "health" })]);
+  });
+
+  it("replaces a day's total instead of adding to it", async () => {
+    await ingest({ calories: [{ date: "2026-12-26", kcal: 900 }] });
+    await ingest({ calories: [{ date: "2026-12-26", kcal: 2100 }] });
+    expect(await rows("calories")).toEqual([expect.objectContaining({ kcal: 2100 })]);
+  });
+
+  it("leaves a manual total in charge", async () => {
+    const yesterday = addDays(today(), -1);
+    await startOn(yesterday);
+    await call("PUT", `/calories/${yesterday}`, OWNER, { kcal: 2000 });
+    await ingest({ calories: [{ date: yesterday, kcal: 9000 }] });
+    expect((await call("GET", "/tree", OWNER)).body.growth).toBe(5);
+  });
+
+  it("treats missing or zero calories as not logged, and accepts empty requests", async () => {
+    const calories = [0, "0", "", null, undefined].map((kcal) => ({ date: "2026-12-26", kcal }));
+    expect((await ingest({ calories })).body).toEqual({ calories: 0, workouts: 0 });
+    expect((await ingest({})).status).toBe(200);
+  });
+
+  it.each([
+    [{ calories: [{ date: "2026-12-26", kcal: 1 }, { date: "26/12/2026", kcal: 1950 }] }, "calories[1].date"],
+    [{ calories: [{ date: "2026-12-26", kcal: "lots" }] }, "calories[0].kcal"],
+    [{ workouts: [{ start: "yesterday", minutes: 30 }] }, "workouts[0].start"],
+    [{ workouts: [{ start: "2026-12-26T08:00:00Z", minutes: "42:10" }] }, "workouts[0].minutes"],
+    [{ workouts: ["run"] }, "workouts[0]"],
+    [{ calories: "1950" }, "calories must be a list"],
+    [{ calories: Array(101).fill({}) }, "at most 100"],
+  ])("names the problem and saves nothing for %j", async (body, mention) => {
+    const res = await ingest(body);
+    expect(res.status).toBe(400);
+    expect(res.body.error).toContain(mention);
+    expect([...await rows("calories"), ...await rows("workouts")]).toEqual([]);
+  });
+
+  it("saves only to the person whose token was used", async () => {
+    const sam = await join("Sam");
+    await ingest({ workouts: [{ start: "2026-12-26T08:00:00Z", minutes: 30 }] }, sam.writeToken);
+    expect(await rows("workouts")).toEqual([expect.objectContaining({ person_id: 2 })]);
   });
 });
 

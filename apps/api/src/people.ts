@@ -26,7 +26,7 @@ people.post("/invites", signedIn, canWrite, isOwner, async (c) => {
   if (body.personId === undefined) {
     name = text(body, "name", 40);
   } else {
-    personId = number(body, "personId", OWNER_ID + 1, Number.MAX_SAFE_INTEGER, true);
+    personId = number(body, "personId", OWNER_ID + 1, Number.MAX_SAFE_INTEGER, { whole: true });
     const person = await c.env.DB.prepare("SELECT name FROM people WHERE id = ?").bind(personId).first<{ name: string }>();
     name = person?.name ?? fail(404, "No such person");
   }
