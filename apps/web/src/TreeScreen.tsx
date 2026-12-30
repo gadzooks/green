@@ -1,13 +1,14 @@
 import { AT, sizeFor, stageName } from "@grow/art";
-import { CONFIG, type Progress, type SettingsVersion } from "@grow/engine";
+import { CONFIG, conditionFor, type Progress, type SettingsVersion, stageFor } from "@grow/engine";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { age } from "./age.ts";
 import type { Client } from "./api.ts";
 import { LogButtons } from "./LogButtons.tsx";
+import { FOLLOW_MS, Slider } from "./Slider.tsx";
 import type { Snapshot } from "./storage.ts";
 import { Thumbnail, TreeCanvas } from "./TreeCanvas.tsx";
 import { TreePicker } from "./TreePicker.tsx";
-import { nextStep, weightSummary } from "./words.ts";
+import { leafSummary, nextStep, weightSummary } from "./words.ts";
 
 const GROW_MS = 1600;
 const PREVIEW_MS = 5000;
@@ -28,17 +29,23 @@ interface Props {
 }
 
 export function TreeScreen({ api, snapshot, settings, progress, problem, news, onChanged, onPick, onOpen, children }: Props) {
-  const { growth, health, stage, cond, next } = snapshot.tree;
+  const { growth, health, stage, next } = snapshot.tree;
+  // Temporary, for the beta: the sliders show a made-up tree. Nothing here is saved.
+  const [trial, setTrial] = useState<{ growth: number; health: number } | null>(null);
+  const shown = trial ?? { growth, health };
+  const shownStage = stageFor(shown.growth);
   // The picker answers at once, without waiting for the server.
   const { tree, season } = settings ?? snapshot.tree;
   const [previewing, setPreviewing] = useState(false);
   const top = useRef<HTMLElement>(null);
   const journey = useRef<HTMLOListElement>(null);
-  const name = `${stageName(tree, stage)}, ${cond}`;
+  const name = `${stageName(tree, shownStage)}, ${conditionFor(shown.health)}`;
 
   const toTop = () => top.current?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   useEffect(() => {
-    if (news) toTop();
+    if (!news) return;
+    setTrial(null);
+    toTop();
   }, [news]);
   useEffect(() => {
     // Open the strip at the current stage, with the one before it peeking in.
@@ -58,9 +65,9 @@ export function TreeScreen({ api, snapshot, settings, progress, problem, news, o
         <TreeCanvas
           tree={tree}
           season={season}
-          growth={previewing ? 1 : sizeFor(growth)}
-          health={previewing ? 1 : health / 100}
-          duration={previewing ? PREVIEW_MS : GROW_MS}
+          growth={previewing ? 1 : sizeFor(shown.growth)}
+          health={previewing ? 1 : shown.health / 100}
+          duration={previewing ? PREVIEW_MS : trial ? FOLLOW_MS : GROW_MS}
           label={previewing ? `Preview: ${stageName(tree, AT.length - 1)}, fully grown` : name}
         />
         <p className="news" role="status">{previewing ? `Your ${CONFIG.stages.at(-1)}th workout` : news}</p>
@@ -69,17 +76,37 @@ export function TreeScreen({ api, snapshot, settings, progress, problem, news, o
       <div className="panel">
         <header>
           <h1>{name}</h1>
-          <p>{nextStep({ ...snapshot.tree, tree })}</p>
+          <p>{nextStep({ ...snapshot.tree, tree, stage: shownStage, growth: shown.growth, next: CONFIG.stages[shownStage + 1] ?? null })}</p>
         </header>
         {problem && <p className="problem" role="status">{problem}. Showing your tree from {age(snapshot.fetchedAt, Date.now())}.</p>}
 
         <div className="measures">
-          <Measure label="Workouts" value={growth} max={next ?? growth} detail={next === null ? `${growth}` : `${growth} of ${next}`} />
-          {settings && <WeightMeasure settings={settings} progress={progress} onSetGoal={() => onOpen("settings")} />}
+          <Slider
+            label="Workouts"
+            min={0}
+            max={Math.max(CONFIG.stages.at(-1)!, growth)}
+            value={shown.growth}
+            detail={trial || next === null ? `${shown.growth}` : `${growth} of ${next}`}
+            onChange={(value) => setTrial({ ...shown, growth: value })}
+          />
+          {settings && <Slider
+            label="Weight loss"
+            kind="weight"
+            min={CONFIG.weight.minHealth}
+            max={CONFIG.weight.goalHealth}
+            value={shown.health}
+            detail={trial ? leafSummary(shown.health) : weightDetail(settings, progress)}
+            onChange={(value) => setTrial({ ...shown, health: value })}
+          />}
+          <div className="trial">
+            <p className="note">{trial ? "Just trying it out. Nothing is saved." : "Drag the sliders to try out your tree."}</p>
+            {trial && <button className="quiet" onClick={() => setTrial(null)}>Back to my tree</button>}
+          </div>
+          {settings?.goalWeightKg === null && <button className="quiet" onClick={() => onOpen("settings")}>Set a goal weight</button>}
           {progress && <Week {...progress.week} />}
         </div>
 
-        {settings && <LogButtons api={api} settings={settings} onSaved={onChanged} />}
+        {settings && <LogButtons api={api} settings={settings} onSaved={() => { setTrial(null); onChanged(); }} />}
 
         <section>
           <h2>The way up</h2>
@@ -115,27 +142,9 @@ export function TreeScreen({ api, snapshot, settings, progress, problem, news, o
   );
 }
 
-function Measure({ label, value, max, detail, kind }: { label: string; value: number; max: number; detail: string; kind?: "weight" }) {
-  return (
-    <div className="measure">
-      <span>{label}</span>
-      <span>{detail}</span>
-      <progress className={kind} aria-label={label} aria-valuetext={detail} value={value} max={max || 1} />
-    </div>
-  );
-}
-
-function WeightMeasure({ settings, progress, onSetGoal }: { settings: SettingsVersion; progress: Progress | null; onSetGoal: () => void }) {
-  if (settings.goalWeightKg === null) {
-    return (
-      <div className="measure">
-        <span>Weight loss</span>
-        <button className="quiet" onClick={onSetGoal}>Set a goal weight</button>
-      </div>
-    );
-  }
-  if (!progress?.weight) return <Measure label="Weight loss" kind="weight" value={0} max={1} detail="Weigh in to start" />;
-  return <Measure label="Weight loss" kind="weight" {...weightSummary(progress.weight, settings.units)} />;
+function weightDetail(settings: SettingsVersion, progress: Progress | null): string {
+  if (settings.goalWeightKg === null) return "No goal yet";
+  return progress?.weight ? weightSummary(progress.weight, settings.units).detail : "Weigh in to start";
 }
 
 function Week({ done, target }: Progress["week"]) {

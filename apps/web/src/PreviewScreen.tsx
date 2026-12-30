@@ -1,12 +1,10 @@
 import { sizeFor, stageName } from "@grow/art";
 import { CONFIG, conditionFor, type Season, stageFor, type TreeKind, type TreeState } from "@grow/engine";
 import { useState } from "react";
+import { FOLLOW_MS, Slider } from "./Slider.tsx";
 import { TreeCanvas } from "./TreeCanvas.tsx";
 import { TreePicker } from "./TreePicker.tsx";
 import { leafSummary } from "./words.ts";
-
-/** Short enough to follow a finger on a slider. */
-const FOLLOW_MS = 250;
 
 interface Props {
   /** Where the sliders start: the real tree. */
@@ -43,25 +41,5 @@ export function PreviewScreen({ start, onBack }: Props) {
         </nav>
       </div>
     </main>
-  );
-}
-
-interface SliderProps {
-  label: string;
-  min: number;
-  max: number;
-  value: number;
-  detail: string;
-  kind?: "weight";
-  onChange: (value: number) => void;
-}
-
-function Slider({ label, min, max, value, detail, kind, onChange }: SliderProps) {
-  return (
-    <label className="measure">
-      <span>{label}</span>
-      <span>{detail}</span>
-      <input type="range" className={kind} aria-label={label} aria-valuetext={detail} min={min} max={max} value={value} onChange={(e) => onChange(Number(e.target.value))} />
-    </label>
   );
 }

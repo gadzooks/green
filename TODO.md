@@ -21,3 +21,4 @@ Saved 2026-12-30. Milestones are in `CLAUDE.md`. This is what's waiting, in sugg
 - [ ] Stop a synced workout from coming back after it is deleted in Grow.
 - [ ] Sync weight from Apple Health, so weigh-ins don't need typing.
 - [ ] M3: history, streaks, weight trend, data export. The always-on watch view is already built.
+- [ ] After the beta: turn the sliders on the main screen back into progress bars, and reset both owner tokens (the write token was shown in chat on 2026-12-30).
