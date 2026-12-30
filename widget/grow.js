@@ -7,8 +7,8 @@ const REFRESH_MINUTES = 15;
 const TIMEOUT_SECONDS = 10;
 
 const files = FileManager.local();
-const statePath = files.joinPath(files.documentsDirectory(), "grow-state.json");
-const imagePath = files.joinPath(files.documentsDirectory(), "grow-tree.png");
+const statePath = files.joinPath(files.documentsDirectory(), "grow-state-2.json");
+const imagePath = files.joinPath(files.documentsDirectory(), "grow-tree-2.jpg");
 
 const isSetUp = () => Keychain.contains(URL_KEY) && Keychain.contains(TOKEN_KEY);
 
@@ -54,7 +54,7 @@ async function fetchTree() {
   if (status === 401) throw new Error("Token rejected");
   if (status !== 200) throw new Error(`Server error ${status}`);
 
-  const imageRequest = new Request(`${base}/art/${tree.stage}-${tree.cond}.png`);
+  const imageRequest = new Request(`${base}/art/${tree.tree}-${tree.season}-${tree.stage}-${tree.cond}.jpg`);
   imageRequest.timeoutInterval = TIMEOUT_SECONDS;
   const image = await imageRequest.loadImage();
 
@@ -84,16 +84,17 @@ function ageOf(fetchedAt) {
 /** @param {ListWidget} widget @param {string} text @param {number} size */
 function addLine(widget, text, size) {
   const line = widget.addText(text);
-  line.font = Font.mediumRoundedSystemFont(size);
-  line.textColor = new Color("#17323b");
+  line.font = Font.semiboldRoundedSystemFont(size);
+  line.textColor = new Color("#f5f2e0");
+  line.shadowColor = new Color("#000000", 0.7);
+  line.shadowRadius = 3;
   line.minimumScaleFactor = 0.7;
-  line.centerAlignText();
 }
 
 async function buildWidget() {
   const widget = new ListWidget();
-  widget.backgroundColor = new Color("#bfe0ea");
-  widget.setPadding(8, 8, 8, 8);
+  widget.backgroundColor = new Color("#0d1f17");
+  widget.setPadding(12, 14, 12, 14);
   widget.refreshAfterDate = new Date(Date.now() + REFRESH_MINUTES * 60000);
   if (!isSetUp()) {
     addLine(widget, "Open Scriptable and run this script to connect", 13);
@@ -116,9 +117,11 @@ async function buildWidget() {
     note = `${rejected ? "Token rejected, " : ""}${ageOf(cached.fetchedAt)}`;
   }
 
-  const picture = widget.addImage(shown.image);
-  picture.centerAlignImage();
-  addLine(widget, `Health ${shown.tree.health}`, 13);
+  // The picture fills the widget, with the words along the bottom.
+  widget.backgroundImage = shown.image;
+  widget.addSpacer();
+  const { growth, next } = shown.tree;
+  addLine(widget, next === null ? `${growth} workouts` : `${growth} of ${next} workouts`, 14);
   if (note) addLine(widget, note, 11);
   return widget;
 }

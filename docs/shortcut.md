@@ -51,5 +51,6 @@ Health data can't be read while the phone is locked, so don't use a fixed time. 
 
 ## Good to know
 
+- Calories are records only. Workouts are what grow the tree.
 - Calories you type into Grow override synced ones for that day.
 - A synced workout deleted in Grow comes back at the next sync if it is less than 7 days old.

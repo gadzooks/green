@@ -39,7 +39,7 @@ class GrowView extends WatchUi.WatchFace {
     private function drawFull(dc as Dc, time as String) as Void {
         var centerX = dc.getWidth() / 2;
         var height = dc.getHeight();
-        drawText(dc, centerX, height * 17 / 100, Graphics.FONT_NUMBER_MEDIUM, time, Graphics.COLOR_WHITE);
+        drawText(dc, centerX, height * 13 / 100, Graphics.FONT_NUMBER_MILD, time, Graphics.COLOR_WHITE);
 
         var tree = Storage.getValue(KEY_TREE);
         var fetchedAt = Storage.getValue(KEY_FETCHED_AT);
@@ -50,19 +50,19 @@ class GrowView extends WatchUi.WatchFace {
             return;
         }
 
-        var id = treePicture(tree["stage"], tree["cond"]);
+        var id = treePicture(tree["tree"], tree["stage"], tree["cond"]);
         if (id != null && !id.equals(_pictureId)) {
             _picture = WatchUi.loadResource(id) as BitmapReference or BitmapResource;
             _pictureId = id;
         }
         if (id != null && _picture != null) {
-            dc.drawBitmap(centerX - _picture.getWidth() / 2, height * 27 / 100, _picture);
+            dc.drawBitmap(centerX - _picture.getWidth() / 2, height * 24 / 100, _picture);
         }
 
-        drawText(dc, centerX, height * 85 / 100, Graphics.FONT_TINY, "Health " + tree["health"], Graphics.COLOR_WHITE);
+        drawText(dc, centerX, height * 88 / 100, Graphics.FONT_TINY, tree["growth"] + " workouts", Graphics.COLOR_WHITE);
         var stale = staleText(fetchedAt, Time.now().value());
         if (stale != null) {
-            drawText(dc, centerX, height * 93 / 100, Graphics.FONT_XTINY, stale, Graphics.COLOR_LT_GRAY);
+            drawText(dc, centerX, height * 95 / 100, Graphics.FONT_XTINY, stale, Graphics.COLOR_LT_GRAY);
         }
     }
 

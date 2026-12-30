@@ -3,10 +3,13 @@ import Toybox.Test;
 
 (:test)
 function picksAPictureForEveryState(logger as Logger) as Boolean {
-    var conditions = ["thriving", "okay", "drooping", "wilted"];
-    for (var stage = 0; stage < 6; stage++) {
-        for (var i = 0; i < conditions.size(); i++) {
-            Test.assert(treePicture(stage, conditions[i]) != null);
+    var trees = ["sequoia", "rainforest", "oak", "cypress"];
+    var conditions = ["flourishing", "thriving", "thirsty", "wilting"];
+    for (var tree = 0; tree < trees.size(); tree++) {
+        for (var stage = 0; stage < 7; stage++) {
+            for (var i = 0; i < conditions.size(); i++) {
+                Test.assert(treePicture(trees[tree], stage, conditions[i]) != null);
+            }
         }
     }
     return true;
@@ -14,10 +17,11 @@ function picksAPictureForEveryState(logger as Logger) as Boolean {
 
 (:test)
 function survivesUnknownStates(logger as Logger) as Boolean {
-    Test.assert(treePicture(6, "okay") == null);
-    Test.assert(treePicture(-1, "okay") == null);
-    Test.assert(treePicture(1, "singing") == null);
-    Test.assert(treePicture(null, null) == null);
+    Test.assert(treePicture("oak", 7, "thriving") == null);
+    Test.assert(treePicture("oak", -1, "thriving") == null);
+    Test.assert(treePicture("oak", 1, "singing") == null);
+    Test.assert(treePicture("bonsai", 1, "thriving") == null);
+    Test.assert(treePicture(null, null, null) == null);
     return true;
 }
 

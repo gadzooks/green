@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 const source = readFileSync(new URL("../grow.js", import.meta.url), "utf8");
 const AsyncFunction = (async () => {}).constructor;
 
-const TREE = { v: 1, stage: 1, cond: "thriving", health: 90, growth: 45, next: 60, asOf: 1798351200 };
+const TREE = { v: 1, tree: "oak", season: "home", stage: 1, cond: "thriving", health: 80, growth: 4, next: 6, asOf: 1798351200 };
 const CONNECTED = { "grow.url": "https://grow.test", "grow.readToken": "secret" };
 
 function phone({ keychain = {}, inWidget = true, answers = [] } = {}) {
@@ -26,10 +26,10 @@ function phone({ keychain = {}, inWidget = true, answers = [] } = {}) {
     }
   }
   class ListWidget {
-    texts = []; images = [];
+    texts = [];
+    addSpacer() {}
     setPadding() {}
-    addText(text) { this.texts.push(text); return { centerAlignText() {} }; }
-    addImage(image) { this.images.push(image); return { centerAlignImage() {} }; }
+    addText(text) { this.texts.push(text); return {}; }
     async presentSmall() { p.widget = this; }
   }
   class Alert {
@@ -41,7 +41,7 @@ function phone({ keychain = {}, inWidget = true, answers = [] } = {}) {
   const globals = {
     Request, ListWidget, Alert,
     Color: class {},
-    Font: { mediumRoundedSystemFont: () => ({}) },
+    Font: { semiboldRoundedSystemFont: () => ({}) },
     config: { runsInWidget: inWidget },
     Script: { setWidget: (w) => { p.widget = w; }, complete: () => { p.completed = true; } },
     Keychain: {
@@ -70,8 +70,8 @@ describe("on the Home Screen", () => {
   it("shows the tree and opens the PWA when tapped", async () => {
     const p = phone({ keychain: CONNECTED });
     const widget = await p.run();
-    expect(widget.images).toEqual(["image:https://grow.test/art/1-thriving.png"]);
-    expect(widget.texts).toEqual(["Health 90"]);
+    expect(widget.backgroundImage).toBe("image:https://grow.test/art/oak-home-1-thriving.jpg");
+    expect(widget.texts).toEqual(["4 of 6 workouts"]);
     expect(widget.url).toBe("https://grow.test");
     const minutes = (widget.refreshAfterDate - Date.now()) / 60000;
     expect(minutes).toBeGreaterThan(14);
@@ -83,29 +83,29 @@ describe("on the Home Screen", () => {
     await p.run();
     expect(p.requests.map((r) => [r.url, r.headers])).toEqual([
       ["https://grow.test/v1/tree", { Authorization: "Bearer secret" }],
-      ["https://grow.test/art/1-thriving.png", {}],
+      ["https://grow.test/art/oak-home-1-thriving.jpg", {}],
     ]);
   });
 
   it("falls back to the cached tree with its age when offline", async () => {
     const p = phone({ keychain: CONNECTED });
     await p.run();
-    const cached = JSON.parse(p.files.get("/docs/grow-state.json"));
-    p.files.set("/docs/grow-state.json", JSON.stringify({ ...cached, fetchedAt: Date.now() - 3 * 3600_000 }));
+    const cached = JSON.parse(p.files.get("/docs/grow-state-2.json"));
+    p.files.set("/docs/grow-state-2.json", JSON.stringify({ ...cached, fetchedAt: Date.now() - 3 * 3600_000 }));
     p.server.offline = true;
     const widget = await p.run();
-    expect(widget.images).toHaveLength(1);
-    expect(widget.texts).toEqual(["Health 90", "3 h old"]);
+    expect(widget.backgroundImage).toBeTruthy();
+    expect(widget.texts).toEqual(["4 of 6 workouts", "3 h old"]);
   });
 
   it("keeps the cached state and picture together when only the new picture fails", async () => {
     const p = phone({ keychain: CONNECTED });
     await p.run();
-    p.server.tree = { ...TREE, stage: 2, health: 40, cond: "drooping" };
+    p.server.tree = { ...TREE, stage: 2, health: 40, cond: "wilting" };
     p.server.imageFails = true;
     const widget = await p.run();
-    expect(widget.images).toEqual(["image:https://grow.test/art/1-thriving.png"]);
-    expect(widget.texts).toEqual(["Health 90", "0 min old"]);
+    expect(widget.backgroundImage).toBe("image:https://grow.test/art/oak-home-1-thriving.jpg");
+    expect(widget.texts).toEqual(["4 of 6 workouts", "0 min old"]);
   });
 
   it("says so when offline with nothing cached", async () => {
@@ -121,7 +121,7 @@ describe("on the Home Screen", () => {
     p.server.status = 200;
     await p.run();
     p.server.status = 401;
-    expect((await p.run()).texts).toEqual(["Health 90", "Token rejected, 0 min old"]);
+    expect((await p.run()).texts).toEqual(["4 of 6 workouts", "Token rejected, 0 min old"]);
   });
 
   it("asks for setup without prompting or fetching", async () => {
@@ -137,7 +137,7 @@ describe("in the Scriptable app", () => {
     const p = phone({ inWidget: false, answers: [{ choice: 0, fields: [" https://grow.test/ ", " secret "] }] });
     const widget = await p.run();
     expect(Object.fromEntries(p.keychain)).toEqual(CONNECTED);
-    expect(widget.images).toHaveLength(1);
+    expect(widget.backgroundImage).toBeTruthy();
   });
 
   it.each([["http://grow.test", "secret"], ["grow.test", "secret"], ["https://grow.test", " "]])(
