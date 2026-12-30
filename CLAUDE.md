@@ -1,6 +1,6 @@
 # Grow: a tree that tracks workouts and calories
 
-A single-user app. Workouts and on-target eating grow a tree from a seed. Misses make it droop, and it can always recover. The same tree appears in a React PWA, an iPhone Home Screen widget and a Garmin Forerunner 970 watch face.
+A small private app: the owner and people they invite, each with a separate tree. Workouts and on-target eating grow a tree from a seed. Misses make it droop, and it can always recover. The same tree appears in a React PWA, an iPhone Home Screen widget and a Garmin Forerunner 970 watch face.
 
 The owner is a senior software engineer. Be direct, and skip the basics except for Monkey C and iOS Shortcuts.
 
@@ -11,7 +11,7 @@ The owner is a senior software engineer. Be direct, and skip the basics except f
 3. **The server owns the tree.** Clients only draw what `/v1/tree` returns. No game rules in clients.
 4. **Targets are settings, not constants.**
 
-Not in v1: multiple users, social features, native Swift, App Store or Connect IQ store release, food database, barcode scanning.
+Not in v1: open sign-up, social features (nobody sees another person's tree), native Swift, App Store or Connect IQ store release, food database, barcode scanning.
 
 ## Architecture
 
@@ -62,6 +62,7 @@ All editable in the PWA. First run asks for the ones marked required.
 | `weekStartsOn` | Monday |
 | `timezone` (IANA) | from browser, required |
 
+- `goalWeight` is stored in kg as `goalWeightKg`. `weekStartsOn` is stored as 0 (Sunday) to 6.
 - Settings are versioned by `effectiveFrom` date. Changing a target today must not rescore past days.
 - Current weight is a dated log entry, not a setting. "Current" means the latest entry. Store kg and convert for display.
 - Show a non-blocking warning for a calorie target below 1,200, suggesting a check with a clinician. Keep the threshold in one constant.
@@ -88,6 +89,7 @@ Two separate values:
 - Workouts score immediately, at most one per day. Beyond `weeklyWorkoutTarget + 2` days in a week they score nothing, so overtraining earns no extra.
 - Calories score only after the day ends in the user's timezone. Today is shown as pending.
 - A week settles after its last day ends. A partial first week has no shortfall penalty.
+- The tree starts on the date of the first settings version. Earlier logs are kept but never score.
 - Order within a day: workout, calories, then the week-end shortfall.
 - Rest days are never penalized individually.
 - Weight never affects the tree, because daily weight is noisy. Show it as a trend.
@@ -123,10 +125,13 @@ Also test: DST changes, day boundaries by timezone, a settings change mid-histor
 | `GET /v1/tree` | read | State for all clients |
 | `GET /v1/history?from&to` | write | Logs and daily scores |
 | `GET`, `PUT /v1/settings` | write | Settings |
-| `POST`, `DELETE /v1/workouts` | write | Manual workouts |
+| `POST /v1/workouts`, `DELETE /v1/workouts/:id` | write | Manual workouts |
 | `PUT /v1/calories/:date` | write | Manual daily total |
 | `PUT /v1/weight/:date` | write | Weight entry |
 | `POST /v1/ingest/health` | write | Shortcut sync |
+| `GET /v1/me` | read | Name, and whether this is the owner |
+| `POST /v1/join` | none | Trade an invite code for tokens |
+| `GET /v1/people`, `POST /v1/invites` | owner's write | List people, create codes |
 
 `/v1/tree` must stay tiny, because the watch parses it in a memory-limited background process:
 
@@ -150,7 +155,9 @@ Ingest payload:
 - Treat missing or zero calories as not logged.
 - Shortcuts often sends numbers as strings, so coerce and validate them. Return a clear error naming the bad field.
 
-**Auth:** two random bearer tokens stored as Worker secrets. The read token goes on the widget and watch, and the write token goes in the PWA and Shortcut. The write token can also read. Never put tokens in URLs, logs or git.
+**People:** every log and setting belongs to one person, and every query is filtered by the person the token identifies. The owner is person 1, whose tokens are Worker secrets. Everyone else joins with a one-time invite code that expires after 7 days, and only SHA-256 hashes of their tokens and codes are stored. A replacement code for an existing person issues new tokens and stops the old ones when it is used. The app tells people that the owner runs the server and could read their data.
+
+**Auth:** each person has two random bearer tokens. The read token goes on the widget and watch, and the write token goes in the PWA and Shortcut. The write token can also read. Never put tokens in URLs, logs or git.
 
 ## Art
 
@@ -188,7 +195,7 @@ Ingest payload:
 
 ## Milestones
 
-Finish and demo each one before starting the next.
+Finish and demo each one before starting the next. Exception, decided 2026-12-30: M1 comes before the M0 watch face, so the app is usable sooner.
 
 ### M0: Walking skeleton
 Prove every connection with placeholder art and one stored tree state.
@@ -202,6 +209,7 @@ Prove every connection with placeholder art and one stored tree state.
 
 ### M1: Real game loop
 - [ ] Engine passes the fixture and edge cases above
+- [ ] Invite codes and separate trees
 - [ ] First-run setup and settings screen
 - [ ] Manual logging for workouts, calories and weight
 - [ ] `/v1/tree` computed from logs
