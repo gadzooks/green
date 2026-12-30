@@ -1,41 +1,63 @@
-/** Writes the images the Worker serves as static files, and the ones built into the watch app. */
-import { mkdirSync, writeFileSync } from "node:fs";
-import { Resvg } from "@resvg/resvg-js";
-import { artName, CONDITIONS, renderIcon, renderTree, STAGES } from "../src/index.ts";
+/** Writes the pictures the Worker serves as static files, and the ones built into the watch app. */
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { CONFIG, SEASONS, TREE_KINDS } from "@grow/engine";
+import { createCanvas } from "@napi-rs/canvas";
+import { AT, draw, type DrawOptions, PICTURE_HEALTH, useCanvas } from "../src/index.ts";
 
-const TREE_SIZE = 512;
+const TREE_SIZE = 480;
 const ICON_SIZES = [180, 192, 512];
 /** A bit over half of the 454 px watch screen. */
-const WATCH_TREE_SIZE = 250;
+const WATCH_TREE_SIZE = 270;
 const WATCH_ICON_SIZE = 65;
 
-const publicDir = new URL("../../../apps/web/public/", import.meta.url);
-const artDir = new URL("art/", publicDir);
-const iconDir = new URL("icons/", publicDir);
-mkdirSync(artDir, { recursive: true });
-mkdirSync(iconDir, { recursive: true });
-const watchDir = new URL("../../../garmin/resources/generated/", import.meta.url);
-mkdirSync(watchDir, { recursive: true });
+useCanvas(createCanvas);
 
-const png = (svg: string, width: number) =>
-  new Resvg(svg, { fitTo: { mode: "width", value: width } }).render().asPng();
+const folder = (path: string) => {
+  const url = new URL(`../../../${path}/`, import.meta.url);
+  rmSync(url, { recursive: true, force: true });
+  mkdirSync(url, { recursive: true });
+  return url;
+};
 
-for (const stage of STAGES) {
-  for (const cond of CONDITIONS) {
-    writeFileSync(new URL(artName(stage, cond), artDir), png(renderTree(stage, cond), TREE_SIZE));
-  }
+function picture(size: number, options: DrawOptions) {
+  const canvas = createCanvas(size, size);
+  draw(canvas, options);
+  return canvas;
 }
-for (const size of ICON_SIZES) {
-  writeFileSync(new URL(`${size}.png`, iconDir), png(renderIcon(), size));
-}
+
+const art = folder("apps/web/public/art");
+const watch = folder("garmin/resources/generated");
 const watchBitmaps = [`<bitmap id="LauncherIcon" filename="icon.png"/>`];
-writeFileSync(new URL("icon.png", watchDir), png(renderIcon(), WATCH_ICON_SIZE));
-for (const stage of STAGES) {
-  for (const cond of CONDITIONS) {
-    writeFileSync(new URL(artName(stage, cond), watchDir), png(renderTree(stage, cond), WATCH_TREE_SIZE));
-    watchBitmaps.push(`<bitmap id="tree_${stage}_${cond}" filename="${artName(stage, cond)}" packingFormat="png"/>`);
+let count = 0;
+
+for (const tree of TREE_KINDS) {
+  for (const season of SEASONS) {
+    AT.forEach((growth, stage) => {
+      for (const { name } of CONFIG.conditions) {
+        const options = { tree, season, growth, health: PICTURE_HEALTH[name] };
+        writeFileSync(new URL(`${tree}-${season}-${stage}-${name}.jpg`, art), picture(TREE_SIZE, options).toBuffer("image/jpeg", 82));
+        count += 1;
+        if (season !== "home") continue;
+
+        // The watch screen is black, so its pictures are round.
+        const round = createCanvas(WATCH_TREE_SIZE, WATCH_TREE_SIZE);
+        const c = round.getContext("2d");
+        c.fillRect(0, 0, WATCH_TREE_SIZE, WATCH_TREE_SIZE);
+        c.beginPath();
+        c.arc(WATCH_TREE_SIZE / 2, WATCH_TREE_SIZE / 2, WATCH_TREE_SIZE / 2, 0, Math.PI * 2);
+        c.clip();
+        c.drawImage(picture(WATCH_TREE_SIZE, options), 0, 0);
+        const id = `${tree}_${stage}_${name}`;
+        writeFileSync(new URL(`${id}.jpg`, watch), round.toBuffer("image/jpeg", 85));
+        watchBitmaps.push(`<bitmap id="${id}" filename="${id}.jpg" packingFormat="jpg"/>`);
+      }
+    });
   }
 }
-writeFileSync(new URL("drawables.xml", watchDir), `<drawables>\n${watchBitmaps.join("\n")}\n</drawables>\n`);
 
-console.log(`Wrote ${STAGES.length * CONDITIONS.length} trees and ${ICON_SIZES.length} icons`);
+const icon = (size: number) => picture(size, { tree: "oak", season: "home", growth: 1, health: 1 }).toBuffer("image/png");
+const icons = folder("apps/web/public/icons");
+for (const size of ICON_SIZES) writeFileSync(new URL(`${size}.png`, icons), icon(size));
+writeFileSync(new URL("icon.png", watch), icon(WATCH_ICON_SIZE));
+writeFileSync(new URL("drawables.xml", watch), `<drawables>\n${watchBitmaps.join("\n")}\n</drawables>\n`);
+console.log(`Wrote ${count} pictures, ${watchBitmaps.length - 1} for the watch`);
