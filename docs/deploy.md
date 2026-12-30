@@ -20,10 +20,12 @@ pnpm wrangler d1 execute DB --local --command "UPDATE tree_state SET growth = 30
 
 ## First deploy
 
+Already done: Grow runs at https://grow.karwande.workers.dev. These steps are for starting over.
+
 Run these from `apps/api`, after `pnpm build`.
 
 1. `pnpm wrangler login`
-2. `pnpm wrangler d1 create grow`, then copy the printed ID over the zeros in `wrangler.jsonc`
+2. `pnpm wrangler d1 create grow`, then set `database_id` in `wrangler.jsonc` to the printed ID. Run `pnpm db:local` again, because local data is stored per ID
 3. `pnpm wrangler d1 migrations apply DB --remote`
 4. `pnpm tokens production`, which writes `.dev.vars.production` (gitignored)
 5. `pnpm wrangler deploy --secrets-file .dev.vars.production`

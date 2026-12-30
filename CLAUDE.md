@@ -192,7 +192,7 @@ Finish and demo each one before starting the next.
 
 ### M0: Walking skeleton
 Prove every connection with placeholder art and one stored tree state.
-- [ ] Worker and D1 deployed over HTTPS with token auth
+- [x] Worker and D1 deployed over HTTPS with token auth (https://grow.karwande.workers.dev)
 - [x] `/v1/tree` returns a row from the database
 - [ ] PWA shows it and installs to the Home Screen
 - [ ] Scriptable widget shows it on the real iPhone

@@ -13,8 +13,7 @@
     {
       "binding": "DB",
       "database_name": "grow",
-      // Replaced with the real ID at deploy time. Local development ignores it.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "a6222240-49e5-4c72-9799-b85905bdd2a0",
       "migrations_dir": "migrations"
     }
   ],
