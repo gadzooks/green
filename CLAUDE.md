@@ -195,6 +195,8 @@ Ingest payload:
 
 ## Milestones
 
+Open items and pending decisions are in `TODO.md`.
+
 Finish and demo each one before starting the next. Exception, decided 2026-12-30: M1 comes before the M0 watch face, so the app is usable sooner.
 
 ### M0: Walking skeleton
@@ -203,7 +205,8 @@ Prove every connection with placeholder art and one stored tree state.
 - [x] `/v1/tree` returns a row from the database
 - [ ] PWA shows it and installs to the Home Screen
 - [ ] Scriptable widget shows it on the real iPhone
-- [ ] Watch face shows it in the simulator, then on the real watch
+- [x] Watch face shows it in the simulator
+- [ ] Watch face shows it on the real watch
 
 **Done when:** changing the database row changes all three screens.
 
