@@ -4,7 +4,7 @@ import { age } from "../src/age.ts";
 import { client, readCredential } from "../src/api.ts";
 import { workoutStart } from "../src/LogButtons.tsx";
 import { fromKg, toKg } from "../src/units.ts";
-import { newsFrom, nextStep, weightSummary } from "../src/words.ts";
+import { leafSummary, newsFrom, nextStep, weightSummary } from "../src/words.ts";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -96,3 +96,6 @@ it.each([
   expect(summary.detail).toBe(detail);
   expect(summary.value / summary.max).toBeCloseTo(share);
 });
+
+it.each([[25, "Above starting weight"], [75, "At starting weight"], [80, "20% of the way to goal"], [100, "At goal weight"]])(
+  "explains leaf health %i as %s", (health, words) => expect(leafSummary(health)).toBe(words));

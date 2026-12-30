@@ -55,7 +55,12 @@ export function TreeCanvas({ tree, season, growth, health, label, duration }: Pr
     };
     frame = requestAnimationFrame(step);
 
-    const resized = new ResizeObserver(() => paint(false));
+    // It also reports once at the start, when the step above already paints.
+    let started = false;
+    const resized = new ResizeObserver(() => {
+      if (started) paint(false);
+      started = true;
+    });
     resized.observe(box);
     return () => {
       cancelAnimationFrame(frame);

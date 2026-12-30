@@ -15,10 +15,11 @@ interface Props {
   settings: Settings | null;
   onSaved: () => void;
   onBack: () => void;
+  onPreview: () => void;
   onLeave: () => void;
 }
 
-export function SettingsScreen({ api, settings, onSaved, onBack, onLeave }: Props) {
+export function SettingsScreen({ api, settings, onSaved, onBack, onPreview, onLeave }: Props) {
   const [owner, setOwner] = useState(false);
   const [confirming, setConfirming] = useState(false);
   useEffect(() => {
@@ -30,6 +31,13 @@ export function SettingsScreen({ api, settings, onSaved, onBack, onLeave }: Prop
       {settings && <button className="quiet" onClick={onBack}>Back to your tree</button>}
       <h1>{settings ? "Settings" : "Choose your tree"}</h1>
       <SettingsForm api={api} settings={settings} onSaved={onSaved} />
+      {settings && (
+        <section>
+          <h2>Try out your tree</h2>
+          <p>Use sliders to see how it looks with more workouts and weight loss.</p>
+          <button className="secondary" onClick={onPreview}>Preview growth</button>
+        </section>
+      )}
       {settings && <ReadToken />}
       {settings && owner && <People api={api} />}
       {settings && (

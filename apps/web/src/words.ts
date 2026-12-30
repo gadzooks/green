@@ -1,5 +1,5 @@
 import { stageName } from "@grow/art";
-import type { Progress, TreeState } from "@grow/engine";
+import { CONFIG, type Progress, type TreeState } from "@grow/engine";
 import { fromKg } from "./units.ts";
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -23,6 +23,15 @@ export function newsFrom(before: TreeState, after: TreeState): string | null {
   if (after.growth > before.growth) return `Your tree grew. ${nextStep(after)}.`;
   if (after.health > before.health) return "Your leaves are filling in.";
   return null;
+}
+
+/** What a leaf health value means in terms of weight. */
+export function leafSummary(health: number): string {
+  const { startHealth, goalHealth } = CONFIG.weight;
+  if (health < startHealth) return "Above starting weight";
+  if (health === startHealth) return "At starting weight";
+  if (health >= goalHealth) return "At goal weight";
+  return `${Math.round(((health - startHealth) / (goalHealth - startHealth)) * 100)}% of the way to goal`;
 }
 
 export interface WeightSummary {
