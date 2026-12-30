@@ -51,7 +51,7 @@ export function instant(body: Body, field: string, now: number, at = ""): number
   return ms <= now + 10 * 60_000 ? ms : fail(400, `${at}${field} can't be in the future`);
 }
 
-function oneOf<T extends string>(body: Body, field: string, choices: readonly T[], fallback: T): T {
+export function oneOf<T extends string>(body: Body, field: string, choices: readonly T[], fallback?: T): T {
   const value = body[field] ?? fallback;
   return choices.find((c) => c === value) ?? fail(400, `${field} must be one of: ${choices.join(", ")}`);
 }

@@ -51,7 +51,7 @@ describe("auth", () => {
     for (const [method, path] of [
       ["GET", "/settings"], ["PUT", "/settings"], ["GET", "/progress"], ["GET", "/history"], ["POST", "/workouts"], ["DELETE", "/workouts/1"],
       ["PUT", `/calories/${today()}`], ["PUT", `/weight/${today()}`], ["GET", "/people"], ["POST", "/invites"],
-      ["POST", "/ingest/health"],
+      ["POST", "/ingest/health"], ["GET", "/forest"], ["PUT", "/forest"],
     ] as const) {
       expect((await call(method, path, "test-read")).status, `${method} ${path}`).toBe(403);
       expect((await call(method, path)).status, `${method} ${path}`).toBe(401);
@@ -327,5 +327,48 @@ describe("people", () => {
     const tokens = (await call("POST", "/join", undefined, { code: body.code })).body;
     const dump = JSON.stringify([(await env.DB.prepare("SELECT * FROM people").all()).results, (await env.DB.prepare("SELECT * FROM invites").all()).results]);
     for (const secret of [body.code, body.code.replaceAll("-", ""), tokens.readToken, tokens.writeToken]) expect(dump).not.toContain(secret);
+  });
+});
+
+describe("the family forest", () => {
+  const share = (token: string, name: string, sharing: string) => call("PUT", "/forest", token, { name, sharing });
+
+  it("shares nothing until someone joins, and only with other members", async () => {
+    const [sam, kim] = [await join("Sam"), await join("Kim")];
+    expect((await call("GET", "/forest", sam.writeToken)).body).toEqual({ name: "Sam", sharing: "none", trees: [] });
+    await share(sam.writeToken, "Sam", "growth");
+    expect((await call("GET", "/forest", kim.writeToken)).body.trees).toEqual([]);
+    expect((await call("GET", "/forest", sam.writeToken)).body.trees).toHaveLength(1);
+    await share(kim.writeToken, "Kim", "leaves");
+    expect((await call("GET", "/forest", kim.writeToken)).body.trees.map((t: { name: string; you: boolean }) => [t.name, t.you])).toEqual([["Sam", false], ["Kim", true]]);
+    await share(sam.writeToken, "Sam", "none");
+    expect((await call("GET", "/forest", kim.writeToken)).body.trees).toHaveLength(1);
+  });
+
+  it("matches each person's own tree, and hides leaves unless they are shared", async () => {
+    const sam = await join("Sam");
+    await startOn(addDays(today(), -20));
+    await startOn(addDays(today(), -20), 2);
+    for (const [token, name, sharing] of [[OWNER, "Alex", "growth"], [sam.writeToken, "Sam", "leaves"]] as const) {
+      await call("PUT", "/settings", token, { ...SETTINGS, goalWeightKg: 90 });
+      await call("PUT", `/weight/${addDays(today(), -14)}`, token, { kg: 100 });
+      await call("PUT", `/weight/${today()}`, token, { kg: 98 });
+      await share(token, name, sharing);
+    }
+    await call("POST", "/workouts", sam.writeToken, { start: new Date().toISOString(), minutes: 30 });
+    const own = (await call("GET", "/tree", sam.writeToken)).body;
+    expect(own.health).toBeGreaterThan(75);
+    const { trees } = (await call("GET", "/forest", OWNER)).body;
+    // The exact shape, so nothing private is ever added by accident.
+    expect(trees).toEqual([
+      { id: 1, name: "Alex", you: true, tree: "sequoia", season: "home", stage: 0, growth: 0, health: null },
+      { id: 2, name: "Sam", you: false, tree: "sequoia", season: "home", stage: own.stage, growth: 1, health: own.health },
+    ]);
+  });
+
+  it("rejects a missing name or an unknown choice", async () => {
+    expect(await share(OWNER, " ", "growth")).toMatchObject({ status: 400, body: { error: expect.stringContaining("name") } });
+    expect(await share(OWNER, "Alex", "everything")).toMatchObject({ status: 400, body: { error: expect.stringContaining("sharing") } });
+    expect((await call("PUT", "/forest", OWNER, { name: "Alex" })).status).toBe(400);
   });
 });

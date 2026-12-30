@@ -2,6 +2,7 @@ import { computeTree } from "@grow/engine";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { type App, signedIn } from "./auth.ts";
+import { forest } from "./forest.ts";
 import { ingest } from "./ingest.ts";
 import { logs } from "./logs.ts";
 import { people } from "./people.ts";
@@ -21,6 +22,7 @@ app.get("/v1/tree", signedIn, async (c) => {
 app.route("/v1", people);
 app.route("/v1", logs);
 app.route("/v1", ingest);
+app.route("/v1", forest);
 
 app.notFound((c) => c.json({ error: "Not found" }, 404));
 

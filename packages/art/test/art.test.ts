@@ -1,7 +1,7 @@
 import { CONFIG, TREE_KINDS } from "@grow/engine";
 import { createCanvas } from "@napi-rs/canvas";
 import { beforeAll, expect, it } from "vitest";
-import { AT, draw, PICTURE_HEALTH, sizeFor, stageName, useCanvas } from "../src/index.ts";
+import { AT, draw, drawForest, forestSpots, PICTURE_HEALTH, sizeFor, stageName, useCanvas } from "../src/index.ts";
 
 beforeAll(() => useCanvas(createCanvas));
 
@@ -27,4 +27,15 @@ it.each(TREE_KINDS)("draws a different %s for every stage and condition", (tree)
     return canvas.toBuffer("image/png").toString("base64");
   }));
   expect(new Set(pictures).size).toBe(28);
+});
+
+it("draws a forest that changes with any one tree", () => {
+  const picture = (last: number) => {
+    const canvas = createCanvas(300, 200);
+    const trees = TREE_KINDS.map((tree, i) => ({ tree, growth: i === 3 ? last : 0.5, health: 1 }));
+    drawForest(canvas, { tree: "oak", season: "home", trees });
+    return canvas.toBuffer("image/png").toString("base64");
+  };
+  expect(picture(0.5)).not.toBe(picture(1));
+  expect(forestSpots(5).every(({ x }) => x > 0 && x < 1)).toBe(true);
 });

@@ -252,8 +252,8 @@ export function draw(cv, o = {}) {
   c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1;
   /* the camera pulls back as the tree grows */
   const z = lerp(1.45, 1, Math.pow(g, .6));
-  c.drawImage(backdrop(P, T.kind, W, H, gy), cx - cx * z, gy - gy * z, W * z, H * z);
-  if (h < 1) { c.fillStyle = `rgba(74,72,70,${(1 - h) * .42})`; c.fillRect(0, 0, W, H); }
+  if (o.bare) c.clearRect(0, 0, W, H); else c.drawImage(backdrop(P, T.kind, W, H, gy), cx - cx * z, gy - gy * z, W * z, H * z);
+  if (h < 1 && !o.bare) { c.fillStyle = `rgba(74,72,70,${(1 - h) * .42})`; c.fillRect(0, 0, W, H); }
 
   const layers = [[], [], [], []], clumps = [];
   const bark = P.bark.map((k, i) => mix(['#4b6a2c', '#7c9a45', '#bcd07c'][i], k, ease(.12, .4, g)));
@@ -292,7 +292,7 @@ export function draw(cv, o = {}) {
   const D = css(bark[0]), M = css(bark[1]), L = css(bark[2]);
   for (let d = 3; d > 0; d--) for (const p of layers[d]) { ribbon(c, p, -1, 1, D); if (p[0].w > .8) { ribbon(c, p, -1, .3, M); if (d < 3) ribbon(c, p, -.88, -.4, css(bark[2], .75)); } }
 
-  c.drawImage(ground(P, W, H, gy), 0, 0);
+  if (!o.bare) c.drawImage(ground(P, W, H, gy), 0, 0);
   /* contact shadow */
   const shw = u * lerp(.25, T.shade, g) + B * .06; c.save(); c.translate(cx + shw * .22, gy + H * .017); c.scale(1, .1); let sh = c.createRadialGradient(0, 0, 0, 0, 0, shw); sh.addColorStop(0, css(P.snow ? '#26346a' : '#04120c', .62)); sh.addColorStop(1, css(P.snow ? '#26346a' : '#04120c', 0)); c.fillStyle = sh; c.fillRect(-shw, -shw, shw * 2, shw * 2); c.restore();
 
@@ -335,6 +335,8 @@ export function draw(cv, o = {}) {
     if (at === 1 && g > .1) leaf(c, q.x, q.y, -Math.PI / 2 + .1 + droop * 3, l * .7, ramp(S.pal, .9), S.pal[4], lk);
   }
 
+  if (o.bare) return;
+
   /* undergrowth shrinks away as the camera pulls back, so the tree reads as huge */
   const k = lerp(1.7, T.under, Math.pow(g, .55));
   for (const [x, y, s] of [[-.62, .02, .3], [-.42, .06, .16], [.5, .03, .26], [.74, .07, .34], [-.95, .06, .36], [1.15, .05, .3], [-1.5, .06, .3], [1.7, .08, .36], [-2.1, .07, .34]]) { const im = plantSprite(T.kind, P, h, Math.round(s * 100) % 3), q = B * s * k * 3; c.drawImage(im, cx + x * B * k * 1.35 - q / 2, gy + H * y * Math.max(.6, k) - q * .75, q, q); }
@@ -345,4 +347,21 @@ export function draw(cv, o = {}) {
 
   c.drawImage(framing(P, T.kind, W, H), 0, 0);
   sh = c.createRadialGradient(W * .38, H * .28, 0, W * .38, H * .28, Math.max(W, H) * .5); sh.addColorStop(0, css(P.glow, .24 * h)); sh.addColorStop(1, css(P.glow, 0)); c.globalCompositeOperation = 'screen'; c.fillStyle = sh; c.fillRect(0, 0, W, H); c.globalCompositeOperation = 'source-over';
+}
+
+/* ---------- the family forest ---------- */
+/* every other tree stands a little further back */
+export const forestSpots = count => Array.from({ length: count }, (_, i) => i % 2 ? { x: (i + .5) / count, y: .845, scale: .82 } : { x: (i + .5) / count, y: .9, scale: 1 });
+
+export function drawForest(cv, { tree, season, trees }) {
+  const T = TREES[tree] || TREES.rainforest, P = look(T, season), W = cv.width, H = cv.height, c = cv.getContext('2d'), gy = H * .83;
+  c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1;
+  c.drawImage(backdrop(P, T.kind, W, H, gy), 0, 0); c.drawImage(ground(P, W, H, gy), 0, 0);
+  const spots = forestSpots(trees.length), one = canvas(Math.min(H, W / trees.length * 1.7), H * .95);
+  for (const i of [...spots.keys()].sort((a, b) => spots[a].y - spots[b].y)) {
+    const { x, y, scale } = spots[i], w = one.width * scale, h = one.height * scale;
+    draw(one, { ...trees[i], season, bare: true });
+    c.drawImage(one, x * W - w / 2, y * H - h * .83, w, h);
+  }
+  c.drawImage(framing(P, T.kind, W, H), 0, 0);
 }

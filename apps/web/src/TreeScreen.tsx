@@ -20,7 +20,7 @@ interface Props {
   problem: string | null;
   news: string | null;
   onChanged: () => void;
-  onOpen: (screen: Place | "days") => void;
+  onOpen: (screen: Place | "days" | "forest") => void;
 }
 
 export function TreeScreen({ api, snapshot, settings, progress, problem, news, onChanged, onOpen }: Props) {
@@ -58,7 +58,12 @@ export function TreeScreen({ api, snapshot, settings, progress, problem, news, o
           {progress && <Week {...progress.week} />}
         </div>
 
-        {settings && <button className="quiet back" onClick={() => onOpen("days")}>Recent days</button>}
+        {settings && (
+          <div className="row">
+            <button className="secondary" onClick={() => onOpen("forest")}>Family forest</button>
+            <button className="secondary" onClick={() => onOpen("days")}>Recent days</button>
+          </div>
+        )}
       </div>
     </main>
   );

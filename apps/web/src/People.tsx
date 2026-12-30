@@ -32,7 +32,7 @@ export function People({ api }: { api: Client }) {
 
   return (
     <>
-      <p>Everyone you invite grows their own tree. They can't see yours or each other's.</p>
+      <p>Everyone you invite grows their own tree. Nobody sees anyone else's unless they both join the family forest.</p>
       <form onSubmit={submit}>
         <label>Name<input name="name" maxLength={40} autoComplete="off" required /></label>
         <button className="secondary">Create invite code</button>

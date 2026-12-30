@@ -1,6 +1,6 @@
 # Grow: a tree that tracks workouts and calories
 
-A small private app: the owner and people they invite, each with a separate tree. Workouts grow a tree from a seed, and weight loss fills out its leaves. It can always recover. The same tree appears in a React PWA, an iPhone Home Screen widget and a Garmin Forerunner 970 watch face.
+A small private app: the owner and people they invite, each with a separate tree. Family members can choose to show theirs in a shared forest. Workouts grow a tree from a seed, and weight loss fills out its leaves. It can always recover. The same tree appears in a React PWA, an iPhone Home Screen widget and a Garmin Forerunner 970 watch face.
 
 The owner is a senior software engineer. Be direct, and skip the basics except for Monkey C and iOS Shortcuts.
 
@@ -11,7 +11,7 @@ The owner is a senior software engineer. Be direct, and skip the basics except f
 3. **The server owns the tree.** Clients only draw what `/v1/tree` returns. No game rules in clients.
 4. **Targets are settings, not constants.**
 
-Not in v1: open sign-up, social features (nobody sees another person's tree), native Swift, App Store or Connect IQ store release, food database, barcode scanning.
+Not in v1: open sign-up, social features beyond the opt-in family forest, native Swift, App Store or Connect IQ store release, food database, barcode scanning.
 
 ## Architecture
 
@@ -127,6 +127,7 @@ Also test: DST changes, day boundaries by timezone, a settings change mid-histor
 | `POST /v1/ingest/health` | write | Shortcut sync |
 | `GET /v1/me` | read | Name, and whether this is the owner |
 | `POST /v1/join` | none | Trade an invite code for tokens |
+| `GET`, `PUT /v1/forest` | write | Members' trees, and your forest name and sharing |
 | `GET /v1/people`, `POST /v1/invites` | owner's write | List people, create codes |
 
 `/v1/tree` must stay tiny, because the watch parses it in a memory-limited background process:
@@ -152,6 +153,8 @@ Ingest payload:
 - Shortcuts often sends numbers as strings, so coerce and validate them. Return a clear error naming the bad field.
 
 **People:** every log and setting belongs to one person, and every query is filtered by the person the token identifies. The owner is person 1, whose tokens are Worker secrets. Everyone else joins with a one-time invite code that expires after 7 days, and only SHA-256 hashes of their tokens and codes are stored. A replacement code for an existing person issues new tokens and stops the old ones when it is used. The app tells people that the owner runs the server and could read their data.
+
+**Family forest** (added 2026-12-30): `people.sharing` is `none` by default, `growth`, or `leaves`. Only members see members. `/v1/forest` is the one query that crosses people. It returns name, tree, season, stage and growth, and leaf health only for `leaves`, because leaf health hints at weight. Never add weights, goals, calories or workout details.
 
 **Auth:** each person has two random bearer tokens. The read token goes on the widget and watch, and the write token goes in the PWA and Shortcut. The write token can also read. Never put tokens in URLs, logs or git.
 

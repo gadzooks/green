@@ -2,6 +2,7 @@ import type { Progress, SettingsVersion } from "@grow/engine";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { client } from "./api.ts";
 import { Connect } from "./Connect.tsx";
+import { ForestScreen } from "./ForestScreen.tsx";
 import { LookScreen } from "./LookScreen.tsx";
 import type { Place } from "./Menu.tsx";
 import { People } from "./People.tsx";
@@ -46,7 +47,7 @@ type SettingsState = SettingsVersion | null | undefined | "view only";
 
 function Grow({ token, onLeave }: { token: string; onLeave: (rejected: boolean) => void }) {
   const api = useMemo(() => client(token), [token]);
-  const [screen, setScreen] = useState<"tree" | "days" | Place>("tree");
+  const [screen, setScreen] = useState<"tree" | "days" | "forest" | Place>("tree");
   const [snapshot, setSnapshot] = useState(loadSnapshot);
   const [settings, setSettings] = useState<SettingsState>();
   const [progress, setProgress] = useState<Progress | null>(null);
@@ -131,6 +132,7 @@ function Grow({ token, onLeave }: { token: string; onLeave: (rejected: boolean) 
     );
   }
   if (screen === "days" && editable) return <RecentDays api={api} settings={editable} onChanged={refresh} onBack={back} />;
+  if (screen === "forest" && editable) return <ForestScreen api={api} scene={editable} onBack={back} />;
   if (screen === "widget") return <Page title="Widget and watch" onBack={back}><ReadToken /></Page>;
   if (screen === "people") return <Page title="People" onBack={back}><People api={api} /></Page>;
   if (screen === "device") return <Page title="This device" onBack={back}><Disconnect onLeave={() => onLeave(false)} /></Page>;
