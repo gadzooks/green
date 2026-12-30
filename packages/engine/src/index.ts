@@ -1,6 +1,9 @@
 import { CONFIG } from "./config.ts";
+import { replay, type Logs, type SettingsVersion } from "./replay.ts";
 
-export { CONFIG };
+export * from "./config.ts";
+export * from "./dates.ts";
+export * from "./replay.ts";
 
 export type Condition = (typeof CONFIG.conditions)[number]["name"];
 
@@ -36,4 +39,10 @@ export function toTreeState(growth: number, health: number, asOf: number): TreeS
     next: CONFIG.stages[stage + 1]?.minGrowth ?? null,
     asOf,
   };
+}
+
+/** `now` is Unix ms. Before the first settings are saved, this is a new seed. */
+export function computeTree(settingsVersions: readonly SettingsVersion[], logs: Logs, now: number): TreeState {
+  const { growth, health } = replay(settingsVersions, logs, now).at(-1) ?? CONFIG.start;
+  return toTreeState(growth, health, Math.floor(now / 1000));
 }
