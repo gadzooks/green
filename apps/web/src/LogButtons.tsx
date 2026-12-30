@@ -4,7 +4,7 @@ import type { Client, Result } from "./api.ts";
 import { toKg } from "./units.ts";
 
 type Kind = "workout" | "calories" | "weight";
-const TITLES: Record<Kind, string> = { workout: "Log a workout", calories: "Log calories", weight: "Log your weight" };
+const TITLES: Record<Kind, string> = { workout: "Log a workout", calories: "Log calories", weight: "Weigh in" };
 
 interface Props {
   api: Client;
@@ -17,9 +17,9 @@ export function LogButtons({ api, settings, onSaved }: Props) {
   return (
     <>
       <div className="actions">
-        <button onClick={() => setOpen("workout")}>Workout</button>
-        <button onClick={() => setOpen("calories")}>Calories</button>
-        <button onClick={() => setOpen("weight")}>Weight</button>
+        <button onClick={() => setOpen("workout")}>Log a workout<small>Grows your tree</small></button>
+        <button onClick={() => setOpen("weight")}>Weigh in<small>Fills out its leaves</small></button>
+        <button className="quiet" onClick={() => setOpen("calories")}>Log calories</button>
       </div>
       {open && (
         <LogDialog kind={open} api={api} settings={settings} onClose={(saved) => {
@@ -84,13 +84,13 @@ function LogDialog({ kind, api, settings, onClose }: {
         {kind === "calories" && (
           <>
             <label>Total for the day<input name="amount" type="number" inputMode="numeric" min="0" max="20000" required autoFocus /></label>
-            <p className="note">Replaces any total already logged. Enter 0 to clear it. The tree reacts after the day ends.</p>
+            <p className="note">Replaces any total already logged. Enter 0 to clear it. Calories are for your records and don't change the tree.</p>
           </>
         )}
         {kind === "weight" && (
           <>
             <label>Weight in {settings.units}<input name="amount" type="number" inputMode="decimal" step="0.1" min={settings.units === "lb" ? 45 : 20} max={settings.units === "lb" ? 1100 : 500} required autoFocus /></label>
-            <p className="note">Never affects the tree.</p>
+            <p className="note">Your tree follows your 7-day average, so one high day won't hurt it.</p>
           </>
         )}
         <label>Date<input name="date" type="date" defaultValue={today} max={today} required /></label>

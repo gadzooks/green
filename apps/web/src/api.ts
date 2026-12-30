@@ -1,4 +1,4 @@
-import type { Day, Settings, SettingsVersion, TreeState } from "@grow/engine";
+import type { Day, Progress, Settings, SettingsVersion, TreeState } from "@grow/engine";
 
 export type Result<T> =
   | { kind: "ok"; data: T }
@@ -46,6 +46,7 @@ export const client = (token: string) => ({
   tree: () => send<TreeState>("GET", "/tree", token),
   me: () => send<{ name: string; owner: boolean }>("GET", "/me", token),
   settings: () => send<{ settings: SettingsVersion | null }>("GET", "/settings", token),
+  progress: () => send<{ progress: Progress | null }>("GET", "/progress", token),
   saveSettings: (settings: Settings) => send<{ settings: SettingsVersion }>("PUT", "/settings", token, settings),
   history: (from: string, to: string) => send<History>("GET", `/history?from=${from}&to=${to}`, token),
   addWorkout: (workout: { start: string; minutes: number; type: string }) =>

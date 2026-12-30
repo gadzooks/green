@@ -1,8 +1,9 @@
-import { DEFAULT_SETTINGS, LOW_CALORIE_WARNING, type Settings } from "@grow/engine";
+import { DEFAULT_SETTINGS, LOW_CALORIE_WARNING, type Season, type Settings, type TreeKind } from "@grow/engine";
 import { useEffect, useState, type FormEvent } from "react";
 import type { Client } from "./api.ts";
 import { People } from "./People.tsx";
 import { loadReadToken } from "./storage.ts";
+import { TreePicker } from "./TreePicker.tsx";
 import { fromKg, toKg } from "./units.ts";
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -27,7 +28,7 @@ export function SettingsScreen({ api, settings, onSaved, onBack, onLeave }: Prop
   return (
     <main className="page">
       {settings && <button className="quiet" onClick={onBack}>Back to your tree</button>}
-      <h1>{settings ? "Settings" : "Plant your tree"}</h1>
+      <h1>{settings ? "Settings" : "Choose your tree"}</h1>
       <SettingsForm api={api} settings={settings} onSaved={onSaved} />
       {settings && <ReadToken />}
       {settings && owner && <People api={api} />}
@@ -53,9 +54,9 @@ export function SettingsScreen({ api, settings, onSaved, onBack, onLeave }: Prop
 
 function SettingsForm({ api, settings, onSaved }: Pick<Props, "api" | "settings" | "onSaved">) {
   const [form, setForm] = useState(() => {
-    const s = settings ?? { ...DEFAULT_SETTINGS, calorieTarget: "", timezone: browserTimezone() };
+    const s = settings ?? { ...DEFAULT_SETTINGS, timezone: browserTimezone() };
     return {
-      calorieTarget: String(s.calorieTarget),
+      calorieTarget: s.calorieTarget === null ? "" : String(s.calorieTarget),
       calorieTolerancePct: String(s.calorieTolerancePct),
       weeklyWorkoutTarget: String(s.weeklyWorkoutTarget),
       minWorkoutMinutes: String(s.minWorkoutMinutes),
@@ -65,6 +66,7 @@ function SettingsForm({ api, settings, onSaved }: Pick<Props, "api" | "settings"
       timezone: s.timezone,
     };
   });
+  const [look, setLook] = useState<{ tree: TreeKind; season: Season }>(settings ?? DEFAULT_SETTINGS);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -84,7 +86,9 @@ function SettingsForm({ api, settings, onSaved }: Pick<Props, "api" | "settings"
     event.preventDefault();
     setBusy(true);
     const result = await api.saveSettings({
-      calorieTarget: Number(form.calorieTarget),
+      tree: look.tree,
+      season: look.season,
+      calorieTarget: form.calorieTarget === "" ? null : Number(form.calorieTarget),
       calorieTolerancePct: Number(form.calorieTolerancePct),
       weeklyWorkoutTarget: Number(form.weeklyWorkoutTarget),
       minWorkoutMinutes: Number(form.minWorkoutMinutes),
@@ -103,33 +107,41 @@ function SettingsForm({ api, settings, onSaved }: Pick<Props, "api" | "settings"
 
   return (
     <form onSubmit={submit}>
-      <label>Daily calorie target{number("calorieTarget", 500, 10000)}</label>
-      {low && <p role="status">That's a low target. Consider checking it with a clinician. You can still save it.</p>}
+      {!settings && (
+        <TreePicker {...look} onPick={(choice) => setLook({ ...look, ...choice })} />
+      )}
       <label>Workouts a week{number("weeklyWorkoutTarget", 0, 7)}</label>
+      <div className="row">
+        <label>Goal weight (optional)
+          <input type="number" inputMode="decimal" step="0.1" min={form.units === "lb" ? 45 : 20} max={form.units === "lb" ? 1100 : 500} {...field("goalWeight")} />
+        </label>
+        <label>Unit
+          <select value={form.units} onChange={(e) => changeUnits(e.target.value as Settings["units"])}>
+            <option value="lb">Pounds</option>
+            <option value="kg">Kilograms</option>
+          </select>
+        </label>
+      </div>
+      <p className="note">Leaves fill out as your 7-day average moves toward your goal. Losing more than about 1% a week earns nothing extra.</p>
       <label>Timezone
         <select {...field("timezone")}>
           {!zones.includes(form.timezone) && <option>{form.timezone}</option>}
           {zones.map((zone) => <option key={zone}>{zone}</option>)}
         </select>
       </label>
-      <details open={settings !== null}>
+      <details>
         <summary>More settings</summary>
-        <label>Calories count as on target within (%){number("calorieTolerancePct", 0, 50)}</label>
         <label>Shortest workout that counts (minutes){number("minWorkoutMinutes", 1, 600)}</label>
         <label>Week starts on
           <select {...field("weekStartsOn")}>
             {WEEKDAYS.map((name, day) => <option key={name} value={day}>{name}</option>)}
           </select>
         </label>
-        <label>Weight unit
-          <select value={form.units} onChange={(e) => changeUnits(e.target.value as Settings["units"])}>
-            <option value="lb">Pounds</option>
-            <option value="kg">Kilograms</option>
-          </select>
+        <label>Daily calorie target (optional)
+          <input type="number" inputMode="numeric" min={500} max={10000} {...field("calorieTarget")} />
         </label>
-        <label>Goal weight in {form.units} (optional)
-          <input type="number" inputMode="decimal" step="0.1" {...field("goalWeight")} />
-        </label>
+        {low && <p role="status">That's a low target. Consider checking it with a clinician. You can still save it.</p>}
+        <label>Calories count as on target within (%){number("calorieTolerancePct", 0, 50)}</label>
       </details>
       {settings && <p className="note">Changes apply from today. Past days keep their scores.</p>}
       <p role="alert">{error}</p>

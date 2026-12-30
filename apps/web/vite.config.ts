@@ -2,7 +2,7 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
-const SKY = "#bfe0ea";
+const NIGHT = "#0d1f17";
 
 export default defineConfig({
   plugins: [
@@ -17,8 +17,8 @@ export default defineConfig({
         short_name: "Grow",
         description: "A tree that grows with your workouts and meals",
         display: "standalone",
-        background_color: SKY,
-        theme_color: SKY,
+        background_color: NIGHT,
+        theme_color: NIGHT,
         icons: [
           { src: "/icons/192.png", sizes: "192x192", type: "image/png" },
           { src: "/icons/512.png", sizes: "512x512", type: "image/png" },
@@ -28,8 +28,9 @@ export default defineConfig({
       workbox: {
         skipWaiting: true,
         clientsClaim: true,
-        // Includes the tree art, so the last state can be drawn offline.
-        globPatterns: ["**/*.{js,css,html,png}"],
+        // The app draws its own trees, so the ready-made pictures in /art are left out.
+        globPatterns: ["**/*.{js,css,html,png,woff2}"],
+        globIgnores: ["art/**"],
         // The API is never answered from the app shell.
         navigateFallbackDenylist: [/^\/v1\//],
       },

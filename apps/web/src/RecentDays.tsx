@@ -1,4 +1,4 @@
-import { addDays, dateIn, type Day, type Settings } from "@grow/engine";
+import { addDays, conditionFor, dateIn, type Day, type Settings } from "@grow/engine";
 import { useCallback, useEffect, useState } from "react";
 import type { Client, History } from "./api.ts";
 import { fromKg } from "./units.ts";
@@ -8,8 +8,8 @@ const dayName = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "s
 
 function caloriesText({ kcal, calories }: Day): string | null {
   if (kcal === null) return null;
-  const outcome = { "in range": "on target", above: "over target", below: "under target", pending: "counts after today", "not logged": "" };
-  return `${kcal.toLocaleString()} kcal, ${outcome[calories]}`;
+  const outcome = { "in range": "on target", above: "over target", below: "under target", pending: "so far", "no target": "", "not logged": "" }[calories];
+  return `${kcal.toLocaleString()} kcal${outcome && `, ${outcome}`}`;
 }
 
 interface Props {
@@ -51,7 +51,7 @@ export function RecentDays({ api, settings, onChanged, onBack }: Props) {
           return (
             <li key={day.date}>
               <h2>{dayName.format(new Date(day.date))}</h2>
-              <span className="note">Growth {day.growth}, health {day.health}</span>
+              <span className="note">{day.growth} {day.growth === 1 ? "workout" : "workouts"}, {conditionFor(day.health)}</span>
               {workouts.map((w) => (
                 <div className="entry" key={w.id}>
                   <span>{w.type}, {w.minutes} min</span>
@@ -59,10 +59,9 @@ export function RecentDays({ api, settings, onChanged, onBack }: Props) {
                 </div>
               ))}
               {workouts.length > 0 && !day.workout && <p className="note">Too short to count</p>}
-              {day.workout && !day.workoutScored && <p className="note">Past this week's limit, so no growth</p>}
+              {day.workout && !day.workoutScored && <p className="note">Past this week's limit, so it didn't grow the tree. Rest counts too.</p>}
               {calories && <p>{calories}</p>}
               {weight && <p>{fromKg(weight.kg, settings.units)} {settings.units}</p>}
-              {day.missedWorkouts > 0 && <p>Week ended {day.missedWorkouts} {day.missedWorkouts === 1 ? "workout" : "workouts"} short</p>}
               {workouts.length === 0 && !calories && !weight && <p className="note">Nothing logged</p>}
             </li>
           );
