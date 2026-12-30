@@ -217,7 +217,7 @@ Prove every connection with placeholder art and one stored tree state.
 **Done when:** logging a workout in the PWA reaches the widget and the watch.
 
 ### M2: Automatic sync
-- [ ] Ingest endpoint with idempotency tests
+- [x] Ingest endpoint with idempotency tests
 - [ ] Shortcut sends calories and workouts, with setup documented in `docs/`
 
 **Done when:** a Garmin workout and a food log update the tree with no manual entry.
