@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 const OWNER = "test-write";
 const SETTINGS = {
+  tree: "sequoia", season: "home",
   calorieTarget: 2000, calorieTolerancePct: 10, weeklyWorkoutTarget: 3, minWorkoutMinutes: 20,
   goalWeightKg: null, units: "lb", weekStartsOn: 1, timezone: "UTC",
 };
@@ -48,7 +49,7 @@ describe("auth", () => {
   it("limits the read token to reading the tree", async () => {
     expect((await call("GET", "/tree", "test-read")).status).toBe(200);
     for (const [method, path] of [
-      ["GET", "/settings"], ["PUT", "/settings"], ["GET", "/history"], ["POST", "/workouts"], ["DELETE", "/workouts/1"],
+      ["GET", "/settings"], ["PUT", "/settings"], ["GET", "/progress"], ["GET", "/history"], ["POST", "/workouts"], ["DELETE", "/workouts/1"],
       ["PUT", `/calories/${today()}`], ["PUT", `/weight/${today()}`], ["GET", "/people"], ["POST", "/invites"],
       ["POST", "/ingest/health"],
     ] as const) {
@@ -67,28 +68,31 @@ describe("auth", () => {
 describe("the tree", () => {
   it("is a seed before setup", async () => {
     const { body } = await call("GET", "/tree", OWNER);
-    expect(body).toEqual({ v: 1, stage: 0, cond: "thriving", health: 80, growth: 0, next: 20, asOf: expect.any(Number) });
+    expect(body).toEqual({ v: 1, tree: "sequoia", season: "home", stage: 0, cond: "thriving", health: 75, growth: 0, next: 2, asOf: expect.any(Number) });
   });
 
   it("grows when a workout is logged and goes back when it is deleted", async () => {
     await call("PUT", "/settings", OWNER, SETTINGS);
     const { status, body } = await call("POST", "/workouts", OWNER, { start: new Date().toISOString(), minutes: "42" });
     expect(status).toBe(201);
-    expect((await call("GET", "/tree", OWNER)).body).toMatchObject({ growth: 10, health: 85 });
+    expect((await call("GET", "/tree", OWNER)).body).toMatchObject({ growth: 1, health: 75 });
     expect((await call("DELETE", `/workouts/${body.id}`, OWNER)).status).toBe(204);
-    expect((await call("GET", "/tree", OWNER)).body).toMatchObject({ growth: 0, health: 80 });
+    expect((await call("GET", "/tree", OWNER)).body).toMatchObject({ growth: 0, health: 75 });
     expect((await call("DELETE", `/workouts/${body.id}`, OWNER)).status).toBe(404);
   });
 
-  it("scores yesterday's calories, and clears them with zero", async () => {
+  const yesterdayInHistory = async () => {
+    const yesterday = addDays(today(), -1);
+    return (await call("GET", `/history?from=${yesterday}&to=${yesterday}`, OWNER)).body.days[0];
+  };
+
+  it("labels calories without moving the tree, and clears them with zero", async () => {
     const yesterday = addDays(today(), -1);
     await startOn(yesterday);
-    await call("PUT", `/calories/${yesterday}`, OWNER, { kcal: 2000 });
-    expect((await call("GET", "/tree", OWNER)).body.growth).toBe(5);
     await call("PUT", `/calories/${yesterday}`, OWNER, { kcal: 3000 });
-    expect((await call("GET", "/tree", OWNER)).body).toMatchObject({ growth: 0, health: 72 });
+    expect(await yesterdayInHistory()).toMatchObject({ calories: "above", kcal: 3000, growth: 0, health: 75 });
     await call("PUT", `/calories/${yesterday}`, OWNER, { kcal: 0 });
-    expect((await call("GET", "/tree", OWNER)).body).toMatchObject({ growth: 0, health: 80 });
+    expect(await yesterdayInHistory()).toMatchObject({ calories: "not logged", kcal: null });
   });
 
   it("prefers a manual calorie total over a synced one", async () => {
@@ -96,7 +100,20 @@ describe("the tree", () => {
     await startOn(yesterday);
     await call("PUT", `/calories/${yesterday}`, OWNER, { kcal: 2000 });
     await env.DB.prepare("INSERT INTO calories VALUES (1, ?, 'health', 9000)").bind(yesterday).run();
-    expect((await call("GET", "/tree", OWNER)).body.growth).toBe(5);
+    expect(await yesterdayInHistory()).toMatchObject({ kcal: 2000 });
+  });
+
+  it("fills out as weight comes down, and shares the numbers only with the write token", async () => {
+    const start = addDays(today(), -70);
+    await startOn(start);
+    await call("PUT", "/settings", OWNER, { ...SETTINGS, goalWeightKg: 90 });
+    expect((await call("GET", "/progress", OWNER)).body.progress).toEqual({ week: { done: 0, target: 3 }, weight: null });
+    await call("PUT", `/weight/${start}`, OWNER, { kg: 100 });
+    await call("PUT", `/weight/${today()}`, OWNER, { kg: 95 });
+    const tree = (await call("GET", "/tree", "test-read")).body;
+    expect(tree).toMatchObject({ health: 88, cond: "thriving" });
+    expect(JSON.stringify(tree)).not.toMatch(/kg/i);
+    expect((await call("GET", "/progress", OWNER)).body.progress.weight).toEqual({ startKg: 100, trendKg: 95, goalKg: 90 });
   });
 });
 
@@ -111,8 +128,20 @@ describe("settings", () => {
     expect(results.map((r) => r.effective_from)).toEqual(["2026-01-05", today()]);
   });
 
+  it("reads versions saved before trees could be chosen", async () => {
+    const { tree, season, ...old } = SETTINGS;
+    await env.DB.prepare("INSERT INTO settings VALUES (1, '2026-01-05', ?)").bind(JSON.stringify(old)).run();
+    expect((await call("GET", "/settings", OWNER)).body.settings).toMatchObject({ tree: "sequoia", season: "home", calorieTarget: 2000 });
+  });
+
+  it("saves the chosen tree and allows no calorie target", async () => {
+    await call("PUT", "/settings", OWNER, { ...SETTINGS, tree: "oak", season: "winter", calorieTarget: null });
+    expect((await call("GET", "/tree", OWNER)).body).toMatchObject({ tree: "oak", season: "winter" });
+    expect((await call("GET", "/settings", OWNER)).body.settings.calorieTarget).toBeNull();
+  });
+
   it.each([
-    ["calorieTarget", undefined], ["calorieTarget", "lots"], ["calorieTarget", ""], ["weeklyWorkoutTarget", 8],
+    ["tree", "bonsai"], ["season", "monsoon"], ["calorieTarget", "lots"], ["calorieTarget", ""], ["weeklyWorkoutTarget", 8],
     ["weekStartsOn", 1.5], ["units", "stone"], ["timezone", "Mars/Base"], ["goalWeightKg", -1],
   ])("names the bad field for %s = %j", async (field, value) => {
     const { status, body } = await call("PUT", "/settings", OWNER, { ...SETTINGS, [field]: value });
@@ -144,7 +173,7 @@ describe("logging", () => {
     await call("PUT", `/weight/${day}`, OWNER, { kg: 80 });
     await call("PUT", `/weight/${day}`, OWNER, { kg: 79.5 });
     const { body } = await call("GET", `/history?from=${day}&to=${day}`, OWNER);
-    expect(body.days).toEqual([expect.objectContaining({ date: day, workout: true, calories: "pending", growth: 10 })]);
+    expect(body.days).toEqual([expect.objectContaining({ date: day, workout: true, calories: "not logged", growth: 1 })]);
     expect(body.workouts).toEqual([expect.objectContaining({ date: day, type: "Run", minutes: 30, source: "manual" })]);
     expect(body.weights).toEqual([{ date: day, kg: 79.5 }]);
     expect((await call("GET", "/history?from=x&to=y", OWNER)).status).toBe(400);
@@ -165,10 +194,10 @@ describe("health ingest", () => {
     expect(await ingest(body)).toMatchObject({ status: 200, body: { calories: 1, workouts: 1 } });
     const before = [await rows("calories"), await rows("workouts")];
     const tree = (await call("GET", "/tree", OWNER)).body;
-    expect(tree).toMatchObject({ growth: 15, health: 90 });
+    expect(tree).toMatchObject({ growth: 1, health: 75 });
     await ingest(body);
     expect([await rows("calories"), await rows("workouts")]).toEqual(before);
-    expect((await call("GET", "/tree", OWNER)).body).toMatchObject({ growth: 15, health: 90 });
+    expect((await call("GET", "/tree", OWNER)).body).toMatchObject({ growth: 1, health: 75 });
   });
 
   it("recognizes a workout sent with a different timezone offset", async () => {
@@ -188,7 +217,8 @@ describe("health ingest", () => {
     await startOn(yesterday);
     await call("PUT", `/calories/${yesterday}`, OWNER, { kcal: 2000 });
     await ingest({ calories: [{ date: yesterday, kcal: 9000 }] });
-    expect((await call("GET", "/tree", OWNER)).body.growth).toBe(5);
+    const history = await call("GET", `/history?from=${yesterday}&to=${yesterday}`, OWNER);
+    expect(history.body.days[0]).toMatchObject({ kcal: 2000, calories: "in range" });
   });
 
   it("treats missing or zero calories as not logged, and accepts empty requests", async () => {
@@ -245,7 +275,7 @@ describe("people", () => {
     const history = (await call("GET", `/history?from=${today()}&to=${today()}`, kim.writeToken)).body;
     expect(history.workouts.map((w: { id: number }) => w.id)).toEqual([ids[1]]);
     expect(history.weights).toEqual([]);
-    expect((await call("GET", "/tree", sam.readToken)).body.growth).toBe(10);
+    expect((await call("GET", "/tree", sam.readToken)).body.growth).toBe(1);
   });
 
   it("lets only the owner invite people or list them", async () => {
@@ -287,7 +317,7 @@ describe("people", () => {
     const fresh = (await call("POST", "/join", undefined, { code: body.code })).body;
     expect((await call("GET", "/tree", old.readToken)).status).toBe(401);
     expect((await call("GET", "/tree", old.writeToken)).status).toBe(401);
-    expect((await call("GET", "/tree", fresh.readToken)).body.growth).toBe(10);
+    expect((await call("GET", "/tree", fresh.readToken)).body.growth).toBe(1);
     expect((await call("POST", "/invites", OWNER, { personId: 99 })).status).toBe(404);
     expect((await call("POST", "/invites", OWNER, { personId: 1 })).status).toBe(400);
   });

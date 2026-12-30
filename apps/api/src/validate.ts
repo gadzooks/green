@@ -1,4 +1,4 @@
-import { isDate, isTimezone, type Settings } from "@grow/engine";
+import { DEFAULT_SETTINGS, isDate, isTimezone, SEASONS, type Settings, TREE_KINDS } from "@grow/engine";
 import { HTTPException } from "hono/http-exception";
 
 export type Body = Record<string, unknown>;
@@ -51,13 +51,20 @@ export function instant(body: Body, field: string, now: number, at = ""): number
   return ms <= now + 10 * 60_000 ? ms : fail(400, `${at}${field} can't be in the future`);
 }
 
+function oneOf<T extends string>(body: Body, field: string, choices: readonly T[], fallback: T): T {
+  const value = body[field] ?? fallback;
+  return choices.find((c) => c === value) ?? fail(400, `${field} must be one of: ${choices.join(", ")}`);
+}
+
 export function settings(body: Body): Settings {
   const units = body.units;
   if (units !== "lb" && units !== "kg") return fail(400, "units must be lb or kg");
   const timezone = text(body, "timezone", 64);
   if (!isTimezone(timezone)) return fail(400, "timezone must be an IANA name like America/Los_Angeles");
   return {
-    calorieTarget: number(body, "calorieTarget", 500, 10000, { whole: true }),
+    tree: oneOf(body, "tree", TREE_KINDS, DEFAULT_SETTINGS.tree),
+    season: oneOf(body, "season", SEASONS, DEFAULT_SETTINGS.season),
+    calorieTarget: body.calorieTarget == null ? null : number(body, "calorieTarget", 500, 10000, { whole: true }),
     calorieTolerancePct: number(body, "calorieTolerancePct", 0, 50, { whole: true }),
     weeklyWorkoutTarget: number(body, "weeklyWorkoutTarget", 0, 7, { whole: true }),
     minWorkoutMinutes: number(body, "minWorkoutMinutes", 1, 600, { whole: true }),

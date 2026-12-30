@@ -1,48 +1,52 @@
-import { CONFIG } from "./config.ts";
+import { CONFIG, DEFAULT_SETTINGS, type Season, type TreeKind } from "./config.ts";
 import { replay, type Logs, type SettingsVersion } from "./replay.ts";
 
 export * from "./config.ts";
 export * from "./dates.ts";
 export * from "./replay.ts";
+export * from "./weight.ts";
 
 export type Condition = (typeof CONFIG.conditions)[number]["name"];
 
 /** The `/v1/tree` response. Keep it tiny: the watch parses it in the background. */
 export interface TreeState {
   v: 1;
+  tree: TreeKind;
+  season: Season;
   stage: number;
   cond: Condition;
+  /** Leaf health from weight progress, 25 to 100. */
   health: number;
+  /** Workouts that have grown the tree. */
   growth: number;
-  /** Growth needed for the next stage, or null at the last one. */
+  /** Workouts needed for the next stage, or null at the last one. */
   next: number | null;
   /** Unix seconds. */
   asOf: number;
 }
 
 export function stageFor(growth: number): number {
-  return Math.max(0, CONFIG.stages.findLastIndex((s) => growth >= s.minGrowth));
+  return Math.max(0, CONFIG.stages.findLastIndex((min) => growth >= min));
 }
 
 export function conditionFor(health: number): Condition {
-  return CONFIG.conditions.find((c) => health >= c.minHealth)?.name ?? "wilted";
-}
-
-export function toTreeState(growth: number, health: number, asOf: number): TreeState {
-  const stage = stageFor(growth);
-  return {
-    v: 1,
-    stage,
-    cond: conditionFor(health),
-    health,
-    growth,
-    next: CONFIG.stages[stage + 1]?.minGrowth ?? null,
-    asOf,
-  };
+  return CONFIG.conditions.find((c) => health >= c.minHealth)?.name ?? "wilting";
 }
 
 /** `now` is Unix ms. Before the first settings are saved, this is a new seed. */
 export function computeTree(settingsVersions: readonly SettingsVersion[], logs: Logs, now: number): TreeState {
-  const { growth, health } = replay(settingsVersions, logs, now).at(-1) ?? CONFIG.start;
-  return toTreeState(growth, health, Math.floor(now / 1000));
+  const { growth, health } = replay(settingsVersions, logs, now).at(-1) ?? { growth: 0, health: CONFIG.weight.startHealth };
+  const latest = settingsVersions.toSorted((a, b) => (a.effectiveFrom < b.effectiveFrom ? -1 : 1)).at(-1);
+  const stage = stageFor(growth);
+  return {
+    v: 1,
+    tree: latest?.tree ?? DEFAULT_SETTINGS.tree,
+    season: latest?.season ?? DEFAULT_SETTINGS.season,
+    stage,
+    cond: conditionFor(health),
+    health,
+    growth,
+    next: CONFIG.stages[stage + 1] ?? null,
+    asOf: Math.floor(now / 1000),
+  };
 }

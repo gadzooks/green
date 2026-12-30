@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeTree, DEFAULT_SETTINGS, isDate, replay, type Logs, type SettingsVersion } from "../src/index.ts";
+import { addDays, computeProgress, computeTree, DEFAULT_SETTINGS, isDate, leafHealth, replay, type Logs, type SettingsVersion } from "../src/index.ts";
 
 const LA = "America/Los_Angeles";
 // 2026-06-01 is a Monday.
@@ -9,129 +9,142 @@ const settings = (over: Partial<SettingsVersion> = {}): SettingsVersion => ({
 const at = (iso: string) => Date.parse(iso);
 const workout = (date: string, minutes = 30) => ({ start: at(`${date}T12:00Z`), minutes });
 const june = (day: number) => `2026-06-${String(day).padStart(2, "0")}`;
-
-const fixture: Logs = {
-  workouts: [workout(june(1)), workout(june(3))],
-  calories: [
-    [1, 1900], [2, 2200], [3, 2000], [4, 2600], [5, 1800], [7, 2000],
-  ].map(([day, kcal]) => ({ date: june(day!), kcal: kcal! })),
-};
-const settledSunday = at("2026-06-08T00:00Z");
+const logs = (over: Partial<Logs> = {}): Logs => ({ workouts: [], calories: [], weights: [], ...over });
+const last = (versions: SettingsVersion[], over: Partial<Logs>, now: string) => replay(versions, logs(over), at(now)).at(-1)!;
 
 describe("the required fixture", () => {
-  it("matches every settled day", () => {
-    const days = replay([settings()], fixture, settledSunday).slice(0, 7);
-    expect(days.map((d) => [d.growth, d.health])).toEqual([
-      [15, 90], [20, 95], [35, 100], [35, 92], [40, 97], [40, 97], [45, 90],
+  // Goal 90 kg from 100 kg, so each credited kilogram adds 2.5 leaf health.
+  const versions = [settings({ goalWeightKg: 90 })];
+  const fixture = logs({
+    workouts: [workout(june(1)), workout(june(3)), workout(june(10))],
+    weights: [{ date: june(1), kg: 100 }, { date: june(8), kg: 99 }, { date: june(15), kg: 98 }],
+  });
+  it("grows with workouts and fills out with weight loss", () => {
+    const days = replay(versions, fixture, at("2026-06-15T12:00Z"));
+    expect([1, 2, 3, 8, 10, 15].map((d) => [days[d - 1]!.growth, days[d - 1]!.health])).toEqual([
+      [1, 75], [1, 75], [2, 75], [2, 78], [3, 78], [3, 80],
     ]);
-    expect(days[6]!.missedWorkouts).toBe(1);
-  });
-  it("ends as a thriving sprout", () => {
-    expect(computeTree([settings()], fixture, settledSunday)).toMatchObject({
-      stage: 1, cond: "thriving", growth: 45, health: 90, next: 60, asOf: settledSunday / 1000,
+    expect(computeTree(versions, fixture, at("2026-06-15T12:00Z"))).toEqual({
+      v: 1, tree: "sequoia", season: "home", stage: 1, cond: "thriving", growth: 3, health: 80, next: 6, asOf: at("2026-06-15T12:00Z") / 1000,
+    });
+    expect(computeProgress(versions, fixture, at("2026-06-15T12:00Z"))).toEqual({
+      week: { done: 0, target: 3 }, weight: { startKg: 100, trendKg: 98, goalKg: 90 },
     });
   });
 });
 
-describe("scoring", () => {
-  const last = (versions: SettingsVersion[], logs: Partial<Logs>, now: string) =>
-    replay(versions, { workouts: [], calories: [], ...logs }, at(now)).at(-1)!;
-
-  it("starts as a seed without settings", () => {
-    expect(computeTree([], fixture, 0)).toMatchObject({ stage: 0, growth: 0, health: 80 });
+describe("workouts", () => {
+  it("starts as a thriving seed without settings", () => {
+    expect(computeTree([], logs(), 0)).toMatchObject({ stage: 0, growth: 0, health: 75, tree: "sequoia" });
+    expect(computeProgress([], logs(), 0)).toBeNull();
   });
-  it("scores a workout at once but keeps today's calories pending", () => {
-    const today = last([settings()], { workouts: [workout(june(1))], calories: [{ date: june(1), kcal: 2000 }] }, "2026-06-01T13:00Z");
-    expect(today).toMatchObject({ growth: 10, health: 85, calories: "pending" });
+  it("counts one a day, and only long enough ones", () => {
+    const now = "2026-06-01T13:00Z";
+    expect(last([settings()], { workouts: [workout(june(1)), workout(june(1), 60)] }, now).growth).toBe(1);
+    expect(last([settings()], { workouts: [workout(june(1), 19)] }, now).growth).toBe(0);
+    expect(last([settings()], { workouts: [workout(june(1), 20)] }, now).growth).toBe(1);
   });
-  it("scores one workout a day, and only long enough ones", () => {
-    expect(last([settings()], { workouts: [workout(june(1)), workout(june(1), 60)] }, "2026-06-01T13:00Z").growth).toBe(10);
-    expect(last([settings()], { workouts: [workout(june(1), 19)] }, "2026-06-01T13:00Z").growth).toBe(0);
-    expect(last([settings()], { workouts: [workout(june(1), 20)] }, "2026-06-01T13:00Z").growth).toBe(10);
+  it("stops counting past the target plus two, then starts again next week", () => {
+    const workouts = [1, 2, 3, 4, 5, 6, 7, 8].map((d) => workout(june(d)));
+    const days = replay([settings()], logs({ workouts }), at("2026-06-08T13:00Z"));
+    expect(days.map((d) => d.growth)).toEqual([1, 2, 3, 4, 5, 5, 5, 6]);
+    expect(days.map((d) => d.weekWorkouts)).toEqual([1, 2, 3, 4, 5, 6, 7, 1]);
   });
-  it("stops scoring workouts past the target plus two", () => {
-    const workouts = [1, 2, 3, 4, 5, 6, 7].map((d) => workout(june(d)));
-    expect(last([settings()], { workouts }, "2026-06-08T01:00Z").growth).toBe(50);
-    expect(last([settings()], { workouts: [...workouts, workout(june(8))] }, "2026-06-08T13:00Z").growth).toBe(60);
+  it("never shrinks or loses leaves for missed workouts", () => {
+    expect(last([settings()], { workouts: [workout(june(1))] }, "2026-12-01T00:00Z")).toMatchObject({ growth: 1, health: 75 });
   });
-  it.each([[1799, "below"], [1800, "in range"], [2200, "in range"], [2201, "above"], [0, "not logged"]])(
-    "calls %i kcal %s", (kcal, result) => {
-      expect(replay([settings()], { workouts: [], calories: [{ date: june(1), kcal }] }, at("2026-06-02T01:00Z"))[0]!.calories).toBe(result);
-    });
-  it("skips the shortfall in a partial first week, then applies it", () => {
-    const midweek = [settings({ effectiveFrom: june(3) })];
-    expect(last(midweek, {}, "2026-06-08T01:00Z").health).toBe(80);
-    expect(last(midweek, {}, "2026-06-15T01:00Z").health).toBe(50);
+  it("ignores workouts from before the start and from the future", () => {
+    expect(last([settings()], { workouts: [workout("2026-05-30"), workout(june(2))] }, "2026-06-01T13:00Z").growth).toBe(0);
   });
-  it("does not settle the week while its last day is running", () => {
-    expect(last([settings()], {}, "2026-06-07T23:59Z").health).toBe(80);
-    expect(last([settings()], {}, "2026-06-08T00:00Z").health).toBe(50);
-  });
-  it("never drops health below 10 or growth at all", () => {
-    expect(last([settings()], { workouts: [workout(june(1))] }, "2026-12-01T00:00Z")).toMatchObject({ growth: 10, health: 10 });
-  });
-  it("ignores logs from before the start and from the future", () => {
-    const workouts = [workout("2026-05-30"), workout(june(2))];
-    expect(last([settings()], { workouts }, "2026-06-01T13:00Z").growth).toBe(0);
+  it("gives the same result when data arrives twice or late", () => {
+    const workouts = [workout(june(1)), workout(june(3))];
+    expect(last([settings()], { workouts: [...workouts, ...workouts].reverse() }, "2026-06-20T00:00Z").growth).toBe(2);
   });
 });
 
-describe("late and repeated data", () => {
-  it("gives the same result when the same data arrives twice", () => {
-    const twice = { workouts: [...fixture.workouts, ...fixture.workouts], calories: [...fixture.calories, ...fixture.calories] };
-    expect(replay([settings()], twice, settledSunday)).toEqual(replay([settings()], fixture, settledSunday));
+describe("calories", () => {
+  it.each([[1799, "below"], [1800, "in range"], [2200, "in range"], [2201, "above"], [0, "not logged"]])("labels %i kcal %s", (kcal, result) => {
+    const day = replay([settings()], logs({ calories: [{ date: june(1), kcal }] }), at("2026-06-02T01:00Z"))[0]!;
+    expect(day).toMatchObject({ calories: result, growth: 0, health: 75 });
   });
-  it("removes a shortfall when a workout syncs after the week settled", () => {
-    const late = { ...fixture, workouts: [...fixture.workouts, workout(june(6))] };
-    expect(computeTree([settings()], late, settledSunday)).toMatchObject({ growth: 55, health: 100 });
+  it("is pending today, and has no verdict without a target", () => {
+    const calories = [{ date: june(1), kcal: 9000 }];
+    expect(last([settings()], { calories }, "2026-06-01T13:00Z").calories).toBe("pending");
+    expect(last([settings({ calorieTarget: null })], { calories }, "2026-06-01T13:00Z").calories).toBe("no target");
+  });
+});
+
+describe("leaf health", () => {
+  const start = june(1);
+  const weeks = (n: number) => addDays(start, n * 7);
+  const from100 = (kg: number, week: number) => leafHealth([{ date: start, kg: 100 }, { date: weeks(week), kg }], 90, weeks(week));
+
+  it("runs from 75 at the start to 100 at the goal", () => {
+    expect([from100(100, 20), from100(95, 20), from100(90, 20), from100(85, 20)]).toEqual([75, 88, 100, 100]);
+  });
+  it("gives no extra credit for losing more than 1% a week", () => {
+    expect(from100(95, 1)).toBe(from100(99, 1));
+    expect(from100(90, 2)).toBe(80);
+  });
+  it("credits that loss later, once enough time has passed", () => {
+    const weighIns = [{ date: start, kg: 100 }, { date: weeks(1), kg: 95 }];
+    expect(leafHealth(weighIns, 90, weeks(5))).toBe(88);
+  });
+  it("drops gently above the starting weight, never below 25, and recovers fully", () => {
+    expect([from100(101, 3), from100(103, 3), from100(130, 3)]).toEqual([65, 45, 25]);
+    const weighIns = [{ date: start, kg: 100 }, { date: weeks(3), kg: 110 }, { date: weeks(20), kg: 90 }];
+    expect(leafHealth(weighIns, 90, weeks(20))).toBe(100);
+  });
+  it("averages a week, so one heavy day barely matters", () => {
+    const steady = [0, 1, 2, 3, 4, 5].map((d) => ({ date: addDays(start, d), kg: 100 }));
+    const spike = [...steady, { date: addDays(start, 6), kg: 101.4 }];
+    expect(leafHealth(spike, 90, addDays(start, 6))).toBe(73);
+  });
+  it("stays at 75 without a goal or weigh-ins", () => {
+    expect(leafHealth([], 90, start)).toBe(75);
+    expect(leafHealth([{ date: start, kg: 100 }], null, start)).toBe(75);
+  });
+  it("keeps full leaves for someone at or under their goal", () => {
+    expect(leafHealth([{ date: start, kg: 60 }], 60, start)).toBe(100);
+    expect(leafHealth([{ date: start, kg: 60 }, { date: weeks(2), kg: 63 }], 65, weeks(2))).toBe(100);
+    expect(leafHealth([{ date: start, kg: 60 }, { date: weeks(2), kg: 60.6 }], 60, weeks(2))).toBe(90);
+  });
+  it("never uses a later weigh-in for an earlier day", () => {
+    const days = replay([settings({ goalWeightKg: 90 })], logs({ weights: [{ date: june(8), kg: 90 }, { date: june(1), kg: 100 }] }), at("2026-06-08T12:00Z"));
+    expect(days[6]!.health).toBe(75);
   });
 });
 
 describe("settings changes", () => {
-  it("does not rescore days before the change", () => {
-    const versions = [settings(), settings({ effectiveFrom: june(5), calorieTarget: 3000 })];
-    const days = replay(versions, fixture, settledSunday);
-    const before = replay([settings()], fixture, settledSunday);
-    expect(days.slice(0, 4)).toEqual(before.slice(0, 4));
-    expect(days[4]!.calories).toBe("below");
+  it("does not recount workouts from before the change", () => {
+    const workouts = [workout(june(1), 25), workout(june(5), 25)];
+    const versions = [settings({ effectiveFrom: june(3), minWorkoutMinutes: 45 }), settings()];
+    expect(replay(versions, logs({ workouts }), at("2026-06-06T00:00Z")).map((d) => d.growth)).toEqual([1, 1, 1, 1, 1, 1]);
   });
-  it("accepts versions in any order", () => {
-    const versions = [settings(), settings({ effectiveFrom: june(5), calorieTarget: 3000 })];
-    expect(replay(versions.toReversed(), fixture, settledSunday)).toEqual(replay(versions, fixture, settledSunday));
-  });
-  it("has no penalty for a week cut short by moving its start", () => {
-    const versions = [settings(), settings({ effectiveFrom: june(3), weekStartsOn: 0 })];
-    expect(replay(versions, { workouts: [], calories: [] }, at("2026-06-07T12:00Z")).at(-1)!.health).toBe(80);
+  it("keeps the size when the kind of tree changes", () => {
+    const versions = [settings(), settings({ effectiveFrom: june(2), tree: "oak", season: "winter" })];
+    expect(computeTree(versions, logs({ workouts: [workout(june(1))] }), at("2026-06-03T00:00Z"))).toMatchObject({ tree: "oak", season: "winter", growth: 1 });
   });
 });
 
 describe("timezones", () => {
+  const night = [{ start: at("2026-06-02T05:30Z"), minutes: 30 }]; // 22:30 on the 1st in Los Angeles
   it("puts a late evening workout on the local day", () => {
-    // 05:30 UTC on the 2nd is 22:30 on the 1st in Los Angeles.
-    const logs = { workouts: [{ start: at("2026-06-02T05:30Z"), minutes: 30 }], calories: [] };
-    const days = replay([settings({ timezone: LA })], logs, at("2026-06-02T12:00Z"));
-    expect(days.map((d) => d.workout)).toEqual([true, false]);
-  });
-  it("ends the day at local midnight", () => {
-    const logs = { workouts: [], calories: [{ date: june(1), kcal: 2000 }] };
-    const growth = (now: string) => computeTree([settings({ timezone: LA })], logs, at(now)).growth;
-    expect(growth("2026-06-02T06:59Z")).toBe(0);
-    expect(growth("2026-06-02T07:00Z")).toBe(5);
+    expect(replay([settings({ timezone: LA })], logs({ workouts: night }), at("2026-06-02T12:00Z")).map((d) => d.workout)).toEqual([true, false]);
   });
   it.each([
     ["spring forward", "2026-03-02", "2026-03-09T06:59Z", "2026-03-09T07:00Z"],
     ["fall back", "2026-10-26", "2026-11-02T07:59Z", "2026-11-02T08:00Z"],
-  ])("settles the week at local midnight across %s", (_, effectiveFrom, before, after) => {
-    const run = (now: string) => replay([settings({ timezone: LA, effectiveFrom })], { workouts: [], calories: [] }, at(now));
+  ])("starts the new week at local midnight across %s", (_, effectiveFrom, before, after) => {
+    const run = (now: string) => replay([settings({ timezone: LA, effectiveFrom })], logs({ workouts: [workout(effectiveFrom)] }), at(now));
     expect(run(before)).toHaveLength(7);
-    expect(run(before).at(-1)!.health).toBe(80);
+    expect(run(before).at(-1)!.weekWorkouts).toBe(1);
     expect(run(after)).toHaveLength(8);
-    expect(run(after).at(-1)!.health).toBe(50);
+    expect(run(after).at(-1)!.weekWorkouts).toBe(0);
   });
   it("keeps old workouts on their old day after moving timezone", () => {
-    const logs = { workouts: [{ start: at("2026-06-02T05:30Z"), minutes: 30 }], calories: [] };
     const versions = [settings({ timezone: LA }), settings({ timezone: "Asia/Tokyo", effectiveFrom: june(5) })];
-    expect(replay(versions, logs, at("2026-06-06T00:00Z"))[0]!.workout).toBe(true);
+    expect(replay(versions, logs({ workouts: night }), at("2026-06-06T00:00Z"))[0]!.workout).toBe(true);
   });
 });
 

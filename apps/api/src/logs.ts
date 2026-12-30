@@ -1,11 +1,11 @@
-import { localDate, replay, type SettingsVersion } from "@grow/engine";
+import { computeProgress, localDate, replay, type SettingsVersion } from "@grow/engine";
 import { Hono } from "hono";
 import { type App, canWrite, signedIn } from "./auth.ts";
 import { loadPerson, loadVersions } from "./store.ts";
 import { date, fail, instant, loggableDate, number, readBody, settings, text } from "./validate.ts";
 
 export const logs = new Hono<App>();
-for (const path of ["/settings", "/history", "/workouts", "/workouts/*", "/calories/*", "/weight/*"]) {
+for (const path of ["/settings", "/progress", "/history", "/workouts", "/workouts/*", "/calories/*", "/weight/*"]) {
   logs.use(path, signedIn, canWrite);
 }
 
@@ -28,20 +28,21 @@ logs.put("/settings", async (c) => {
   return c.json({ settings: saved });
 });
 
+/** Separate from /tree, so a read token never reveals someone's weight. */
+logs.get("/progress", async (c) => {
+  const { versions, logs } = await loadPerson(c.env.DB, c.var.person.id);
+  return c.json({ progress: computeProgress(versions, logs, Date.now()) });
+});
+
 logs.get("/history", async (c) => {
   const from = date(c.req.query("from"), "from");
   const to = date(c.req.query("to"), "to");
-  const { id } = c.var.person;
-  const [{ versions, logs }, weights] = await Promise.all([
-    loadPerson(c.env.DB, id),
-    c.env.DB.prepare("SELECT date, kg FROM weights WHERE person_id = ? AND date BETWEEN ? AND ? ORDER BY date")
-      .bind(id, from, to).all<{ date: string; kg: number }>(),
-  ]);
+  const { versions, logs } = await loadPerson(c.env.DB, c.var.person.id);
   const inRange = (day: { date: string }) => day.date >= from && day.date <= to;
   return c.json({
     days: replay(versions, logs, Date.now()).filter(inRange),
     workouts: versions.length === 0 ? [] : logs.workouts.map((w) => ({ ...w, date: localDate(versions, w.start) })).filter(inRange),
-    weights: weights.results,
+    weights: logs.weights.filter(inRange),
   });
 });
 

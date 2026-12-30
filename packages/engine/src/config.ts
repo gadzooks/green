@@ -1,35 +1,41 @@
 /** Tuning numbers for the game. */
 export const CONFIG = {
-  /** Growth needed to reach each stage. The index is the stage number. */
-  stages: [
-    { name: "seed", minGrowth: 0 },
-    { name: "sprout", minGrowth: 20 },
-    { name: "seedling", minGrowth: 60 },
-    { name: "sapling", minGrowth: 140 },
-    { name: "young tree", minGrowth: 280 },
-    { name: "full tree", minGrowth: 500 },
-  ],
-  /** Lowest health for each condition, best first. */
+  /** Workouts needed to reach each stage. The index is the stage number. */
+  stages: [0, 2, 6, 14, 28, 50, 80],
+  /** Lowest leaf health for each condition, best first. */
   conditions: [
-    { name: "thriving", minHealth: 75 },
-    { name: "okay", minHealth: 50 },
-    { name: "drooping", minHealth: 25 },
-    { name: "wilted", minHealth: 0 },
+    { name: "flourishing", minHealth: 90 },
+    { name: "thriving", minHealth: 70 },
+    { name: "thirsty", minHealth: 45 },
+    { name: "wilting", minHealth: 0 },
   ],
-  start: { growth: 0, health: 80 },
-  healthRange: { min: 10, max: 100 },
-  score: {
-    workout: { growth: 10, health: 5 },
-    caloriesInRange: { growth: 5, health: 5 },
-    caloriesAbove: { growth: 0, health: -8 },
-    /** For each workout short of the weekly target. */
-    missedWorkout: { growth: 0, health: -10 },
-  },
-  /** Workout days beyond the weekly target that still score. */
+  /** Workout days beyond the weekly target that still count. */
   extraWorkoutDays: 2,
+  weight: {
+    /** Leaf health at the starting weight, and with no weight or goal to go on. */
+    startHealth: 75,
+    goalHealth: 100,
+    minHealth: 25,
+    /** Weigh-ins are averaged over this many days, because daily weight is noisy. */
+    trendDays: 7,
+    /** Loss faster than this share of the starting weight earns nothing extra. */
+    maxLossPctPerWeek: 1,
+    /** Leaf health lost for each 1% above the starting weight. */
+    healthPerPctGained: 10,
+  },
 } as const;
 
+export const TREE_KINDS = ["sequoia", "rainforest", "oak", "cypress"] as const;
+export type TreeKind = (typeof TREE_KINDS)[number];
+
+/** "home" is each tree's natural scene. */
+export const SEASONS = ["home", "golden", "winter"] as const;
+export type Season = (typeof SEASONS)[number];
+
 export const DEFAULT_SETTINGS = {
+  tree: "sequoia",
+  season: "home",
+  calorieTarget: null,
   calorieTolerancePct: 10,
   weeklyWorkoutTarget: 3,
   minWorkoutMinutes: 20,
