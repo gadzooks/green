@@ -13,6 +13,7 @@ interface Props {
 export function Connect({ problem, onConnect }: Props) {
   const [error, setError] = useState(problem);
   const [busy, setBusy] = useState(false);
+  const [visible, setVisible] = useState(false);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -33,9 +34,15 @@ export function Connect({ problem, onConnect }: Props) {
         {inIosBrowser() && (
           <p><strong>First, add Grow to your Home Screen</strong> with Share, then Add to Home Screen. Open it from there and enter your code, which works only once.</p>
         )}
+        {/* A name and password field let the browser's password manager save and refill the token. */}
+        <input className="unseen" name="username" autoComplete="username" value="Grow" readOnly tabIndex={-1} aria-hidden="true" />
         <label>
           Invite code or token
-          <input name="credential" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} required />
+          <input name="credential" type={visible ? "text" : "password"} autoComplete="current-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} required />
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={visible} onChange={(e) => setVisible(e.target.checked)} />
+          Show what I typed
         </label>
         <p role="alert">{error}</p>
         <button disabled={busy}>Connect</button>

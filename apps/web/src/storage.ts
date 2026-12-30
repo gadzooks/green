@@ -17,8 +17,15 @@ export const loadToken = () => localStorage.getItem(TOKEN);
 export const loadReadToken = () => localStorage.getItem(READ_TOKEN);
 
 export function saveTokens(token: string, readToken?: string) {
+  // A different token may be a different person.
+  if (loadToken() !== token) signOut();
   localStorage.setItem(TOKEN, token);
   if (readToken) localStorage.setItem(READ_TOKEN, readToken);
+}
+
+/** Asks the browser not to clear this site's storage when space runs low. */
+export function keepStorage() {
+  navigator.storage?.persist?.().catch(() => {});
 }
 
 /** Clears everything, so the next person on this device never sees the last one's tree. */

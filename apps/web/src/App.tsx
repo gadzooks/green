@@ -5,19 +5,26 @@ import { Connect } from "./Connect.tsx";
 import { PreviewScreen } from "./PreviewScreen.tsx";
 import { RecentDays } from "./RecentDays.tsx";
 import { SettingsScreen } from "./SettingsScreen.tsx";
-import { loadSnapshot, loadToken, saveSnapshot, saveTokens, signOut } from "./storage.ts";
+import { keepStorage, loadSnapshot, loadToken, saveSnapshot, saveTokens, signOut } from "./storage.ts";
 import { TreeScreen } from "./TreeScreen.tsx";
 import { newsFrom } from "./words.ts";
+
+const RECHECK_MS = 2000;
 
 export function App() {
   const [token, setToken] = useState(loadToken);
   const [rejected, setRejected] = useState(false);
 
   const leave = useCallback((wasRejected: boolean) => {
-    signOut();
+    // A rejected token stays saved and is tried again next time, in case the server was wrong.
+    if (!wasRejected) signOut();
     setRejected(wasRejected);
     setToken(null);
   }, []);
+
+  useEffect(() => {
+    if (token) keepStorage();
+  }, [token]);
 
   if (token) return <Grow key={token} token={token} onLeave={leave} />;
   return (
@@ -49,7 +56,14 @@ function Grow({ token, onLeave }: { token: string; onLeave: (rejected: boolean) 
     const [tree, saved, current] = await Promise.all([api.tree(), api.settings(), api.progress()]);
     // A slow reply must not bring back a token that has since been removed.
     if (loadToken() !== token) return;
-    if (tree.kind === "unauthorized") return onLeave(true);
+    if (tree.kind === "unauthorized") {
+      // Check twice before asking for the token again.
+      await new Promise((resolve) => setTimeout(resolve, RECHECK_MS));
+      const again = await api.tree();
+      if (loadToken() !== token) return;
+      if (again.kind === "unauthorized") return onLeave(true);
+      return setProblem("The server didn't recognize this device for a moment. Reopen the app to refresh");
+    }
     if (saved.kind === "ok") setSettings(saved.data.settings);
     if (saved.kind === "forbidden") setSettings("view only");
     if (current.kind === "ok") setProgress(current.data.progress);
