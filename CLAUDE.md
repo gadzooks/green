@@ -208,11 +208,11 @@ Prove every connection with placeholder art and one stored tree state.
 **Done when:** changing the database row changes all three screens.
 
 ### M1: Real game loop
-- [ ] Engine passes the fixture and edge cases above
-- [ ] Invite codes and separate trees
-- [ ] First-run setup and settings screen
-- [ ] Manual logging for workouts, calories and weight
-- [ ] `/v1/tree` computed from logs
+- [x] Engine passes the fixture and edge cases above
+- [x] Invite codes and separate trees
+- [x] First-run setup and settings screen
+- [x] Manual logging for workouts, calories and weight
+- [x] `/v1/tree` computed from logs
 
 **Done when:** logging a workout in the PWA reaches the widget and the watch.
 

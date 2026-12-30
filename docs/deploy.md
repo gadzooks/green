@@ -12,11 +12,7 @@ pnpm --filter @grow/api dev        # everything at http://localhost:8797
 
 Use `pnpm dev` instead of the last command to get hot reload at http://localhost:5183.
 
-Change the stored tree from `apps/api`:
-
-```sh
-pnpm wrangler d1 execute DB --local --command "UPDATE tree_state SET growth = 300, health = 40, as_of = unixepoch()"
-```
+Connect with the `WRITE_TOKEN` from `apps/api/.dev.vars`, then log something to change the tree.
 
 ## First deploy
 
@@ -38,8 +34,10 @@ grep '^READ_TOKEN=' .dev.vars.production | cut -d= -f2 | tr -d '\n' | pbcopy
 
 ## Later deploys
 
-Run `pnpm build`, apply any new migrations with `--remote`, then `pnpm wrangler deploy`. Existing secrets are kept.
+From the repo root:
 
-## Check the M0 goal
+1. `pnpm test && pnpm typecheck && pnpm build`
+2. `pnpm --filter @grow/api exec wrangler d1 migrations apply DB --remote`
+3. `pnpm --filter @grow/api exec wrangler deploy`
 
-Run the `UPDATE` above with `--remote` instead of `--local`. The PWA changes when you return to it. The widget and watch change at their next refresh.
+Existing secrets are kept. The page can be blank for about a minute while new files spread.
