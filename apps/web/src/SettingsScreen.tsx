@@ -1,8 +1,6 @@
 import { DEFAULT_SETTINGS, LOW_CALORIE_WARNING, type Season, type Settings, type TreeKind } from "@grow/engine";
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import type { Client } from "./api.ts";
-import { People } from "./People.tsx";
-import { loadReadToken } from "./storage.ts";
 import { TreePicker } from "./TreePicker.tsx";
 import { fromKg, toKg } from "./units.ts";
 
@@ -15,47 +13,14 @@ interface Props {
   settings: Settings | null;
   onSaved: () => void;
   onBack: () => void;
-  onPreview: () => void;
-  onLeave: () => void;
 }
 
-export function SettingsScreen({ api, settings, onSaved, onBack, onPreview, onLeave }: Props) {
-  const [owner, setOwner] = useState(false);
-  const [confirming, setConfirming] = useState(false);
-  useEffect(() => {
-    api.me().then((me) => setOwner(me.kind === "ok" && me.data.owner));
-  }, [api]);
-
+export function SettingsScreen({ api, settings, onSaved, onBack }: Props) {
   return (
     <main className="page">
       {settings && <button className="quiet" onClick={onBack}>Back to your tree</button>}
-      <h1>{settings ? "Settings" : "Choose your tree"}</h1>
+      <h1>{settings ? "Goals" : "Choose your tree"}</h1>
       <SettingsForm api={api} settings={settings} onSaved={onSaved} />
-      {settings && (
-        <section>
-          <h2>Try out your tree</h2>
-          <p>Use sliders to see how it looks with more workouts and weight loss.</p>
-          <button className="secondary" onClick={onPreview}>Preview growth</button>
-        </section>
-      )}
-      {settings && <ReadToken />}
-      {settings && owner && <People api={api} />}
-      {settings && (
-        <section>
-          <h2>This device</h2>
-          {confirming ? (
-            <>
-              <p>Your tree stays on the server, but you'll need your token or a new invite code to get back in.</p>
-              <div className="row">
-                <button className="secondary" onClick={() => setConfirming(false)}>Stay connected</button>
-                <button onClick={onLeave}>Disconnect</button>
-              </div>
-            </>
-          ) : (
-            <button className="secondary" onClick={() => setConfirming(true)}>Disconnect this device</button>
-          )}
-        </section>
-      )}
     </main>
   );
 }
@@ -116,7 +81,7 @@ function SettingsForm({ api, settings, onSaved }: Pick<Props, "api" | "settings"
   return (
     <form onSubmit={submit}>
       {!settings && (
-        <TreePicker {...look} onPick={(choice) => setLook({ ...look, ...choice })} />
+        <TreePicker {...look} growth={1} health={1} onPick={(choice) => setLook({ ...look, ...choice })} />
       )}
       <label>Workouts a week{number("weeklyWorkoutTarget", 0, 7)}</label>
       <div className="row">
@@ -153,22 +118,7 @@ function SettingsForm({ api, settings, onSaved }: Pick<Props, "api" | "settings"
       </details>
       {settings && <p className="note">Changes apply from today. Past days keep their scores.</p>}
       <p role="alert">{error}</p>
-      <button disabled={busy}>{settings ? "Save settings" : "Plant it"}</button>
+      <button disabled={busy}>{settings ? "Save goals" : "Plant it"}</button>
     </form>
-  );
-}
-
-function ReadToken() {
-  const [copied, setCopied] = useState(false);
-  const token = loadReadToken();
-  if (!token) return null;
-  return (
-    <section>
-      <h2>Widget and watch</h2>
-      <p>These need your read token, which can show your tree but not change it.</p>
-      <button className="secondary" onClick={() => navigator.clipboard.writeText(token).then(() => setCopied(true))}>
-        {copied ? "Copied" : "Copy read token"}
-      </button>
-    </section>
   );
 }

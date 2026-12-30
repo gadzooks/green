@@ -126,6 +126,8 @@ function Air({ tree, season }: { tree: TreeKind; season: Season }) {
 // Small pictures are drawn one at a time, so a row of them never freezes the page.
 const queue: (() => void)[] = [];
 let draining = false;
+/** Wait for a slider to rest, so small pictures don't slow the big one. */
+const SETTLE_MS = 120;
 function drain() {
   const job = queue.shift();
   draining = job !== undefined;
@@ -138,12 +140,15 @@ export function Thumbnail({ tree, season, growth, health }: Look) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     let wanted = true;
-    queue.push(() => {
-      if (wanted && canvas.current) draw(canvas.current, { tree, season, growth, health });
-    });
-    if (!draining) drain();
+    const timer = setTimeout(() => {
+      queue.push(() => {
+        if (wanted && canvas.current) draw(canvas.current, { tree, season, growth, health });
+      });
+      if (!draining) drain();
+    }, SETTLE_MS);
     return () => {
       wanted = false;
+      clearTimeout(timer);
     };
   }, [tree, season, growth, health]);
   return <canvas ref={canvas} width="240" height="300" className="thumb" aria-hidden="true" />;

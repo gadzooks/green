@@ -31,8 +31,7 @@ export function People({ api }: { api: Client }) {
   const message = invite && `Join me on Grow: ${location.origin}\nAdd it to your Home Screen, open it from there, and enter this code: ${invite.code}`;
 
   return (
-    <section>
-      <h2>People</h2>
+    <>
       <p>Everyone you invite grows their own tree. They can't see yours or each other's.</p>
       <form onSubmit={submit}>
         <label>Name<input name="name" maxLength={40} autoComplete="off" required /></label>
@@ -58,6 +57,6 @@ export function People({ api }: { api: Client }) {
           ))}
         </ul>
       )}
-    </section>
+    </>
   );
 }

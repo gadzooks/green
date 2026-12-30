@@ -7,6 +7,8 @@
   --haze: #c4d2bd;
   --sun: #ffd35c;
   --leaf: #93d86d;
+  --wood: #d3a066;
+  --bark: #74492b;
   --display: "Young Serif", Georgia, serif;
   font: 1rem/1.45 "Figtree Variable", system-ui, sans-serif;
   color: var(--cream);
@@ -25,7 +27,7 @@ h2 { font-size: 1.375rem; }
 .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .news {
   position: absolute;
-  inset: max(0.875rem, env(safe-area-inset-top)) 1rem auto;
+  inset: calc(max(0.875rem, env(safe-area-inset-top)) + 3.5rem) 1rem auto;
   margin-inline: auto;
   width: fit-content;
   padding: 0.625rem 1.125rem;
@@ -48,7 +50,13 @@ h2 { font-size: 1.375rem; }
 
 .trial { display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: 2.75rem; }
 .trial button { flex: none; }
-.measures > .quiet { justify-self: start; }
+.back { justify-self: start; }
+
+progress { appearance: none; width: 100%; height: 0.75rem; border: 0; border-radius: 1rem; overflow: hidden; background: var(--fern); --fill: var(--sun); }
+progress.weight { --fill: var(--leaf); }
+progress::-webkit-progress-bar { background: var(--fern); }
+progress::-webkit-progress-value { background: var(--fill); border-radius: 1rem; }
+progress::-moz-progress-bar { background: var(--fill); border-radius: 1rem; }
 
 /* Sliders */
 input[type="range"] { appearance: none; min-height: 2.75rem; padding: 0; border: 0; background: none; cursor: pointer; accent-color: var(--sun); --thumb: var(--sun); }
@@ -91,6 +99,35 @@ p:empty { display: none; }
 .note, small { color: var(--haze); font-size: 0.9375rem; }
 .actions small { color: inherit; }
 
+/* The settings signpost. The wood is a layer behind the text, so its shape doesn't clip the focus ring. */
+.plank { position: relative; isolation: isolate; background: none; padding: 0.625rem 2.25rem 0.625rem 1.25rem; text-align: left; }
+.plank::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: repeating-linear-gradient(178deg, transparent 0 0.5rem, rgb(116 73 43 / 0.2) 0.5rem 0.5625rem), var(--wood);
+  clip-path: polygon(0 6%, calc(100% - 1.25rem) 0, 100% 50%, calc(100% - 1.25rem) 100%, 0.25rem 96%);
+}
+.menu-button { position: absolute; top: max(0.875rem, env(safe-area-inset-top)); right: 1rem; }
+
+.signpost { width: min(21rem, 100vw - 2rem); padding: 0; background: none; text-align: center; overflow: visible; }
+.signpost[open] { animation: plant 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.3); transform-origin: bottom; }
+@keyframes plant { from { opacity: 0; transform: translateY(2rem) rotate(-4deg); } }
+.signpost::backdrop { background: rgb(5 14 10 / 0.8); }
+.sprout { display: block; width: 4rem; margin: 0 auto -1px; fill: none; stroke: var(--leaf); stroke-width: 4; }
+.sprout .leaf { fill: var(--leaf); stroke: none; }
+.signpost ul { display: grid; gap: 0.75rem; padding: 1.25rem 0 2.5rem; background: linear-gradient(90deg, var(--bark) 65%, #573419 65%) center / 1.75rem 100% no-repeat; border-radius: 0.5rem; }
+.signpost .plank { width: calc(100% - 1.5rem); min-height: 4rem; font: 1.25rem/1.2 var(--display); }
+.signpost li { text-align: left; }
+.signpost li:nth-child(odd) { rotate: -1.2deg; }
+.signpost li:nth-child(even) { rotate: 1deg; text-align: right; }
+/* Every other plank points the other way. */
+.signpost li:nth-child(even) .plank { padding-inline: 2.25rem 1.25rem; }
+.signpost li:nth-child(even) .plank::before { scale: -1 1; }
+.signpost .plank small { display: block; margin-top: 0.125rem; color: inherit; font: 0.9375rem/1.3 "Figtree Variable", system-ui, sans-serif; }
+.signpost > .quiet { padding-inline: 1rem; }
+
 /* Pictures */
 .thumb { display: block; width: 100%; aspect-ratio: 4 / 5; border-radius: 0.75rem; background: var(--moss); }
 .journey { display: flex; gap: 0.625rem; overflow-x: auto; scroll-snap-type: x proximity; margin-inline: -1rem; padding: 0.25rem 1rem 0.5rem; scroll-padding-inline: 1rem; }
@@ -108,12 +145,10 @@ p:empty { display: none; }
 .seasons [aria-pressed="true"] { background: var(--sun); color: var(--night); }
 
 /* Other screens */
-nav { display: flex; justify-content: space-between; }
 .message { min-height: 100dvh; display: grid; place-content: center; padding: 1.5rem; }
 .message form { width: min(23rem, 100vw - 3rem); }
 .page { max-width: 34rem; margin: 0 auto; padding: max(1.25rem, env(safe-area-inset-top)) 1.25rem max(3rem, env(safe-area-inset-bottom)); display: grid; gap: 1.25rem; }
 .page > .quiet { justify-self: start; }
-.page > section { display: grid; gap: 0.875rem; margin-top: 1.5rem; }
 .row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.625rem; align-items: end; }
 .entry { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
 ul, ol { list-style: none; padding: 0; }

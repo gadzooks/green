@@ -7,16 +7,19 @@ const SEASON_NAMES: Record<Season, string> = { home: "Natural", golden: "Golden"
 interface Props {
   tree: TreeKind;
   season: Season;
+  /** How to draw every kind, both from 0 to 1. */
+  growth: number;
+  health: number;
   onPick: (choice: { tree?: TreeKind; season?: Season }) => void;
 }
 
-export function TreePicker({ tree, season, onPick }: Props) {
+export function TreePicker({ tree, season, growth, health, onPick }: Props) {
   return (
     <div className="picker">
       <div className="trees" role="group" aria-label="Kind of tree">
         {TREE_KINDS.map((kind) => (
           <button type="button" key={kind} aria-pressed={kind === tree} onClick={() => onPick({ tree: kind })}>
-            <Thumbnail tree={kind} season={season} growth={1} health={1} />
+            <Thumbnail tree={kind} season={season} growth={growth} health={health} />
             {TREES[kind].name}
           </button>
         ))}

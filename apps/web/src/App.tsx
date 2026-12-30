@@ -2,9 +2,12 @@ import type { Progress, SettingsVersion } from "@grow/engine";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { client } from "./api.ts";
 import { Connect } from "./Connect.tsx";
-import { PreviewScreen } from "./PreviewScreen.tsx";
+import { LookScreen } from "./LookScreen.tsx";
+import type { Place } from "./Menu.tsx";
+import { People } from "./People.tsx";
 import { RecentDays } from "./RecentDays.tsx";
 import { SettingsScreen } from "./SettingsScreen.tsx";
+import { Disconnect, Page, ReadToken } from "./SmallScreens.tsx";
 import { keepStorage, loadSnapshot, loadToken, saveSnapshot, saveTokens, signOut } from "./storage.ts";
 import { TreeScreen } from "./TreeScreen.tsx";
 import { newsFrom } from "./words.ts";
@@ -43,7 +46,7 @@ type SettingsState = SettingsVersion | null | undefined | "view only";
 
 function Grow({ token, onLeave }: { token: string; onLeave: (rejected: boolean) => void }) {
   const api = useMemo(() => client(token), [token]);
-  const [screen, setScreen] = useState<"tree" | "days" | "settings" | "preview">("tree");
+  const [screen, setScreen] = useState<"tree" | "days" | Place>("tree");
   const [snapshot, setSnapshot] = useState(loadSnapshot);
   const [settings, setSettings] = useState<SettingsState>();
   const [progress, setProgress] = useState<Progress | null>(null);
@@ -113,29 +116,29 @@ function Grow({ token, onLeave }: { token: string; onLeave: (rejected: boolean) 
     setProblem(`Couldn't change your tree. ${result.kind === "failed" ? result.message : "Your token no longer works"}`);
   };
 
-  if (settings === null || (screen === "settings" && editable)) {
+  const back = () => open("tree");
+  if (settings === null || (screen === "goals" && editable)) {
     return (
       <SettingsScreen
         api={api}
         settings={editable}
         onSaved={() => {
-          open("tree");
+          back();
           refresh();
         }}
-        onBack={() => open("tree")}
-        onPreview={() => open("preview")}
-        onLeave={() => onLeave(false)}
+        onBack={back}
       />
     );
   }
-  if (screen === "days" && editable) {
-    return <RecentDays api={api} settings={editable} onChanged={refresh} onBack={() => open("tree")} />;
-  }
-  if (screen === "preview" && editable && snapshot) {
-    const { growth, health } = snapshot.tree;
-    return <PreviewScreen start={{ growth, health, tree: editable.tree, season: editable.season }} onBack={() => open("settings")} />;
-  }
+  if (screen === "days" && editable) return <RecentDays api={api} settings={editable} onChanged={refresh} onBack={back} />;
+  if (screen === "widget") return <Page title="Widget and watch" onBack={back}><ReadToken /></Page>;
+  if (screen === "people") return <Page title="People" onBack={back}><People api={api} /></Page>;
+  if (screen === "device") return <Page title="This device" onBack={back}><Disconnect onLeave={() => onLeave(false)} /></Page>;
   if (!snapshot) return <main className="message" role="status">{problem ?? "Loading your tree"}</main>;
+  if (screen === "look") {
+    const { tree, season } = editable ?? snapshot.tree;
+    return <LookScreen real={{ ...snapshot.tree, tree, season }} problem={problem} onPick={editable && pick} onBack={back} />;
+  }
   return (
     <TreeScreen
       api={api}
@@ -145,10 +148,7 @@ function Grow({ token, onLeave }: { token: string; onLeave: (rejected: boolean) 
       problem={problem}
       news={news}
       onChanged={refresh}
-      onPick={pick}
       onOpen={open}
-    >
-      {settings === "view only" && <button className="quiet" onClick={() => onLeave(false)}>Disconnect</button>}
-    </TreeScreen>
+    />
   );
 }

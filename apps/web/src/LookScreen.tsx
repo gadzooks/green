@@ -1,0 +1,81 @@
+import { AT, sizeFor, stageName } from "@grow/art";
+import { CONFIG, conditionFor, type Season, stageFor, type TreeKind, type TreeState } from "@grow/engine";
+import { useState } from "react";
+import { FOLLOW_MS, Slider } from "./Slider.tsx";
+import { Thumbnail, TreeCanvas } from "./TreeCanvas.tsx";
+import { TreePicker } from "./TreePicker.tsx";
+import { leafSummary } from "./words.ts";
+
+const GROW_UP_MS = 5000;
+
+interface Props {
+  real: Pick<TreeState, "growth" | "health" | "stage"> & { tree: TreeKind; season: Season };
+  problem: string | null;
+  /** Saves the choice. Null when connected with a read token. */
+  onPick: Parameters<typeof TreePicker>[0]["onPick"] | null;
+  onBack: () => void;
+}
+
+/** Choose the tree, and try any size and leaf health. The sliders are never saved. */
+export function LookScreen({ real, problem, onPick, onBack }: Props) {
+  const { tree, season, stage } = real;
+  const most = Math.max(CONFIG.stages.at(-1)!, real.growth);
+  const [trial, setTrial] = useState<{ growth: number; health: number; duration: number } | null>(null);
+  const { growth, health } = trial ?? real;
+  const name = `${stageName(tree, stageFor(growth))}, ${conditionFor(health)}`;
+  const size = { growth: sizeFor(growth), health: health / 100 };
+
+  const growUp = () => {
+    setTrial({ growth: most, health: CONFIG.weight.goalHealth, duration: GROW_UP_MS });
+    scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  };
+
+  return (
+    <main className="home">
+      <section className="stage" aria-label="Your tree">
+        <TreeCanvas tree={tree} season={season} {...size} duration={trial?.duration ?? FOLLOW_MS} label={name} />
+      </section>
+      <div className="panel">
+        <button className="quiet back" onClick={onBack}>Back to your tree</button>
+        <header>
+          <h1>{name}</h1>
+          {problem && <p className="problem" role="status">{problem}.</p>}
+        </header>
+
+        {onPick && (
+          <section>
+            <h2>Kind and season</h2>
+            <TreePicker tree={tree} season={season} {...size} onPick={onPick} />
+            <p className="note">Switch whenever you like. Your progress stays.</p>
+          </section>
+        )}
+
+        <section>
+          <h2>Peek ahead</h2>
+          <div className="measures">
+            <Slider label="Workouts" min={0} max={most} value={growth} detail={String(growth)} onChange={(value) => setTrial({ growth: value, health, duration: FOLLOW_MS })} />
+            <Slider label="Weight loss" kind="weight" min={CONFIG.weight.minHealth} max={CONFIG.weight.goalHealth} value={health} detail={leafSummary(health)} onChange={(value) => setTrial({ growth, health: value, duration: FOLLOW_MS })} />
+            <div className="trial">
+              <p className="note">{trial ? "Just a peek. Nothing is saved." : "Drag to see how your tree could look."}</p>
+              {trial && <button className="quiet" onClick={() => setTrial(null)}>Back to today</button>}
+            </div>
+          </div>
+          <button className="secondary" onClick={growUp}>See it fully grown</button>
+        </section>
+
+        <section>
+          <h2>The way up</h2>
+          <ol className="journey">
+            {CONFIG.stages.map((workouts, i) => (
+              <li key={workouts} className={i > stage ? "ahead" : undefined} aria-current={i === stage ? "step" : undefined}>
+                <Thumbnail tree={tree} season={season} growth={AT[i]!} health={1} />
+                <span>{stageName(tree, i)}</span>
+                <small>{i === stage ? "You are here" : i < stage ? "Done" : `${workouts} workouts`}</small>
+              </li>
+            ))}
+          </ol>
+        </section>
+      </div>
+    </main>
+  );
+}

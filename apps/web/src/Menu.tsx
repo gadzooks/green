@@ -1,0 +1,55 @@
+import { useEffect, useRef, useState } from "react";
+import type { Client } from "./api.ts";
+import { loadReadToken } from "./storage.ts";
+
+export type Place = "look" | "goals" | "widget" | "people" | "device";
+
+interface Props {
+  api: Client;
+  /** False when connected with a read token. */
+  editable: boolean;
+  onOpen: (place: Place) => void;
+}
+
+/** A trail signpost with one plank for each group of settings. */
+export function Menu({ api, editable, onOpen }: Props) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [owner, setOwner] = useState(false);
+  useEffect(() => {
+    api.me().then((me) => setOwner(me.kind === "ok" && me.data.owner));
+  }, [api]);
+
+  const planks: [Place, string, string, boolean][] = [
+    ["look", "My tree", "Kind, season and a peek ahead", true],
+    ["goals", "Goals", "Workouts, weight, units and timezone", editable],
+    ["widget", "Widget and watch", "Copy the token they need", editable && loadReadToken() !== null],
+    ["people", "People", "Invite someone to grow their own", editable && owner],
+    ["device", "This device", "Disconnect from your tree", true],
+  ];
+
+  return (
+    <>
+      <button className="plank menu-button" aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>Settings</button>
+      <dialog
+        ref={dialog}
+        className="signpost"
+        aria-label="Settings"
+        onClick={(event) => event.target === event.currentTarget && event.currentTarget.close()}
+      >
+        <svg className="sprout" viewBox="0 0 64 40" aria-hidden="true">
+          <path d="M32 40V20" />
+          <path className="leaf" d="M32 23C31 9 20 3 6 5c2 13 12 20 26 18Z" />
+          <path className="leaf" d="M32 20C33 8 43 2 56 3c-1 12-10 19-24 17Z" />
+        </svg>
+        <ul>
+          {planks.filter(([, , , shown]) => shown).map(([place, name, about]) => (
+            <li key={place}>
+              <button className="plank" onClick={() => onOpen(place)}>{name}<small>{about}</small></button>
+            </li>
+          ))}
+        </ul>
+        <button className="quiet" onClick={() => dialog.current?.close()}>Close</button>
+      </dialog>
+    </>
+  );
+}
