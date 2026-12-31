@@ -34,10 +34,18 @@ grep '^READ_TOKEN=' .dev.vars.production | cut -d= -f2 | tr -d '\n' | pbcopy
 
 ## Later deploys
 
-From the repo root:
+Commit, then run this from the repo root:
 
-1. `pnpm test && pnpm typecheck && pnpm build`
-2. `pnpm --filter @grow/api exec wrangler d1 migrations apply DB --remote`
-3. `pnpm --filter @grow/api exec wrangler deploy`
+```sh
+pnpm release
+```
+
+It stops on the first failure. In order, it:
+
+1. Refuses uncommitted changes, or a branch that is behind GitHub
+2. Runs the tests, type checks and build
+3. Stops if production has pending migrations. Review them, then run `pnpm release --migrate` to apply them
+4. Deploys, then pushes the branch
+5. Checks that the live page matches the build and that the API rejects a request with no token
 
 Existing secrets are kept. The page can be blank for about a minute while new files spread.

@@ -270,5 +270,5 @@ Stop and ask when you reach one of these:
 - Do not say something works on a device until the owner confirms it.
 - Run tests and type checks before calling a task done.
 - Commit in small steps. Keep this file current when a decision changes.
-- Always push finished changes to prod, without asking again (owner's instruction, 2026-12-30). Once tests and type checks pass: commit, build, run `pnpm wrangler deploy` from `apps/api`, push the current branch to GitHub, then check the live site without changing real data.
+- Always push finished changes to prod, without asking again (owner's instruction, 2026-12-30). Once tests and type checks pass: commit, then run `pnpm release` from the repo root. It tests, builds, deploys, pushes the current branch to GitHub and checks the live site without changing real data. It stops if migrations are pending; review them before using `--migrate`.
 - Still ask first before a deploy that would alter or delete live data, such as a destructive migration, or that changes tokens.

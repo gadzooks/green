@@ -10,6 +10,7 @@
     "art": "pnpm --filter @grow/art export",
     "build": "pnpm art && pnpm --filter @grow/web build",
     "dev": "pnpm --parallel --filter @grow/api --filter @grow/web dev",
+    "release": "bash scripts/release.sh",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck"
   },
