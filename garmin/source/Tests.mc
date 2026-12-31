@@ -3,7 +3,7 @@ import Toybox.Test;
 
 (:test)
 function picksAPictureForEveryState(logger as Logger) as Boolean {
-    var trees = ["sequoia", "rainforest", "oak", "cypress"];
+    var trees = ["sequoia", "rainforest", "oak", "cypress", "banyan"];
     var conditions = ["flourishing", "thriving", "thirsty", "wilting"];
     for (var tree = 0; tree < trees.size(); tree++) {
         for (var stage = 0; stage < 7; stage++) {

@@ -39,7 +39,7 @@ export type Place = Point & Pick<Drawn, "B" | "top" | "limb">;
 export interface DrawOptions {
   tree: TreeKind;
   season: Season;
-  /** Size, from 0 for a seed to 1 for fully grown. */
+  /** Size, from 0 for a seed to 1 for fully grown. A banyan goes on spreading up to 2. */
   growth: number;
   /** Leaf fullness, from 0 to 1. */
   health: number;

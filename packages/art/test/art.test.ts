@@ -15,6 +15,19 @@ it("grows a little with every workout, then stops when full", () => {
   expect(sizeFor(500)).toBe(1);
 });
 
+it("lets only a banyan spread past its last stage, without an end", () => {
+  for (let n = 80; n < 1000; n++) expect(sizeFor(n + 1, "banyan")).toBeGreaterThan(sizeFor(n, "banyan"));
+  expect(sizeFor(5000, "banyan")).toBeLessThan(2);
+  expect(sizeFor(500, "oak")).toBe(1);
+  const picture = (tree: "banyan" | "oak", growth: number) => {
+    const canvas = createCanvas(240, 300);
+    draw(canvas, { tree, season: "home", growth, health: 1 });
+    return canvas.toBuffer("image/png").toString("base64");
+  };
+  expect(picture("banyan", 1.5)).not.toBe(picture("banyan", 1));
+  expect(picture("oak", 1.5)).toBe(picture("oak", 1));
+});
+
 it("names the last stage after the tree", () => {
   expect(stageName("sequoia", 6)).toBe("General Sherman");
   expect(stageName("oak", 0)).toBe("Seed");

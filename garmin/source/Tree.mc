@@ -41,6 +41,15 @@ function treePicture(tree as Object?, stage as Object?, cond as Object?) as Reso
             [Rez.Drawables.cypress_4_flourishing, Rez.Drawables.cypress_4_thriving, Rez.Drawables.cypress_4_thirsty, Rez.Drawables.cypress_4_wilting],
             [Rez.Drawables.cypress_5_flourishing, Rez.Drawables.cypress_5_thriving, Rez.Drawables.cypress_5_thirsty, Rez.Drawables.cypress_5_wilting],
             [Rez.Drawables.cypress_6_flourishing, Rez.Drawables.cypress_6_thriving, Rez.Drawables.cypress_6_thirsty, Rez.Drawables.cypress_6_wilting]
+        ],
+        "banyan" => [
+            [Rez.Drawables.banyan_0_flourishing, Rez.Drawables.banyan_0_thriving, Rez.Drawables.banyan_0_thirsty, Rez.Drawables.banyan_0_wilting],
+            [Rez.Drawables.banyan_1_flourishing, Rez.Drawables.banyan_1_thriving, Rez.Drawables.banyan_1_thirsty, Rez.Drawables.banyan_1_wilting],
+            [Rez.Drawables.banyan_2_flourishing, Rez.Drawables.banyan_2_thriving, Rez.Drawables.banyan_2_thirsty, Rez.Drawables.banyan_2_wilting],
+            [Rez.Drawables.banyan_3_flourishing, Rez.Drawables.banyan_3_thriving, Rez.Drawables.banyan_3_thirsty, Rez.Drawables.banyan_3_wilting],
+            [Rez.Drawables.banyan_4_flourishing, Rez.Drawables.banyan_4_thriving, Rez.Drawables.banyan_4_thirsty, Rez.Drawables.banyan_4_wilting],
+            [Rez.Drawables.banyan_5_flourishing, Rez.Drawables.banyan_5_thriving, Rez.Drawables.banyan_5_thirsty, Rez.Drawables.banyan_5_wilting],
+            [Rez.Drawables.banyan_6_flourishing, Rez.Drawables.banyan_6_thriving, Rez.Drawables.banyan_6_thirsty, Rez.Drawables.banyan_6_wilting]
         ]
     } as Dictionary<Object, Array<Array<ResourceId>>>;
     if (tree == null || !(stage instanceof Number)) {

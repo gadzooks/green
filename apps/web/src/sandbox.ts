@@ -1,12 +1,12 @@
 import {
-  addDays, canPlant, computeProgress, computeTree, type DailyTotal, dateIn, daysBetween, DEFAULT_SETTINGS, type Forest, type ForestTree,
+  addDays, canPlant, CONFIG, ENDLESS_TREE, computeProgress, computeTree, type DailyTotal, dateIn, daysBetween, DEFAULT_SETTINGS, type Forest, type ForestTree,
   type Planting, replay, type Settings, type SettingsVersion, type Sharing, stageFor, type Surprise, type TreeKind, type WeighIn,
 } from "@grow/engine";
 import type { Client, Result } from "./api.ts";
 
 /** Made-up friends at very different sizes, so the forest can be checked with a crowd. */
 const FRIENDS: ForestTree[] = ([
-  ["Maya", "oak", 34, ["cypress"]], ["Theo", "cypress", 9, []], ["Priya", "rainforest", 62, []], ["Sam", "sequoia", 1, []],
+  ["Maya", "oak", 34, ["cypress"]], ["Theo", "cypress", 9, []], ["Priya", "rainforest", 62, []], ["Sam", "sequoia", 1, []], ["Lena", "banyan", 95, []],
 ] as [string, TreeKind, number, TreeKind[]][]).map(([name, tree, growth, planted], i) =>
   ({ id: i + 2, name, you: false, tree, season: "home", stage: stageFor(growth), growth, health: null, planted }));
 export const MOST_FRIENDS = FRIENDS.length;
@@ -143,6 +143,8 @@ export function createSandbox() {
     },
     version: () => version,
     growth: () => tree().growth,
+    /** The most workouts worth trying. A banyan keeps changing after the last stage. */
+    most: () => (settings().tree === ENDLESS_TREE ? 240 : CONFIG.stages.at(-1)!),
     health: () => tree().health,
     friends: () => world.friends,
     /** Undefined follows the calendar. */

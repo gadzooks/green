@@ -158,7 +158,7 @@ function Grove({ trees, scene: { tree, season }, burst, surprise, guest, wrapped
   const guestIn = useArrival(guest);
   const places = useRef<Placed[]>([]);
   // Compared as text, so an unchanged refresh doesn't draw everything again.
-  const drawn = JSON.stringify(trees.map((t) => ({ tree: t.tree, growth: sizeFor(t.growth), health: leavesFor(t.health ?? PRIVATE_HEALTH), planted: t.planted })));
+  const drawn = JSON.stringify(trees.map((t) => ({ tree: t.tree, growth: sizeFor(t.growth, t.tree), health: leavesFor(t.health ?? PRIVATE_HEALTH), planted: t.planted })));
   const shown = useRef<{ drawn: string; people: string } | null>(null);
   const people = trees.map((t) => `${t.id} ${t.tree}`).join();
   /** How far each person's newest animal has walked in. */
@@ -180,7 +180,7 @@ function Grove({ trees, scene: { tree, season }, burst, surprise, guest, wrapped
       if (!width || !height) return;
       if (element.width !== width || element.height !== height) Object.assign(element, { width, height });
       const between = (a: number, b: number) => a + (b - a) * share;
-      const now = target.map((tree, i) => ({ ...tree, growth: Math.min(1, between(from[i]!.growth, tree.growth) + (tree.growth > from[i]!.growth ? swell : 0)), health: between(from[i]!.health, tree.health) }));
+      const now = target.map((tree, i) => ({ ...tree, growth: between(from[i]!.growth, tree.growth) + (tree.growth > from[i]!.growth ? swell : 0), health: between(from[i]!.health, tree.health) }));
       places.current = drawForest(element, { tree, season, light, trees: now }).map((place) => ({ ...place, scale }));
     };
     const step = (now: number) => {

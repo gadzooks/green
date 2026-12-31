@@ -1,4 +1,4 @@
-import { CONFIG, type Condition, type Season, type TreeKind } from "@grow/engine";
+import { CONFIG, ENDLESS_TREE, type Condition, type Season, type TreeKind } from "@grow/engine";
 import { AT, SCENES, stagesOf, TREES } from "./trees.js";
 
 export * from "./light.ts";
@@ -8,13 +8,16 @@ export const stageName = (tree: TreeKind, stage: number): string => stagesOf(tre
 
 export const sceneOf = (tree: TreeKind, season: Season) => SCENES[season === "home" ? TREES[tree].home : season]!;
 
-/** How big to draw a tree with this many workouts, from 0 to 1. Every workout adds a little. */
-export function sizeFor(workouts: number): number {
+/** How many workouts past the last stage bring a banyan halfway from 1 to 2. It never gets all the way. */
+const HALF_SPREAD = 60;
+
+/** How big to draw a tree with this many workouts, from 0 to 1, or toward 2 for a banyan. Every workout adds a little. */
+export function sizeFor(workouts: number, tree?: TreeKind): number {
   const { stages } = CONFIG;
   const stage = stages.findLastIndex((min) => workouts >= min);
   const [from, to] = [stages[stage], stages[stage + 1]];
   if (from === undefined) return 0;
-  if (to === undefined) return 1;
+  if (to === undefined) return tree === ENDLESS_TREE ? 2 - HALF_SPREAD / (HALF_SPREAD + workouts - from) : 1;
   return AT[stage]! + ((AT[stage + 1]! - AT[stage]!) * (workouts - from)) / (to - from);
 }
 

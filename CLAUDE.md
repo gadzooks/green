@@ -68,7 +68,7 @@ All editable in the PWA. First run asks for the ones marked required.
 
 | Setting | Default |
 |---|---|
-| `tree` (`sequoia`, `rainforest`, `oak`, `cypress`) | `sequoia` |
+| `tree` (`sequoia`, `rainforest`, `oak`, `cypress`, `banyan`) | `sequoia` |
 | `season` (`home`, `golden`, `winter`) | `home` |
 | `calorieTarget` (kcal/day) | none, optional |
 | `calorieTolerancePct` | 10 |
@@ -135,7 +135,7 @@ Changed 2026-12-30 at the owner's request: growth is workouts only. Changed agai
 
 The tree starts on the date of the first settings version. Earlier workouts are kept but don't count. Days end in the user's timezone.
 
-**Stage by workouts:** 0 seed (0), 1 sprout (2), 2 seedling (6), 3 sapling (14), 4 young (28), 5 mature (50), 6 full giant (80). The last three are named after the tree.
+**Stage by workouts:** 0 seed (0), 1 sprout (2), 2 seedling (6), 3 sapling (14), 4 young (28), 5 mature (50), 6 full giant (80). The last three are named after the tree. A banyan (`ENDLESS_TREE`) stays at stage 6 but keeps spreading with every workout: `sizeFor` goes on from 1 toward 2. It can still be planted. The widget and watch show its picture at 80.
 
 **Condition by leaf health:** flourishing (90+), thriving (70-89), thirsty (45-69), wilting (below 45).
 
@@ -215,10 +215,10 @@ The forest is the first screen, and shows only your own tree until you join. Tap
 
 ## Art
 
-- `packages/art/src/trees.js` draws the owner's four canvas trees at any growth and leaf health. The PWA draws them live and animates changes.
+- `packages/art/src/trees.js` draws the owner's four canvas trees and the banyan at any growth and leaf health. The PWA draws them live and animates changes.
 - What moves on top (animals, light, surprises, rewards) is in `apps/web/src/effects.ts` and `wildlife.ts`, at 30 frames a second and only while visible. It stands still under reduced motion.
 - The light follows the device's clock (`lightAt`): morning, midday, afternoon, evening and night, with the sun rising on the left and setting on the right. My tree can preview each. Gifts are in `gifts.ts`. Exported pictures are always in daylight.
-- `pnpm art` uses the same code to export JPGs for clients that can't draw. The Worker serves `/art/{tree}-{season}-{stage}-{cond}.jpg` (336 files) as public static files, with no token.
+- `pnpm art` uses the same code to export JPGs for clients that can't draw. The Worker serves `/art/{tree}-{season}-{stage}-{cond}.jpg` (420 files) as public static files, with no token.
 - The watch app bundles the natural-season pictures only, cut round for its black screen.
 
 ## Client notes
