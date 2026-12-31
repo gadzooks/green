@@ -1,7 +1,7 @@
 import { CONFIG, TREE_KINDS } from "@grow/engine";
 import { createCanvas } from "@napi-rs/canvas";
 import { beforeAll, expect, it } from "vitest";
-import { AT, draw, drawForest, forestSpots, PICTURE_HEALTH, sizeFor, stageName, useCanvas } from "../src/index.ts";
+import { AT, draw, drawForest, forestSpots, lightAt, PICTURE_HEALTH, sizeFor, stageName, useCanvas } from "../src/index.ts";
 
 beforeAll(() => useCanvas(createCanvas));
 
@@ -38,4 +38,24 @@ it("draws a forest that changes with any one tree", () => {
   };
   expect(picture(0.5)).not.toBe(picture(1));
   expect(forestSpots(5).every(({ x }) => x > 0 && x < 1)).toBe(true);
+});
+
+it("shows finished trees behind the one that is growing", () => {
+  const picture = (planted: ("oak" | "cypress")[]) => {
+    const canvas = createCanvas(300, 200);
+    const places = drawForest(canvas, { tree: "oak", season: "home", trees: [{ tree: "oak", growth: 0, health: 1, planted }] });
+    expect(places).toHaveLength(1);
+    return canvas.toBuffer("image/png").toString("base64");
+  };
+  expect(new Set([picture([]), picture(["oak"]), picture(["cypress"])]).size).toBe(3);
+});
+
+it("darkens at night and is untouched by day", () => {
+  expect(lightAt(12)).toEqual({ tint: [255, 255, 255], night: 0 });
+  expect(lightAt(23.99).night).toBe(1);
+  for (let h = 0; h < 24; h += 0.1) {
+    const { tint, night } = lightAt(h);
+    expect(night).toBeGreaterThanOrEqual(0);
+    expect(tint.every((c) => c > 0 && c <= 255)).toBe(true);
+  }
 });
