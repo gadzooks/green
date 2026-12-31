@@ -28,6 +28,7 @@ The setup is in `apps/api/wrangler.jsonc`.
 | **Static assets** | The built web app and exported tree pictures. They are free and never run the Worker |
 | **D1** (SQLite) | One database: people, token hashes, invites, forests, settings, logs, plantings and cheers |
 | **Worker secrets** | The owner's `READ_TOKEN` and `WRITE_TOKEN` |
+| **Staging** | A second Worker and database, `grow-staging`, with made-up data. Each release goes there first (`deploy.md`) |
 
 **Not used:** Durable Objects, R2, KV, Queues and Cron Triggers. Nothing needs live connections, large files or scheduled jobs today.
 
@@ -43,7 +44,7 @@ The setup is in `apps/api/wrangler.jsonc`.
 | Watch face | Monkey C, Connect IQ, for the Forerunner 970 |
 | Android app | Planned: Kotlin with Health Connect |
 
-**Tooling:** pnpm workspaces, Vitest with coverage targets, and Playwright for screenshots. GitHub Actions checks every pull request but never deploys. Once a day it also checks database use, and opens an issue before a limit gets close (`deploy.md`). `pnpm release` deploys the Worker and web app, and `pnpm release:ios` uploads to TestFlight.
+**Tooling:** pnpm workspaces, Vitest with coverage targets, and Playwright for screenshots. GitHub Actions checks every pull request but never deploys. Once a day it also checks database use, and opens an issue before a limit gets close (`deploy.md`). `pnpm release` deploys the Worker and web app, to staging and then production, and `pnpm release:ios` uploads to TestFlight.
 
 ## Why, and what it costs
 

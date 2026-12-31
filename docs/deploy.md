@@ -44,11 +44,23 @@ It stops on the first failure. In order, it:
 
 1. Refuses uncommitted changes, or a branch that is behind GitHub
 2. Runs the tests, type checks and build
-3. Stops if production has pending migrations. Review them, then run `pnpm release --migrate` to apply them
-4. Deploys, then pushes the branch
-5. Checks that the live page matches the build and that the API rejects a request with no token
+3. Updates staging, migrations included, and checks its page and API. Any failure stops here, before production
+4. Stops if production has pending migrations. Review them, then run `pnpm release --migrate` to apply them
+5. Deploys, then pushes the branch
+6. Checks that the live page matches the build and that the API rejects a request with no token
 
 Existing secrets are kept. The page can be blank for about a minute while new files spread.
+
+## Staging
+
+https://grow-staging.karwande.workers.dev is a copy of FitGrove with its own Worker, database and tokens. Every release goes there first, so a migration or deploy that breaks does so away from real people.
+
+- **Made-up data only. Never copy the live database into it,** or export live data to a laptop. That would be a second set of health data to protect and delete.
+- Its tokens are in `apps/api/.dev.vars.staging` (gitignored). `pnpm release` needs that file. On another computer, make new ones with `pnpm --filter @grow/api tokens staging`. The next release puts them in place.
+- Wrangler commands need `--env staging` for staging and `--env ""` for production, for example `pnpm wrangler d1 info DB --env staging`.
+- It counts toward the same daily limits as production, because the account shares them.
+
+There is no separate QA environment. The API tests and `ios/test.sh` make a throwaway database each time.
 
 ## Watching database use
 

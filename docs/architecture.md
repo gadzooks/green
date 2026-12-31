@@ -114,7 +114,7 @@ The `ui-change` skill in `.claude/skills` walks Claude through both.
 1. Edit that habitat's file.
 2. `pnpm art:check` should list only that tree. Any other means a shared tool changed.
 3. `pnpm shots --tree oak --workouts 0,14,28,80` shows it at phone size on one sheet. Check seasons and night too, with `--season` and `--time`.
-4. `pnpm release` exports the new pictures for the widget. The watch has its own copies, so its app needs a rebuild.
+4. `pnpm release`, which goes through staging first, exports the new pictures for the widget. The watch has its own copies, so its app needs a rebuild.
 
 **Change when something arrives:** edit `config.ts` in the engine. Tests check that early workouts each bring something, that no gap is longer than 6 workouts, and that an animal and a gift never arrive together.
 

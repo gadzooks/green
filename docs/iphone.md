@@ -46,4 +46,5 @@ By hand, in Xcode: choose Product, Destination, Any iOS Device, then Product, Ar
 ## Develop
 
 - `pnpm build && ios/test.sh` runs the whole path in a new simulator.
+- In a simulator, Debug builds use staging (`deploy.md`), which has only made-up data. On a real iPhone they use the live site, because the phone's Health data is real.
 - To use a local server, add the launch arguments `-server http://localhost:8797`, and `-sampleHealth YES` to fill an empty simulator.

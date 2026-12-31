@@ -17,5 +17,19 @@
       "migrations_dir": "migrations"
     }
   ],
-  "secrets": { "required": ["READ_TOKEN", "WRITE_TOKEN"] }
+  "secrets": { "required": ["READ_TOKEN", "WRITE_TOKEN"] },
+  "env": {
+    // A rehearsal for each release, at grow-staging. Only made-up data: never copy the live database here.
+    "staging": {
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "grow-staging",
+          "database_id": "30fe5456-b2ef-4e12-be6c-bbb772965cc2",
+          "migrations_dir": "migrations"
+        }
+      ],
+      "secrets": { "required": ["READ_TOKEN", "WRITE_TOKEN"] }
+    }
+  }
 }
