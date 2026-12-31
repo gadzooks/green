@@ -65,7 +65,7 @@ export function ForestScreen({ api, snapshot, settings, forest, progress, proble
         </header>
         {problem && <p className="problem" role="status">{problem}. Showing your tree from {age(snapshot.fetchedAt, Date.now())}.</p>}
         {settings && <LogButtons api={api} settings={settings} daily={progress?.daily ?? null} onSaved={onLogged} />}
-        <NextUp tree={tree} growth={growth} />
+        <NextUp growth={growth} />
         {progress && <div className="measures"><Vine {...progress} /></div>}
         <ul className="days">
           {trees.map((t) => (

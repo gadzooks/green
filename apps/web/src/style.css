@@ -61,7 +61,14 @@ h2 { font-size: 1.375rem; }
 
 /* What the next workout brings */
 .next { display: flex; align-items: center; gap: 1rem; padding: 0.625rem 1rem 0.625rem 0.625rem; border-radius: 0.875rem; background: var(--moss); }
-.next canvas { flex: none; width: 4rem; height: 4rem; border-radius: 0.625rem; background: var(--fern); }
+.present { flex: none; width: 3.5rem; }
+.present .box { fill: var(--leaf); }
+.present .lid .box { fill: #a8e685; }
+.present .ribbon { fill: var(--sun); }
+.present .bow { fill: none; stroke: var(--sun); stroke-width: 4; }
+/* Nearly open: the lid lifts a little now and then. */
+.ready .lid { transform-box: fill-box; transform-origin: left bottom; animation: peek 3.2s infinite; }
+@keyframes peek { 0%, 70%, 100% { transform: none; } 76%, 88% { transform: rotate(-9deg); } 82% { transform: rotate(-3deg); } }
 .next strong { display: block; color: var(--sun); }
 
 /* Weeks on a vine */

@@ -35,7 +35,7 @@ export function LookScreen({ real, leafGoal, problem, onPick, onBack }: Props) {
   return (
     <main className="home">
       <section className="stage" aria-label="Your tree">
-        <TreeCanvas tree={tree} season={season} {...size} workouts={growth} hour={part && DAY_PARTS[part]} duration={trial?.duration ?? FOLLOW_MS} label={name} />
+        <TreeCanvas tree={tree} season={season} {...size} workouts={Math.min(growth, real.growth)} hour={part && DAY_PARTS[part]} duration={trial?.duration ?? FOLLOW_MS} label={name} />
       </section>
       <div className="panel">
         <button className="quiet back" onClick={onBack}>Back</button>
@@ -58,7 +58,7 @@ export function LookScreen({ real, leafGoal, problem, onPick, onBack }: Props) {
             <Slider label="Workouts" min={0} max={most} value={growth} detail={String(growth)} onChange={(value) => setTrial({ growth: value, health, duration: FOLLOW_MS })} />
             {leafGoal !== "none" && <Slider label={leafGoal === "weight" ? LEAF_LABELS.weight : "Leaves"} kind="weight" min={leafGoal === "weight" ? CONFIG.weight.minHealth : CONFIG.weight.startHealth} max={CONFIG.weight.goalHealth} value={health} detail={leafSummary(health, leafGoal)} onChange={(value) => setTrial({ growth, health: value, duration: FOLLOW_MS })} />}
             <div className="trial">
-              <p className="note">{trial ? "Just a peek. Nothing is saved." : "Drag to see how your tree could look."}</p>
+              <p className="note">{trial ? "Just a peek at the tree. What else arrives is a surprise." : "Drag to see how your tree could look."}</p>
               {trial && <button className="quiet" onClick={() => setTrial(null)}>Back to today</button>}
             </div>
           </div>

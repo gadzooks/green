@@ -181,38 +181,11 @@ export function drawGift(c: Ctx, name: Gift, x: number, y: number, size: number,
   c.restore();
 }
 
-const ghosts = new Map<string, HTMLCanvasElement>();
-/** A pale outline of what is coming next. */
-export function drawGhost(c: Ctx, x: number, y: number, size: number, key: string, paint: (c: Ctx) => void, alpha: number) {
-  const [w, h] = [Math.ceil(size * 3.2), Math.ceil(size * 2.4)];
-  const id = `${key} ${w}`;
-  let ghost = ghosts.get(id);
-  if (!ghost) {
-    ghost = Object.assign(document.createElement("canvas"), { width: w * 2, height: h * 2 });
-    const g = ghost.getContext("2d")!;
-    g.scale(2, 2);
-    g.translate(w / 2, h * 0.7);
-    g.scale(size, size);
-    paint(g);
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.globalCompositeOperation = "source-in";
-    g.fillStyle = "#fffbe6";
-    g.fillRect(0, 0, w * 2, h * 2);
-    if (ghosts.size > 30) ghosts.clear();
-    ghosts.set(id, ghost);
-  }
-  c.globalAlpha = alpha;
-  c.drawImage(ghost, x - w / 2, y - h * 0.7, w, h);
-  c.globalAlpha = 1;
-}
-export const ghostGift = (c: Ctx, name: Gift, x: number, y: number, size: number, alpha: number) =>
-  drawGhost(c, x, y, size, name, (g) => ART[name](g, 1, 0), alpha);
-
 export type Unwrapped = Partial<Record<Gift, number>>;
 export const unwrapped = (workouts: number): Unwrapped => Object.fromEntries(giftsAt(workouts).map((name) => [name, 1]));
 
-/** Everything in the clearing, with new gifts popping up and the next one showing faintly. Gifts that glow are drawn apart, after dark has fallen on the rest. */
-export function clearing(c: Ctx, w: number, h: number, info: Drawn, workouts: number, open: Unwrapped, next: Gift | null, t: number, dt: number, { night }: Light, glowing: boolean) {
+/** Everything in the clearing, with new gifts popping up. Gifts that glow are drawn apart, after dark has fallen on the rest. */
+export function clearing(c: Ctx, w: number, h: number, info: Drawn, workouts: number, open: Unwrapped, t: number, dt: number, { night }: Light, glowing: boolean) {
   const k = w / info.W;
   const [gy, B] = [info.gy * k, info.B * k];
   const earned = new Set(giftsAt(workouts));
@@ -227,7 +200,6 @@ export function clearing(c: Ctx, w: number, h: number, info: Drawn, workouts: nu
       drawGift(c, name, px, py, size * B * shrink * pop(open[name]!), t, night);
     } else {
       delete open[name];
-      if (name === next) ghostGift(c, name, px, py, size * B * shrink, 0.34 + 0.12 * Math.sin(t * 1.8));
     }
   }
 }

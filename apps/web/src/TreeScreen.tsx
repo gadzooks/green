@@ -69,7 +69,7 @@ export function TreeScreen({ api, snapshot, settings, progress, problem, news, b
   return (
     <main className="home">
       <section className="stage" aria-label="Your tree" ref={stageBox}>
-        <TreeCanvas tree={tree} season={season} growth={sizeFor(growth)} health={leavesFor(health)} duration={GROW_MS} label={name} workouts={growth} hint
+        <TreeCanvas tree={tree} season={season} growth={sizeFor(growth)} health={leavesFor(health)} duration={GROW_MS} label={name} workouts={growth}
           burst={burst} surprise={surprise} welcome={progress?.welcomeBack ?? false} lanterns={spots} onSpots={hung} />
         {lit.map((memory, i) => (
           <button key={memory.week} className="lantern" aria-label={`Memories, ${weekName(memory.week)}`}
@@ -88,7 +88,7 @@ export function TreeScreen({ api, snapshot, settings, progress, problem, news, b
         {problem && <p className="problem" role="status">{problem}. Showing your tree from {age(snapshot.fetchedAt, Date.now())}.</p>}
 
         {settings && <LogButtons api={api} settings={settings} daily={progress?.daily ?? null} onSaved={onLogged} />}
-        <NextUp tree={tree} growth={growth} />
+        <NextUp growth={growth} />
         {settings && next === null && (
           <section>
             <p>It's fully grown. Plant it in the forest for good, and start a new seed whenever you like.</p>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, CONFIG, computeProgress, computeTree, DEFAULT_SETTINGS, giftsAt, isDate, leafHealth, nextReward, replay, surpriseOn, type Logs, type SettingsVersion } from "../src/index.ts";
+import { addDays, CONFIG, computeProgress, computeTree, DEFAULT_SETTINGS, giftsAt, isDate, leafHealth, replay, surpriseOn, untilReward, type Logs, type SettingsVersion } from "../src/index.ts";
 
 const LA = "America/Los_Angeles";
 // 2026-06-01 is a Monday.
@@ -175,11 +175,9 @@ describe("weeks", () => {
 describe("the first weeks", () => {
   it("brings something new with every workout until the sapling", () => {
     const sapling = CONFIG.stages[3];
-    for (let growth = 0; growth < sapling; growth++) expect(nextReward(growth)?.workouts).toBe(1);
-    expect(nextReward(0)).toEqual({ gift: "stones", workouts: 1 });
-    expect(nextReward(1)).toEqual({ stage: 1, workouts: 1 });
-    expect(nextReward(20)).toEqual({ stage: 4, workouts: 8 });
-    expect(nextReward(80)).toBeNull();
+    for (let growth = 0; growth < sapling; growth++) expect(untilReward(growth)).toBe(1);
+    expect(untilReward(20)).toBe(8);
+    expect(untilReward(80)).toBeNull();
     expect(giftsAt(5)).toEqual(["stones", "birdhouse", "sunflowers", "birdbath"]);
   });
 });
