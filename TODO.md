@@ -35,10 +35,16 @@ Steps and details are in `docs/iphone.md`. In order:
 
 ## To build
 
+- [ ] Open sign-up (owner, 2026-12-31): start on your own or by invitation, without tokens. The steps are in `docs/open-sign-up.md`.
+  - [ ] **Owner:** answer the three questions at the end of the plan.
+  - [ ] 1. Separate forests
+  - [ ] 2. A sign-in for each device
+  - [ ] 3. Anyone can invite, and move to another forest
+  - [ ] 4. Start on your own with Apple, with the new privacy policy. Needs a new iPhone build.
 - [ ] Stop a synced workout from coming back after it is deleted in FitGrove.
 - [ ] Let someone undo a planting made by mistake.
 - [ ] Add database checks to the older tables (dates, sources). They need rebuilding, so take a backup first.
-- [ ] iPhone app: reminders, and a native Apple Health screen. Both also help against Apple's rule on repackaged websites (guideline 4.2) if the app ever goes public. That would need open sign-up too, which is not in v1.
+- [ ] iPhone app: reminders, and a native Apple Health screen. Both also help against Apple's rule on repackaged websites (guideline 4.2) if the app ever goes public.
 - [ ] Tell someone they were cheered while the app is closed. This needs push notifications.
 - [ ] Android app with Health Connect, after the iPhone app works on a real phone.
 - [ ] M3: history, weight trend, data export. The always-on watch view is already built.

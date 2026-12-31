@@ -1,6 +1,6 @@
 # FitGrove: a tree that tracks workouts and calories
 
-A small private app: the owner and people they invite, each with a separate tree. Family members show theirs in a shared forest, and can leave it. Workouts grow a tree from a seed, and a goal each person chooses (water, steps, weight loss or none) fills out its leaves. It can always recover. The same tree appears in a React PWA, an iPhone app, an iPhone Home Screen widget and a Garmin Forerunner 970 watch face.
+A small app: each person has a separate tree. Today people join only by the owner's invitation. Open sign-up is decided but not built (see Open sign-up). Family members show theirs in a shared forest, and can leave it. Workouts grow a tree from a seed, and a goal each person chooses (water, steps, weight loss or none) fills out its leaves. It can always recover. The same tree appears in a React PWA, an iPhone app, an iPhone Home Screen widget and a Garmin Forerunner 970 watch face.
 
 Renamed from Grow on 2026-12-30. People see FitGrove. Internal names keep `grow`: the web address, bundle ID, `grow://`, packages and Xcode project, because changing them would break sign-ins and links.
 
@@ -24,7 +24,15 @@ When a choice is unclear, pick the one that makes someone more likely to want to
    **Progress is data, and a screen only draws it** (owner, 2026-12-30). `packages/engine` says which stage, animals and gifts someone has and what comes next, never how they look. The web app asks it, and never decides who has arrived.
 4. **Targets are settings, not constants.**
 
-Not in v1: open sign-up, social features beyond the family forest and its cheers, App Store or Connect IQ store release, food database, barcode scanning.
+Not in v1: social features beyond the family forest and its cheers, App Store or Connect IQ store release, food database, barcode scanning.
+
+## Open sign-up
+
+Decided by the owner on 2026-12-31, replacing the earlier rule against it. People can start on their own and invite others, or join by invitation. The plan and its open questions are in `docs/open-sign-up.md`. Until it is built, only the owner can invite.
+
+- **Nobody should have to see or paste a token.** The app gets and keeps it by itself.
+- **Separate forests come first.** Everyone shares one forest today, so never let strangers sign up before each forest sees only its own members.
+- **Stay within the free plan.** Going over Cloudflare's daily database limit stops the app for everyone, so the number of people has a cap.
 
 ## Architecture
 
