@@ -267,8 +267,16 @@ export function draw(cv, o = {}) {
 }
 
 /* ---------- the family forest ---------- */
-/* every other tree stands a little further back */
-export const forestSpots = count => Array.from({ length: count }, (_, i) => i % 2 ? { x: (i + .5) / count, y: .845, scale: .82 } : { x: (i + .5) / count, y: .9, scale: 1 });
+/* The middle tree is always at the exact center and in front, and every other one from there stands a little
+   further back. With an even number, one side holds one more. */
+export const forestMiddle = count => count >> 1;
+export const forestSpots = count => {
+  const middle = forestMiddle(count), side = .5 - .5 / (2 * middle + 1);
+  return Array.from({ length: count }, (_, i) => {
+    const x = i < middle ? side * (i + .5) / middle : i > middle ? 1 - side + side * (i - middle - .5) / (count - 1 - middle) : .5;
+    return (i - middle) % 2 ? { x, y: .845, scale: .82 } : { x, y: .9, scale: 1 };
+  });
+};
 
 /* Finished trees, small and pale behind the ones still growing. Only the latest few fit. */
 export const PLANTED_SHOWN = 4;

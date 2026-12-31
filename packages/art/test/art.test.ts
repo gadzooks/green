@@ -1,7 +1,7 @@
 import { CONFIG, SEASONS, TREE_KINDS } from "@grow/engine";
 import { createCanvas } from "@napi-rs/canvas";
 import { beforeAll, expect, it } from "vitest";
-import { AT, DAY_PARTS, draw, drawForest, forestSpots, lightAt, PICTURE_HEALTH, sizeFor, stageName, useCanvas } from "../src/index.ts";
+import { AT, DAY_PARTS, draw, drawForest, forestMiddle, forestSpots, lightAt, PICTURE_HEALTH, sizeFor, stageName, useCanvas } from "../src/index.ts";
 
 beforeAll(() => useCanvas(createCanvas));
 
@@ -60,7 +60,16 @@ it("draws a forest that changes with any one tree", () => {
     return canvas.toBuffer("image/png").toString("base64");
   };
   expect(picture(0.5)).not.toBe(picture(1));
-  expect(forestSpots(5).every(({ x }) => x > 0 && x < 1)).toBe(true);
+});
+
+it("puts the middle tree of any forest at the center, in front, with the others in order around it", () => {
+  for (let count = 1; count <= 12; count++) {
+    const spots = forestSpots(count);
+    expect(spots).toHaveLength(count);
+    expect(spots[forestMiddle(count)]).toEqual({ x: 0.5, y: 0.9, scale: 1 });
+    const across = [0, ...spots.map(({ x }) => x), 1];
+    expect(across.every((x, i) => i === 0 || x > across[i - 1]!)).toBe(true);
+  }
 });
 
 it("shows finished trees behind the one that is growing", () => {

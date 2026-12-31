@@ -575,6 +575,13 @@ describe("the forest and your tree", () => {
     expect(screen.getByRole("region", { name: "Forest" })).toBeTruthy();
   });
 
+  it("puts your tree at the center, with the others in order around it", async () => {
+    await open((s) => s.setFriends(3));
+    const names = screen.getAllByRole("button", { name: /see it up close$/ }).map((one) => one.getAttribute("aria-label")!.split(/'s| tree/)[0]);
+    expect(names).toEqual(["Maya", "Theo", "Your", "Priya"]);
+    expect(screen.getByText("You").style.left).toBe("50%");
+  });
+
   it("tells you who cheered", async () => {
     const { sandbox } = await open((s) => s.setFriends(1));
     await act(async () => sandbox.getCheered());

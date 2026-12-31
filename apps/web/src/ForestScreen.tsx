@@ -1,4 +1,4 @@
-import { drawForest, forestSpots, type Place as Standing, sceneOf, leavesFor, sizeFor, type StandingTree } from "@grow/art";
+import { drawForest, forestMiddle, forestSpots, type Place as Standing, sceneOf, leavesFor, sizeFor, type StandingTree } from "@grow/art";
 import type { Forest, ForestTree, Guest, Progress, Season, SettingsVersion, Surprise, TreeKind } from "@grow/engine";
 import { useEffect, useRef } from "react";
 import { NextStep } from "./Acorn.tsx";
@@ -92,8 +92,15 @@ function Banner({ title, detail, onOpen }: { title: string; detail: string; onOp
   );
 }
 
-/** Everyone's trees in one landscape. It scrolls sideways when the family outgrows the screen. */
-export function Grove({ trees, scene: { tree, season }, hour, burst, surprise = null, guest = null, wrapped = false, welcome = false, onVisit }: {
+/** Your tree at the center, and the others around it in their usual order. */
+function centered(trees: ForestTree[]): ForestTree[] {
+  const others = trees.filter((t) => !t.you);
+  const middle = forestMiddle(trees.length);
+  return [...others.slice(0, middle), ...trees.filter((t) => t.you), ...others.slice(middle)];
+}
+
+/** Everyone's trees in one landscape, with yours at the center. It scrolls sideways when the family outgrows the screen. */
+export function Grove({ trees: everyone, scene: { tree, season }, hour, burst, surprise = null, guest = null, wrapped = false, welcome = false, onVisit }: {
   trees: ForestTree[];
   /** Your own tree sets the scenery. */
   scene: { tree: TreeKind; season: Season };
@@ -111,10 +118,14 @@ export function Grove({ trees, scene: { tree, season }, hour, burst, surprise = 
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const box = useRef<HTMLDivElement>(null);
+  const trees = centered(everyone);
+  const spots = forestSpots(trees.length);
+  /** Each tree can be tapped halfway to the next one. */
+  const edges = [0, ...spots.slice(1).map(({ x }, i) => (spots[i]!.x + x) / 2), 1];
   usePinch(box, onVisit ? {
     onOut: (x) => {
       const { left, width } = canvas.current!.getBoundingClientRect();
-      onVisit(trees[Math.min(trees.length - 1, Math.max(0, Math.floor(((x - left) / width) * trees.length)))]!);
+      onVisit(trees[Math.max(0, edges.findLastIndex((edge, i) => i < trees.length && (x - left) / width >= edge))]!);
     },
   } : null);
   const light = useLight(hour);
@@ -166,14 +177,13 @@ export function Grove({ trees, scene: { tree, season }, hour, burst, surprise = 
     };
   }, [drawn, people, tree, season, light]);
 
-  // On a wide forest, start at your own tree.
+  // On a wide forest, start at your own tree, in the middle.
   const you = trees.findIndex((t) => t.you);
   useEffect(() => {
     const box = canvas.current!.parentElement!.parentElement!;
-    box.scrollLeft = ((you + 0.5) / trees.length) * box.scrollWidth - box.clientWidth / 2;
-  }, [you, trees.length]);
+    box.scrollLeft = 0.5 * box.scrollWidth - box.clientWidth / 2;
+  }, [trees.length]);
 
-  const spots = forestSpots(trees.length);
   const place = (i: number) => ({ left: `${spots[i]!.x * 100}%`, top: `min(${spots[i]!.y * 100}% + 1rem, 100% - 2.125rem)`, maxWidth: `${125 / trees.length}%` });
   return (
     <div className="view grove" ref={box}>
@@ -203,7 +213,7 @@ export function Grove({ trees, scene: { tree, season }, hour, burst, surprise = 
         }} />
         {onVisit && trees.map((t, i) => (
           <button key={t.id} className={t.you ? "visit mine" : "visit"} aria-label={t.you ? "Your tree, see it up close" : `${t.name}'s tree, see it up close`}
-            style={{ left: `${(i / trees.length) * 100}%`, width: `${100 / trees.length}%` }} onClick={() => onVisit(t)} />
+            style={{ left: `${edges[i]! * 100}%`, width: `${(edges[i + 1]! - edges[i]!) * 100}%` }} onClick={() => onVisit(t)} />
         ))}
         {trees.map((t, i) => <span key={t.id} aria-hidden="true" className={t.you ? "you" : undefined} style={place(i)}>{t.name}</span>)}
       </div>

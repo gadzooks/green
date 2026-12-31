@@ -24,6 +24,7 @@ Four principles settle most questions:
 - **The forest's name hangs across the tree tops** as a banner. **(Owner)** Tapping it lists everyone, and what you share.
 - **Goals live in an acorn. (Owner)** It fills up toward the next stage and wiggles when the next workout brings something new. Tapping it opens the numbers.
 - **Step closer to any tree,** by tapping it or spreading two fingers, and send a cheer from there. Close them, or tap the Forest plank, to step back. **(Owner)**
+- **Your own tree stands at the center, in front. (Owner)** The others keep their order around it, so everyone sees themselves in the middle.
 - Your tree sets the scenery for everyone's trees on your screen.
 - In a full forest, seeds and seedlings are drawn larger than life. At true scale nobody could find them.
 - The phone comes first. The buttons people use most sit below the picture, within reach of a thumb. **(Owner: mobile first)**

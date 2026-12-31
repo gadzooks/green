@@ -54,6 +54,8 @@ export const TREES: Record<TreeKind, { name: string; end: string; home: string }
 export const AT: readonly number[];
 export function stagesOf(tree: TreeKind): [name: string, growth: number][];
 export function draw(canvas: Canvas, options: DrawOptions): Drawn;
+/** Which of this many trees stands at the center, in front. */
+export function forestMiddle(count: number): number;
 /** Where each of this many trees stands, as fractions of the picture's width and height. */
 export function forestSpots(count: number): { x: number; y: number; scale: number }[];
 export type StandingTree = Omit<DrawOptions, "season" | "bare" | "light"> & {
