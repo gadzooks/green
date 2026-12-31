@@ -87,7 +87,7 @@ export function ClipDialog({ tree, season, growth, health, onClose }: { tree: Tr
     const step = (now: number) => {
       start ??= now;
       const elapsed = now - start;
-      draw(element, { ...look, growth: sizeFor(growth) * Math.min(1, elapsed / CLIP.growMs) });
+      draw(element, { ...look, growth: sizeFor(growth, tree) * Math.min(1, elapsed / CLIP.growMs) });
       if (elapsed < CLIP.growMs + CLIP.holdMs) {
         frame = requestAnimationFrame(step);
         return;

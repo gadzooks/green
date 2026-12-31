@@ -1,5 +1,5 @@
 import { AT, DAY_PARTS, type DayPart, leavesFor, sizeFor, stageName } from "@grow/art";
-import { CONFIG, conditionFor, type LeafGoal, type Season, stageFor, type TreeKind, type TreeState } from "@grow/engine";
+import { CONFIG, conditionFor, ENDLESS_TREE, type LeafGoal, type Season, stageFor, type TreeKind, type TreeState } from "@grow/engine";
 import { useState } from "react";
 import { FOLLOW_MS, Slider } from "./Slider.tsx";
 import { Thumbnail, TreeCanvas } from "./TreeCanvas.tsx";
@@ -7,6 +7,8 @@ import { TreePicker } from "./TreePicker.tsx";
 import { capital, leafSummary, LEAF_LABELS } from "./words.ts";
 
 const GROW_UP_MS = 5000;
+/** How far ahead to peek at a tree that never stops growing. */
+const FAR = 240;
 
 interface Props {
   real: Pick<TreeState, "growth" | "health" | "stage"> & { tree: TreeKind; season: Season };
@@ -21,12 +23,13 @@ interface Props {
 export function LookScreen({ real, leafGoals, problem, onPick, onBack }: Props) {
   const { tree, season, stage } = real;
   const weighs = leafGoals.includes("weight");
-  const most = Math.max(CONFIG.stages.at(-1)!, real.growth);
+  const endless = tree === ENDLESS_TREE;
+  const most = Math.max(endless ? FAR : CONFIG.stages.at(-1)!, real.growth);
   const [trial, setTrial] = useState<{ growth: number; health: number; duration: number } | null>(null);
   const [part, setPart] = useState<DayPart>();
   const { growth, health } = trial ?? real;
   const name = `${stageName(tree, stageFor(growth))}, ${conditionFor(health)}`;
-  const size = { growth: sizeFor(growth), health: leavesFor(health) };
+  const size = { growth: sizeFor(growth, tree), health: leavesFor(health) };
 
   const growUp = () => {
     setTrial({ growth: most, health: CONFIG.weight.goalHealth, duration: GROW_UP_MS });
@@ -63,7 +66,7 @@ export function LookScreen({ real, leafGoals, problem, onPick, onBack }: Props) 
               {trial && <button className="quiet" onClick={() => setTrial(null)}>Back to today</button>}
             </div>
           </div>
-          <button className="secondary" onClick={growUp}>See it fully grown</button>
+          <button className="secondary" onClick={growUp}>{endless ? "See it spread" : "See it fully grown"}</button>
         </section>
 
         <section>

@@ -1,5 +1,5 @@
 import { leavesFor, sizeFor, stageName } from "@grow/art";
-import { addDays, conditionFor, dateIn, type Progress, type SettingsVersion, type Surprise } from "@grow/engine";
+import { addDays, conditionFor, dateIn, ENDLESS_TREE, type Progress, type SettingsVersion, type Surprise } from "@grow/engine";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { age } from "./age.ts";
 import type { Client } from "./api.ts";
@@ -79,7 +79,7 @@ export function TreeScreen({ api, snapshot, settings, progress, problem, news, b
   return (
     <main className="home">
       <section className="stage" aria-label="Your tree" ref={stageBox}>
-        <TreeCanvas tree={tree} season={season} growth={sizeFor(growth)} health={leavesFor(health)} duration={GROW_MS} label={name} workouts={onUnwrap ? NOTHING_YET : growth}
+        <TreeCanvas tree={tree} season={season} growth={sizeFor(growth, tree)} health={leavesFor(health)} duration={GROW_MS} label={name} workouts={onUnwrap ? NOTHING_YET : growth}
           burst={burst} surprise={surprise} guest={progress?.guest ?? null} welcome={progress?.welcomeBack ?? false} lanterns={spots} onSpots={hung} />
         {lit.map((memory, i) => (
           <button key={memory.week} className="lantern" aria-label={`Memories, ${weekName(memory.week)}`}
@@ -102,7 +102,7 @@ export function TreeScreen({ api, snapshot, settings, progress, problem, news, b
         {onUnwrap ? <WelcomeGift onOpen={onUnwrap} /> : <NextUp growth={growth} />}
         {settings && next === null && (
           <section>
-            <p>It's fully grown. Plant it in the forest for good, and start a new seed whenever you like.</p>
+            <p>{tree === ENDLESS_TREE ? "A banyan never has to stop spreading. If you'd like a new seed one day, you can plant this one in the forest for good." : "It's fully grown. Plant it in the forest for good, and start a new seed whenever you like."}</p>
             <button onClick={() => setDialog("plant")}>Plant it for good</button>
           </section>
         )}

@@ -335,6 +335,19 @@ describe("stored data", () => {
     expect((await call("GET", "/tree", OWNER)).status).toBe(500);
   });
 
+  it("keeps every planted tree when the banyan is added, and then accepts one", async () => {
+    await reset();
+    const at = env.TEST_MIGRATIONS.findIndex(({ name }) => name.startsWith("0007"));
+    await applyD1Migrations(env.DB, env.TEST_MIGRATIONS.slice(0, at));
+    await env.DB.exec("INSERT INTO plantings VALUES (1, '2026-02-01', 'oak'), (1, '2026-05-01', 'sequoia')");
+    const rows = async () => (await env.DB.prepare("SELECT * FROM plantings ORDER BY through").all()).results;
+    const before = await rows();
+    await applyD1Migrations(env.DB, env.TEST_MIGRATIONS);
+    expect(await rows()).toEqual(before);
+    await env.DB.exec("INSERT INTO plantings VALUES (1, '2026-08-01', 'banyan')");
+    expect(await rows()).toHaveLength(3);
+  });
+
   it.each([
     ["a made-up date", "INSERT INTO plantings VALUES (1, '2026-02-31', 'oak')"],
     ["an unknown tree", "INSERT INTO plantings VALUES (1, '2026-02-01', 'palm')"],

@@ -54,7 +54,7 @@ export function AdminPanel({ sandbox, onLeave }: { sandbox: Sandbox; onLeave: ()
     <aside className="admin-panel" aria-label="Admin mode">
       {open && (
         <div className="controls">
-          <Slider label="Workouts" min={0} max={CONFIG.stages.at(-1)!} value={Math.min(growth, CONFIG.stages.at(-1)!)} detail={String(growth)} onChange={(count) => act(() => sandbox.grow(count))()} />
+          <Slider label="Workouts" min={0} max={sandbox.most()} value={Math.min(growth, sandbox.most())} detail={String(growth)} onChange={(count) => act(() => sandbox.grow(count))()} />
           {row(<>
             <button onClick={act(sandbox.addOne)}>One more workout</button>
             <button aria-pressed={chapter !== null} onClick={() => setChapter(chapter === null ? 0 : null)}>{chapter === null ? "Play the whole story" : "Stop"}</button>

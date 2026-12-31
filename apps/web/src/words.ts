@@ -1,6 +1,6 @@
 import type { HealthStatus } from "./native.ts";
 import { stageName } from "@grow/art";
-import { CONFIG, type DailyProgress, type Gift, giftsAt, type Guest, type LeafGoal, type Progress, type TreeState } from "@grow/engine";
+import { CONFIG, type DailyProgress, ENDLESS_TREE, type Gift, giftsAt, type Guest, type LeafGoal, type Progress, type TreeState } from "@grow/engine";
 import { GIFT_NAMES } from "./gifts.ts";
 import { fromKg, fromMl, waterUnit } from "./units.ts";
 import { GUEST_NAMES, VISITOR_NAMES, VISITORS } from "./wildlife.ts";
@@ -33,6 +33,7 @@ function newVisitor(stage: number): string {
 }
 
 export function nextStep(tree: TreeState): string {
+  if (tree.next === null && tree.tree === ENDLESS_TREE) return "It never stops spreading. Every workout helps it reach further.";
   if (tree.next === null) return "Fully grown. Every workout still counts.";
   return `${plural(tree.next - tree.growth, "more workout")} to become ${toBecome(tree)}`;
 }
@@ -51,6 +52,7 @@ export function newsFrom(before: TreeState, after: TreeState, welcomeBack = fals
   if (after.stage > before.stage) return `Your tree is now ${anA(stageName(after.tree, after.stage))}! ${newVisitor(after.stage)}`.trim();
   const gift = giftsAt(after.growth).slice(giftsAt(before.growth).length).at(-1);
   if (gift) return giftNews(gift);
+  if (after.growth > before.growth && after.next === null && after.tree === ENDLESS_TREE) return "Your banyan spread, and a new flower opened.";
   if (after.growth > before.growth) return "Your tree grew, and a new flower opened.";
   if (after.health > before.health) return "Your leaves are filling in.";
   return null;

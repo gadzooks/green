@@ -1,5 +1,6 @@
-/* Growing trees: four procedural species, no dependencies. Types are in trees.d.ts.
+/* Growing trees: five procedural species, no dependencies. Types are in trees.d.ts.
    draw(canvas, { tree, growth: 0..1, health: 0..1, season })
+   A banyan goes on from 1 to 2, sending down new trunks without ever quite arriving.
    Adapted from the owner's "Pick your tree" prototype. */
 const TAU = Math.PI * 2;
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -16,6 +17,7 @@ export const SCENES = {
   sierra: { name: 'Sierra grove', sky: ['#3d7f9c', '#a9cfc4', '#fdeec2'], glow: '#fff4cf', far: '#d3b795', near: '#4b2116', canopy: ['#a9c0a0', '#12342c'], ground: ['#8b7a3c', '#4d3a20', '#1c140e'], tuft: ['#5a4a22', '#c9b65e'], fern: ['#1c3a22', '#6a9440'], mote: '#fff2c0', snow: 0 },
   meadow: { name: 'Meadow', sky: ['#3f93c8', '#a5d6e2', '#fdf2cf'], glow: '#fffbe0', far: '#a9cdb6', near: '#3f7434', ground: ['#86ad3e', '#3b6a28', '#15301a'], tuft: ['#3c6b26', '#d3dd6a'], fern: ['#1d4a22', '#77a83c'], flower: ['#ffffff', '#ffd23e'], mote: '#fffbd6', snow: 0 },
   hills: { name: 'Tuscan hills', sky: ['#5a86b8', '#f2b48a', '#ffe6ae'], glow: '#fff0c0', far: '#d2a994', near: '#8a8a3a', ground: ['#c9a548', '#7a6a2c', '#2e2814'], tuft: ['#7d6a26', '#f2d67c'], fern: ['#4a4a22', '#a8a048'], flower: ['#e2432e', '#8a6ac8'], mote: '#fff0b8', snow: 0 },
+  monsoon: { name: 'Monsoon garden', sky: ['#2f7f86', '#9ccfb8', '#ffe9bd'], glow: '#fff2cc', far: '#9cc7ae', near: '#1d5a45', ground: ['#7da143', '#35602c', '#12291a'], tuft: ['#2f6a2c', '#c3d765'], fern: ['#164a2c', '#6aa345'], flower: ['#ff9a5c', '#ffe9f0'], mote: '#fff4c4', snow: 0 },
   golden: { name: 'Autumn', sky: ['#3b86c0', '#9fd0e2', '#fdf4d8'], glow: '#fffaf0', far: '#a9c9c0', near: '#1d3d3c', canopy: ['#d9b46a', '#4c3a26'], ground: ['#8fae42', '#46682c', '#16301f'], tuft: ['#4a7a2c', '#ffd24a'], leaf: ['#7a1c1c', '#cf3a1e', '#f57f17', '#ffc21f', '#fff2a0'], bark: ['#2b211f', '#6d5548', '#c0a68c'], fern: ['#1f4a30', '#a8b63a'], flower: ['#ffffff', '#ff7a3c'], mote: '#ffc53a', snow: 0 },
   winter: { name: 'Winter magic', sky: ['#101c44', '#3f5f9a', '#c4cdea'], glow: '#ffe2b0', far: '#7f95c4', near: '#101a38', ground: ['#f2f5ff', '#8fa3cf', '#2b3a68'], tuft: ['#7186ba', '#ffffff'], leaf: ['#12304a', '#235a66', '#4f9290', '#b9dcdc', '#ffffff'], bark: ['#1b1a2c', '#4b4358', '#a99bb0'], fern: ['#14224a', '#8ea6d6'], mote: '#ffffff', snow: 1 }
 };
@@ -26,7 +28,8 @@ export const TREES = {
   rainforest: { name: 'Rainforest tree', end: 'Rainforest giant', short: 'tree', home: 'rainforest', kind: 'forest', leafKind: 'broad', leaf: SCENES.rainforest.leaf, bark: SCENES.rainforest.bark, unit: (gy, W) => Math.min(gy * .5, W * .4), pow: .66, k0: .05, k1: .185, taper: .5, flare: 1.15, roots: .5, shade: 1.05, under: .34, person: .115, moss: 1, limbs: { n: [10, 6, 4], a: 1.2, l: [.82, .5], at: .5, gnarl: 1 } },
   sequoia: { name: 'Giant sequoia', end: 'General Sherman', short: 'sequoia', home: 'sierra', kind: 'forest', leafKind: 'spray', evergreen: 1, conifer: 1, leaf: ['#0e2c22', '#1f4d30', '#3f7440', '#7a9f4e', '#c9d583'], bark: ['#4a1d12', '#a2502c', '#e39a62'], unit: (gy, W) => Math.min(gy * .83, W * 1.8), pow: .74, k0: .036, k1: .094, taper: .4, flare: .5, roots: .1, shade: .24, under: .2, person: .03, side: .24 },
   oak: { name: 'Oak', end: 'Ancient oak', short: 'oak', home: 'meadow', kind: 'hills', leafKind: 'lobed', leaf: ['#142d18', '#2f5a22', '#5b8a2c', '#9cb83e', '#e2e07a'], bark: ['#2a241f', '#665a4a', '#ab9c80'], unit: (gy, W) => Math.min(gy * .47, W * .345), pow: .66, k0: .055, k1: .25, taper: .42, flare: .8, roots: .36, shade: 1.25, under: .34, person: .115, moss: .5, limbs: { n: [9, 6, 5], a: 1.24, l: [1, .66], at: .42, gnarl: 1.9 } },
-  cypress: { name: 'Cypress', end: 'Ancient cypress', short: 'cypress', home: 'hills', kind: 'hills', leafKind: 'flame', evergreen: 1, conifer: 1, leaf: ['#0b241e', '#16402c', '#2b613a', '#5a8a48', '#a9bd6a'], bark: ['#33251c', '#7a604a', '#bda284'], unit: (gy, W) => Math.min(gy * .86, W * 1.7), pow: .72, k0: .02, k1: .045, taper: .6, flare: .6, roots: .05, shade: .2, under: .3, person: .068, side: .4 }
+  cypress: { name: 'Cypress', end: 'Ancient cypress', short: 'cypress', home: 'hills', kind: 'hills', leafKind: 'flame', evergreen: 1, conifer: 1, leaf: ['#0b241e', '#16402c', '#2b613a', '#5a8a48', '#a9bd6a'], bark: ['#33251c', '#7a604a', '#bda284'], unit: (gy, W) => Math.min(gy * .86, W * 1.7), pow: .72, k0: .02, k1: .045, taper: .6, flare: .6, roots: .05, shade: .2, under: .3, person: .068, side: .4 },
+  banyan: { name: 'Banyan', end: 'Ancient banyan', short: 'banyan', home: 'monsoon', kind: 'hills', leafKind: 'broad', evergreen: 1, leaf: ['#0d2f22', '#1f5a33', '#3f8a3c', '#85b84c', '#dbe58a'], bark: ['#33291f', '#7a6650', '#c2ab86'], unit: (gy, W) => Math.min(gy * .36, W * .25), pow: .6, k0: .06, k1: .3, taper: .35, flare: .9, roots: .42, shade: 1.45, under: .34, person: .13, moss: .35, limbs: { n: [10, 6, 4], a: 1.42, l: [1.12, .52], at: .4, gnarl: 1.5 }, props: 1 }
 };
 export const stagesOf = id => { const t = TREES[id] || TREES.rainforest; return ['Seed', 'Sprout', 'Seedling', 'Sapling', 'Young ' + t.short, 'Mature ' + t.short, t.end].map((n, i) => [n, AT[i]]); };
 const look = (T, season) => { const S = SCENES[season === 'home' || !SCENES[season] ? T.home : season], own = S === SCENES[T.home];
@@ -260,7 +263,7 @@ function shade(c, W, H, light) {
 }
 
 export function draw(cv, o = {}) {
-  const g = clamp(o.growth ?? 1), h = clamp(o.health ?? 1), id = TREES[o.tree] ? o.tree : 'rainforest', T = TREES[id], season = o.season || 'home', P = look(T, season), con = T.conifer;
+  const g = clamp(o.growth ?? 1), more = clamp((o.growth ?? 1) - 1), h = clamp(o.health ?? 1), id = TREES[o.tree] ? o.tree : 'rainforest', T = TREES[id], season = o.season || 'home', P = look(T, season), con = T.conifer;
   const W = cv.width, H = cv.height, c = cv.getContext('2d'), gy = H * .83, cx = W / 2, r = rng(3);
   const B = Math.min(gy * .5, W * .4), U = T.unit(gy, W), u = U * lerp(con ? .035 : .05, 1, Math.pow(g, T.pow)), S = sprites(T.leafKind, P.leaf, id + season, h), droop = (1 - h) * .5;
   c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1;
@@ -277,7 +280,7 @@ export function draw(cv, o = {}) {
     if (n.tuft) { const t = n.at, q = Math.pow(Math.max(0, t), .62), wd = (.112 + .012 * Math.sin(t * 21 + (n.tuft[0] > 0 ? 2 : 0)) + .008 * Math.sin(t * 47)) * Math.pow(Math.max(0, Math.sin(Math.PI * Math.min(1, q * .97 + .03))), .8) * lerp(.8, 1, g);
       clumps.push({ n, x: cx + n.tuft[0] * wd * u + (trunk0[Math.round(t * 16)].x - cx), y: gy - u * (.055 + t * .925), R: Math.max(u * .034, B * .02), age: 1, z: .5 + n.tuft[1] * .5 }); return; }
     const nl = n.lenAt ? n.lenAt(g) : n.len; if (nl < .012) return;
-    const ang = base + n.ang * (n.d === 1 ? lerp(.62, 1, ease(.35, .9, g)) : 1), len = u * nl * age, N = n.d ? 9 : 16;
+    const ang = base + n.ang * (n.d === 1 ? lerp(.62, 1, ease(.35, .9, g)) : 1), len = u * nl * age * (T.props && n.d === 1 ? 1 + .5 * more * Math.min(1, Math.abs(n.ang)) : 1), N = n.d ? 9 : 16;
     const w0 = n.d ? con ? Math.max(.6, Math.min(pw * .3, len * .1)) : Math.max(.7, pw * (n.d === 1 ? .6 : .56) * (.35 + .65 * age)) : Math.max(B * .012, u * lerp(T.k0, T.k1, ease(.1, 1, g)));
     const flare = ease(.42, 1, g) * T.flare, sgn = Math.sign(ang) || 1;
     const p = path(x, y, len, N, s => (n.d ? ang * (con ? 1.12 - .62 * s : 1 - .42 * s * (n.d === 1 ? 1 : .5)) + sgn * droop * s : 0) + n.bend * Math.sin(s * 3.1) + (n.d ? .3 : con ? .02 : .13) * (n.wob[0] * Math.sin(s * 5) + n.wob[1] * Math.sin(s * 9 + 1)),
@@ -303,6 +306,17 @@ export function draw(cv, o = {}) {
   };
   clumps.splice(0, clumps.length, ...clumps.filter(k => con || g < .5 || k.y < gy - u * .16).sort((a, b) => a.z - b.z)); clumps.forEach(k => foliage(k, true));
 
+  /* a banyan's branches send roots down, and each that lands becomes another trunk */
+  const props = [];
+  if (T.props) { const pr = rng(64), wide = u * 1.35 * (1 + .5 * more), limbs = root.kids.filter(k => k.p && Math.abs(k.ang) > .5);
+    for (let i = 0; i < 26; i++) { const a = pr(), b = pr(), z = pr(), k = limbs[i % Math.max(1, limbs.length)], late = i >= 11, born = late ? (i - 11) / 16 : .42 + i * .045, age = late ? ease(born, born + .16, more) : ease(born, born + .17, g);
+      if (!k || age <= 0) continue; const q = k.p[Math.min(9, 3 + Math.floor(a * (late ? 7 : 6)))], x = q.x + (b - .5) * u * .12; if (Math.abs(x - cx) < trunk[0].w * .9 || Math.abs(x - cx) > wide) continue;
+      const foot = gy + H * (.006 + .03 * z), fall = ease(0, .55, age), w = Math.max(1, u * .016 + u * lerp(.02, .05, b) * ease(.5, 1, age)) * (1 + .25 * more);
+      props.push({ x, y: q.y, foot, fall, w, z, sway: (a - .5) * .16 }); } }
+  const prop = ({ x, y, foot, fall, w, sway }) => { const len = (foot - y) * fall, landed = ease(.9, 1, fall), p = path(x, y, -len, 12, s => sway * Math.sin(s * 5), s => w * (fall < 1 ? 1 - .6 * s : 1 + landed * (.9 * Math.exp(-(1 - s) * 9) + .35 * Math.exp(-s * 8))));
+    ribbon(c, p, -1, 1, css(bark[0])); ribbon(c, p, -.35, 1, css(bark[1])); ribbon(c, p, .35, .85, css(bark[2], .7)); };
+  props.filter(q => q.z < .5).forEach(prop);
+
   /* wood */
   const D = css(bark[0]), M = css(bark[1]), L = css(bark[2]);
   for (let d = 3; d > 0; d--) for (const p of layers[d]) { ribbon(c, p, -1, 1, D); if (p[0].w > .8) { ribbon(c, p, -1, .3, M); if (d < 3) ribbon(c, p, -.88, -.4, css(bark[2], .75)); } }
@@ -319,11 +333,12 @@ export function draw(cv, o = {}) {
     ribbon(c, p, -1, 1, sg < 0 ? M : D); ribbon(c, p, sg < 0 ? .05 : -1, sg < 0 ? .75 : -.3, css(bark[sg < 0 ? 2 : 1], .6)); ribbon(c, p, sg < 0 ? .72 : -1, sg < 0 ? 1 : -.8, css(P.snow ? '#eef3ff' : T.moss ? S.pal[2] : bark[1], .75));
   });
   ribbon(c, trunk, -1, 1, D); ribbon(c, trunk, -1, .42, M); ribbon(c, trunk, -.96, -.35, css(bark[2], .62));
+  props.filter(q => q.z >= .5).sort((a, b) => a.z - b.z).forEach(prop);
   if (g > .3) { const a = ease(.3, .6, g); for (let i = 0; i < (id === 'sequoia' ? 120 : 46); i++) { const f = rr() * 1.9 - .95, st = rr() * 11 | 0, seg = trunk.slice(st, st + 3 + (rr() * (id === 'sequoia' ? 9 : 5) | 0)); if (seg.length > 2) ribbon(c, seg, f, f + .035 + rr() * .05, css(rr() < .55 ? bark[0] : mix(bark[2], bark[1], f > 0 ? .8 : .1), a * .55)); }
     /* moss climbing the lit side */
     if (h > .35 && T.moss) for (let i = 0; i < 170 * a * T.moss; i++) { const q = trunk[Math.pow(rr(), 2) * 9 | 0], f = -1 + rr() * rr() * 1.3, s = U * .03; c.globalAlpha = .8 * ease(.35, .7, h); c.drawImage(S.row[P.snow ? 8 : 3 + rr() * 3 | 0][i & 3], q.x + q.w * f - s / 2, q.y - rr() * u / 16 - s / 2, s, s); } c.globalAlpha = 1; }
 
-  if (T.limbs && g > .62) { const a = ease(.62, .85, g), q = trunk[id === 'oak' ? 4 : 5], w = q.w * a; c.save(); c.translate(q.x + q.w * .12, q.y); c.scale(1, 1.45); c.fillStyle = css(bark[0]); c.beginPath(); c.arc(0, 0, w * .4, 0, TAU); c.fill(); c.strokeStyle = css(bark[2], .8); c.lineWidth = w * .07; c.beginPath(); c.arc(0, 0, w * .4, .3, 2.6); c.stroke(); c.fillStyle = '#140c0a'; c.beginPath(); c.arc(w * .04, -w * .02, w * .29, 0, TAU); c.fill(); c.restore();
+  if (T.limbs && !T.props && g > .62) { const a = ease(.62, .85, g), q = trunk[id === 'oak' ? 4 : 5], w = q.w * a; c.save(); c.translate(q.x + q.w * .12, q.y); c.scale(1, 1.45); c.fillStyle = css(bark[0]); c.beginPath(); c.arc(0, 0, w * .4, 0, TAU); c.fill(); c.strokeStyle = css(bark[2], .8); c.lineWidth = w * .07; c.beginPath(); c.arc(0, 0, w * .4, .3, 2.6); c.stroke(); c.fillStyle = '#140c0a'; c.beginPath(); c.arc(w * .04, -w * .02, w * .29, 0, TAU); c.fill(); c.restore();
     for (const [n, k] of [[2, 1], [2.6, .8], [3.1, .6]]) { const e = trunk[Math.round(n)], X = e.x - e.w * .72, Y = e.y - (n % 1) * u * .05, z = U * .042 * k * a; c.fillStyle = '#8c5a34'; c.beginPath(); c.ellipse(X, Y, z, z * .5, 0, 0, Math.PI); c.fill(); c.fillStyle = '#f0c98c'; c.beginPath(); c.ellipse(X, Y, z, z * .3, 0, 0, TAU); c.fill(); c.fillStyle = '#d3915a'; c.beginPath(); c.ellipse(X, Y, z * .6, z * .17, 0, 0, TAU); c.fill(); } }
   if (id === 'sequoia' && g > .6) {
     /* fire scar at the foot, and the dead snag at the top of an old giant */
@@ -344,7 +359,7 @@ export function draw(cv, o = {}) {
 
   /* acorn and first leaves */
   const seed = 1 - ease(.12, .24, g), As = B * .17 * lerp(1.7, .6, ease(0, .16, g));
-  if (seed > 0) { c.globalAlpha = seed; ({ oak: acorn, rainforest: nut, sequoia: cone, cypress: cone })[id](c, cx + ease(.01, .07, g) * B * .06, gy + As * .12, As, id === 'cypress'); c.globalAlpha = 1; }
+  if (seed > 0) { c.globalAlpha = seed; ({ oak: acorn, rainforest: nut, banyan: nut, sequoia: cone, cypress: cone })[id](c, cx + ease(.01, .07, g) * B * .06, gy + As * .12, As, id === 'cypress'); c.globalAlpha = 1; }
   if (seed > 0) for (let i = 0; i < 34; i++) { const s = B * .05 * (.7 + rr() * .6); c.globalAlpha = seed; c.drawImage(S.row[P.snow ? 8 : 2 + rr() * 5 | 0][i & 3], cx + (rr() - .5) * As * 2.4 - s / 2, gy + As * (.12 + rr() * .28) - s / 2, s, s); } c.globalAlpha = 1;
   const early = ease(.005, .1, g) * (1 - ease(.3, .46, g)), out = Math.min(trunk[16].y, gy - As * 1.02), tall = seed > 0 && early > 0 && out < trunk[16].y;
   if (tall) { c.strokeStyle = css(ramp(S.pal, .6)); c.lineWidth = Math.max(1.5, B * .014); c.lineCap = 'round'; c.beginPath(); c.moveTo(cx + As * .3, gy - As * .45); c.quadraticCurveTo(cx + As * .42, gy - As * .85, cx + As * .3, out); c.stroke(); }

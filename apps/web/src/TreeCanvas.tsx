@@ -9,7 +9,7 @@ import { type Arrivals, guest as drawGuest, VISITORS, visitors, visitorsAt } fro
 interface Look {
   tree: TreeKind;
   season: Season;
-  /** Both from 0 to 1. */
+  /** Both from 0 to 1, though a banyan grows on toward 2. */
   growth: number;
   health: number;
 }
@@ -88,7 +88,7 @@ export function TreeCanvas({ tree, season, growth, health, label, duration, work
       const t = ms ? Math.min(1, (now - start) / ms) : 1;
       const eased = t < 1 ? 1 - (1 - t) ** 3 : 1;
       shown.current = {
-        growth: Math.min(1, from.growth + (growth - from.growth) * eased + (t < 1 ? swell * Math.sin(Math.PI * t) : 0)),
+        growth: from.growth + (growth - from.growth) * eased + (t < 1 ? swell * Math.sin(Math.PI * t) : 0),
         health: from.health + (health - from.health) * eased,
       };
       paint(t < 1);

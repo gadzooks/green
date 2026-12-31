@@ -77,6 +77,11 @@ describe("encouragement", () => {
     expect(nextStep(tree({ tree: "oak", stage: 5, growth: 50, next: 80 }))).toBe("30 more workouts to become an ancient oak");
     expect(nextStep(tree({ stage: 6, growth: 90, next: null }))).toMatch(/^Fully grown/);
   });
+  it("never calls a banyan finished", () => {
+    const old = tree({ tree: "banyan", stage: 6, growth: 90, next: null });
+    expect(nextStep(old)).toMatch(/never stops/);
+    expect(newsFrom(old, { ...old, growth: 91 })).toMatch(/banyan spread/);
+  });
   it("celebrates only what got better", () => {
     expect(newsFrom(tree(), tree({ stage: 1, growth: 2, next: 6 }))).toBe("Your tree is now a sprout! Butterflies moved in.");
     expect(newsFrom(tree({ stage: 5 }), tree({ stage: 6 }))).toBe("Your tree is now General Sherman! An owl moved in.");

@@ -55,8 +55,11 @@ export const CONFIG = {
   },
 } as const;
 
-export const TREE_KINDS = ["sequoia", "rainforest", "oak", "cypress"] as const;
+export const TREE_KINDS = ["sequoia", "rainforest", "oak", "cypress", "banyan"] as const;
 export type TreeKind = (typeof TREE_KINDS)[number];
+
+/** Has no final size: it keeps spreading with every workout after the last stage. */
+export const ENDLESS_TREE: TreeKind = "banyan";
 
 /** "home" is each tree's natural scene. */
 export const SEASONS = ["home", "golden", "winter"] as const;

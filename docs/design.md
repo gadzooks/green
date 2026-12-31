@@ -32,8 +32,10 @@ Four principles settle most questions:
 | Rainforest tree | Vines, blossom, spreading roots | Rainforest at dawn |
 | Oak | Acorn, lobed leaves, heavy limbs, wide crown | Wildflower meadow |
 | Cypress | Tall, narrow Italian cypress | Tuscan hills |
+| Banyan | Low and wide, with roots that drop from the branches and become new trunks | Monsoon garden |
 
-- People choose from these four, and can switch without losing progress. **(Owner)**
+- The banyan is for people who want no end point. After 80 workouts, every one still spreads it a little further, and it never has to be planted. **(Owner asked for it)**
+- People choose from these, and can switch without losing progress. **(Owner)**
 - The inspiration is the Amazon and Narnia-like woods, without copying anything from the books or films. **(Owner)**
 - Trees are drawn in code on a canvas, not stored as images. That allows a little growth with every workout, any leaf health, and any light, with no drawing library to load.
 - The same code exports still pictures for the widget and the watch.
@@ -42,7 +44,7 @@ Four principles settle most questions:
 
 - **Autumn** has a cool blue sky behind red and gold leaves. The first version was orange all over, which made a healthy tree look like it was dying. **(Owner)**
 - **Wilting** is grey-green, never brown or orange, so it can't be mistaken for autumn.
-- Sequoia and cypress stay green in autumn, as they do in life.
+- Sequoia, cypress and banyan stay green in autumn, as they do in life.
 - The app's own colors are a dark forest green, cream text, sun yellow for growth, and leaf green for leaves. Settings are planks on a wooden signpost.
 - Type is Young Serif for headings and Figtree for everything else.
 
@@ -121,7 +123,6 @@ The data matters more than the pictures. **(Owner)**
 
 ## Considered and left out
 
-- **A banyan that keeps spreading.** It was in the first list of ideas but not the final four. It would suit people who want no end point.
 - **EZ-Tree, for 3D trees.** Smooth growth would take extra work, and the flat style suits a small screen.
 - **Rive or Lottie.** They need an animator to make the art.
 - **Cheering for a friend's workout.** Not asked for yet. It would need its own table and a privacy decision.
