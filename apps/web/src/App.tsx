@@ -73,7 +73,7 @@ type SettingsState = SettingsVersion | null | undefined | "view only";
 
 const never = () => () => {};
 
-function Grow({ token, sandbox, onLeave, onAdmin }: {
+export function Grow({ token, sandbox, onLeave, onAdmin }: {
   token: string;
   /** A pretend account to use instead of the server. */
   sandbox?: Sandbox;
