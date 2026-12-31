@@ -1,6 +1,6 @@
 # Architecture
 
-How FitGrove is put together, and which file to open for a change. `design.md` says why it looks and behaves the way it does, and the `CLAUDE.md` in each folder holds its exact rules.
+How FitGrove is put together, and which file to open for a change. `design.md` says why it looks and behaves the way it does, `stack.md` says which services and frameworks it runs on, with the pros and cons of each, and the `CLAUDE.md` in each folder holds its exact rules.
 
 ## The main split: progress and pictures
 

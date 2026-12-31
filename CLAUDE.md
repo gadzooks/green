@@ -103,7 +103,7 @@ Two things to know when working outside `ios/`:
 
 ## Milestones
 
-Open items and pending decisions are in `TODO.md`. How the code fits together, and which file to open for a change, is in `docs/architecture.md`. Read it before changing the engine, habitats or animals, and keep it current. The reasons behind the look and the rules are in `docs/design.md`.
+Open items and pending decisions are in `TODO.md`. How the code fits together, and which file to open for a change, is in `docs/architecture.md`. Read it before changing the engine, habitats or animals, and keep it current. The services, clients and frameworks, with why each was chosen and its pros and cons, are in `docs/stack.md`. **Update it in the same commit when any of those change**, or how data flows between them. The reasons behind the look and the rules are in `docs/design.md`.
 
 Finish and demo each one before starting the next. Exception, decided 2026-12-30: M1 comes before the M0 watch face, so the app is usable sooner.
 

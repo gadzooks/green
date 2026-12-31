@@ -1,0 +1,114 @@
+# Stack
+
+What FitGrove runs on, why, and what each choice costs. `architecture.md` covers how the code fits together, and which file to open for a change.
+
+**Last checked against the code:** 2026-12-31. Update this file in the same commit as any change to a service, a client, a framework or how data flows.
+
+Reasons marked **(Owner)** come from the owner's rules in the notes. The others are Claude's reading of the code and docs, not recorded decisions.
+
+## At a glance
+
+```
+Garmin watch -> Garmin Connect -> Apple Health --+
+Food logger --------------------> Apple Health --+-> iPhone app --> POST /v1/ingest/health
+Web app (manual logging, settings) --------------------------------> Worker API + D1
+                                                                        |
+Web app, iPhone widget, Scriptable widget, watch face <-- GET /v1/tree -+
+```
+
+The iPhone app shows the live web app, so it reads the same data. The web app also reads routes that need the write token, such as `/v1/progress` and `/v1/forest`.
+
+## Cloudflare
+
+The setup is in `apps/api/wrangler.jsonc`.
+
+| Element | Used for |
+|---|---|
+| **Workers** | One Worker, `grow`, runs the API (Hono) for `/v1/*` |
+| **Static assets** | The built web app and exported tree pictures. They are free and never run the Worker |
+| **D1** (SQLite) | One database: people, token hashes, invites, forests, settings, logs, plantings and cheers |
+| **Worker secrets** | The owner's `READ_TOKEN` and `WRITE_TOKEN` |
+
+**Not used:** Durable Objects, R2, KV, Queues and Cron Triggers. Nothing needs live connections, large files or scheduled jobs today.
+
+## Clients and shared code
+
+| Part | Built with |
+|---|---|
+| `packages/engine` | TypeScript. Game rules as pure functions |
+| `packages/art` | JavaScript with types. Draws trees on a canvas, and exports pictures |
+| Web app | React and Vite, with a service worker for offline use |
+| iPhone app | Swift. The live web app in a web view, plus Apple Health sync |
+| iPhone widget | Swift, part of the app. People without the app can use a Scriptable script |
+| Watch face | Monkey C, Connect IQ, for the Forerunner 970 |
+| Android app | Planned: Kotlin with Health Connect |
+
+**Tooling:** pnpm workspaces, Vitest with coverage targets, and Playwright for screenshots. GitHub Actions checks every pull request but never deploys. `pnpm release` deploys the Worker and web app, and `pnpm release:ios` uploads to TestFlight.
+
+## Why, and what it costs
+
+### One Cloudflare Worker for the API and the web app
+
+**Why:** free to run **(Owner)**, and one origin with one deploy.
+
+- **Pros:** no server to look after. The page and the API are released together, and sharing an origin avoids cross-origin setup.
+- **Cons:** tied to Cloudflare. A bad release affects the page and the API at once. While a deploy spreads, a phone can fetch mismatched files, so offline files carry fingerprints.
+
+### D1
+
+**Why:** relational data that is mostly small reads per person, on the same free plan.
+
+- **Pros:** plain SQL, migrations in git, local copies for tests, and restore points through Time Travel.
+- **Cons:** the free plan's daily limit covers everyone together. Past it, queries fail until midnight UTC, family included. `open-sign-up.md` has the numbers, and the reason for a cap of about 50 people.
+
+### Logs are the truth, with no stored totals
+
+**Why:** late syncs and corrections always come out right **(Owner)**.
+
+- **Pros:** no totals that can drift, and a rule change applies to all history without a migration.
+- **Cons:** every tree request reads all of that person's logs, so cost grows with history. This is what uses up D1's limit. The way out is a saved copy of the computed tree, cleared when a log changes or the day ends.
+
+### The server owns the tree, and the rules live in one package
+
+**Why:** every screen must show the same tree **(Owner)**.
+
+- **Pros:** the watch and widget stay simple. The API and web app import the same rules, which are tested without a screen.
+- **Cons:** `/v1/tree` and the picture names can't change freely, because installed apps depend on them. Without a connection, clients can only show the last tree.
+
+### An iPhone app around the web app
+
+**Why:** a web page can't read Apple Health or provide a widget. Everything else already existed on the web.
+
+- **Pros:** one set of screens to build. Most changes reach the app through `pnpm release`, without a new build.
+- **Cons:** it feels only as native as the web page does. The first launch needs a connection. The Swift code repeats some limits from `validate.ts`, and both must change together. Changes to Health sync or the widget still need a TestFlight build.
+
+### Drawing trees in code
+
+**Why:** a tree must look right at any size, season and hour, and grow smoothly.
+
+- **Pros:** smooth growth, few image downloads in the web app, and one source for the live scene and the exported pictures.
+- **Cons:** the drawing code is long and needs its own checks (`pnpm art:check`, `pnpm shots`). The widget and watch can't run it, so they show exported pictures without animals or gifts. The watch keeps its own copies and needs a rebuild after a change.
+
+### Apple Health as the way in
+
+**Why:** Garmin Connect and food loggers already write to it, with no paid service **(Owner)**.
+
+- **Pros:** one integration covers many apps and devices.
+- **Cons:** iOS decides when to wake the app and blocks Health while the phone is locked, so syncs can be late. iOS never says that access was refused. Android needs its own app.
+
+### Two bearer tokens for each person
+
+**Why:** no passwords or email to store, and the watch and widget get a token that can't change anything.
+
+- **Pros:** little personal data, and only hashes are stored for everyone but the owner.
+- **Cons:** a lost token needs a new invite from the owner, and each person has one set of tokens for all their devices. Sign in with Apple is planned for this in `open-sign-up.md`.
+
+## When to reconsider
+
+| If this happens | Consider |
+|---|---|
+| D1's daily reads get close to the limit | A saved copy of the computed tree, then the paid plan |
+| People expect live updates, such as cheers appearing at once | Push notifications first, then Durable Objects |
+| People upload photos or other large files | R2 |
+| Something must run on a schedule | Cron Triggers |
+| The web view holds the iPhone app back | Native screens, one at a time, on the same API |
