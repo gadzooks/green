@@ -1,9 +1,9 @@
 import type { HealthStatus } from "./native.ts";
 import { stageName } from "@grow/art";
-import { CONFIG, giftsAt, type LeafGoal, type Progress, type TreeState } from "@grow/engine";
+import { CONFIG, type Gift, giftsAt, type Guest, type LeafGoal, type Progress, type TreeState } from "@grow/engine";
 import { GIFT_NAMES } from "./gifts.ts";
 import { fromKg, fromMl, waterUnit } from "./units.ts";
-import { VISITOR_NAMES, VISITORS } from "./wildlife.ts";
+import { GUEST_NAMES, VISITOR_NAMES, VISITORS } from "./wildlife.ts";
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
@@ -38,6 +38,9 @@ export function nextStep(tree: TreeState): string {
 /** Says nothing about days missed, because they cost nothing. */
 export const RESTING = "Your tree has been resting. Any workout wakes it up.";
 
+/** Later gifts live in the tree and the sky, not in the clearing. */
+export const giftNews = (gift: Gift) => `${capital(GIFT_NAMES[gift])} ${giftsAt(CONFIG.stages[3]).includes(gift) ? "for your clearing" : "just appeared"}!`;
+
 /** What to celebrate after a change, or null if nothing got better. */
 export function newsFrom(before: TreeState, after: TreeState, welcomeBack = false): string | null {
   if (welcomeBack && after.growth > before.growth) return "Welcome back! Your tree is glad to see you.";
@@ -45,11 +48,14 @@ export function newsFrom(before: TreeState, after: TreeState, welcomeBack = fals
   if (before.next === null && after.growth === 0) return "Planted for good. Here's your new seed.";
   if (after.stage > before.stage) return `Your tree is now ${stageName(after.tree, after.stage) === "General Sherman" ? "General Sherman" : toBecome({ ...after, stage: after.stage - 1 })}! ${newVisitor(after.stage)}`.trim();
   const gift = giftsAt(after.growth).slice(giftsAt(before.growth).length).at(-1);
-  if (gift) return `${capital(GIFT_NAMES[gift])} for your clearing!`;
+  if (gift) return giftNews(gift);
   if (after.growth > before.growth) return `Your tree grew. ${nextStep(after)}.`;
   if (after.health > before.health) return "Your leaves are filling in.";
   return null;
 }
+
+/** Who dropped by because of some water or steps. */
+export const guestNews = (guest: Guest) => `${capital(GUEST_NAMES[guest])} came to visit.`;
 
 /** What a leaf health value means for someone's leaf goal. */
 export function leafSummary(health: number, goal: LeafGoal): string {

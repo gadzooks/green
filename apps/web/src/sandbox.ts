@@ -163,6 +163,8 @@ export function createSandbox() {
       change({ workouts: [...world.workouts, workout(Date.now())] });
     },
     pass,
+    /** A full day of water, which also brings a small guest. */
+    drink: () => void api.setDaily("water", today(), settings().waterTargetMl),
     leaves: (how: "full" | "starting" | "thin") => {
       const day = today();
       change({

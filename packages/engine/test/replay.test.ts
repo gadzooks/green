@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, CONFIG, computeProgress, computeTree, DEFAULT_SETTINGS, giftsAt, isDate, leafHealth, replay, surpriseOn, untilReward, type Logs, type SettingsVersion } from "../src/index.ts";
+import { addDays, CONFIG, computeProgress, computeTree, DEFAULT_SETTINGS, giftsAt, GUESTS, isDate, leafHealth, replay, surpriseOn, untilReward, type Logs, type SettingsVersion } from "../src/index.ts";
 
 const LA = "America/Los_Angeles";
 // 2026-06-01 is a Monday.
@@ -28,7 +28,7 @@ describe("the required fixture", () => {
       v: 1, tree: "sequoia", season: "home", stage: 1, cond: "thriving", growth: 3, health: 80, next: 6, asOf: at("2026-06-15T12:00Z") / 1000,
     });
     expect(computeProgress(versions, fixture, at("2026-06-15T12:00Z"))).toEqual({
-      week: { done: 0, target: 3 }, weight: { startKg: 100, trendKg: 98, goalKg: 90 }, daily: null, resting: false, welcomeBack: false, activeWeeks: 2, month: 3,
+      week: { done: 0, target: 3 }, weight: { startKg: 100, trendKg: 98, goalKg: 90 }, daily: null, resting: false, welcomeBack: false, guest: null, activeWeeks: 2, month: 3,
       weeks: [{ start: june(1), workouts: 2, met: false }, { start: june(8), workouts: 1, met: false }, { start: june(15), workouts: 0, met: false }],
     });
   });
@@ -176,9 +176,35 @@ describe("the first weeks", () => {
   it("brings something new with every workout until the sapling", () => {
     const sapling = CONFIG.stages[3];
     for (let growth = 0; growth < sapling; growth++) expect(untilReward(growth)).toBe(1);
-    expect(untilReward(20)).toBe(8);
     expect(untilReward(80)).toBeNull();
-    expect(giftsAt(5)).toEqual(["stones", "campfire", "birdhouse", "lights"]);
+    expect(giftsAt(5)).toEqual(["wateringCan", "stones", "campfire", "birdhouse", "lights"]);
+  });
+});
+
+describe("later discoveries", () => {
+  it("never leaves more than six workouts, two weeks, without something new", () => {
+    for (let growth = 14; growth < 80; growth++) expect(untilReward(growth), `after ${growth}`).toBeLessThanOrEqual(6);
+  });
+  it("never brings a gift and an animal at once", () => {
+    const stages: readonly number[] = CONFIG.stages.slice(1);
+    expect(CONFIG.gifts.filter((gift) => stages.includes(gift.at))).toEqual([]);
+  });
+});
+
+describe("small guests", () => {
+  const guest = (over: Partial<SettingsVersion>, more: Partial<Logs>, day = 10) => computeProgress([settings(over)], logs(more), at(`${june(day)}T13:00Z`))!.guest;
+  const drank = (amount: number, day = 10) => ({ dailies: [{ kind: "water" as const, date: june(day), amount }] });
+  it("come for half a day of water or steps, whatever the leaf goal", () => {
+    expect(guest({}, drank(999))).toBeNull();
+    for (const leafGoal of ["none", "weight", "water", "steps"] as const) expect(GUESTS).toContain(guest({ leafGoal }, drank(1000)));
+    expect(GUESTS).toContain(guest({}, { dailies: [{ kind: "steps", date: june(10), amount: 4000 }] }));
+  });
+  it("stay when a workout is logged, and are only for today", () => {
+    expect(guest({}, { ...drank(1000), workouts: [workout(june(10))] })).toBe(guest({}, drank(1000)));
+    expect(guest({}, drank(1000, 9))).toBeNull();
+  });
+  it("take turns", () => {
+    expect(new Set(Array.from({ length: 28 }, (_, i) => guest({}, drank(1000, i + 1), i + 1))).size).toBe(GUESTS.length);
   });
 });
 

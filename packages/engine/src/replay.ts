@@ -1,6 +1,7 @@
 import { CONFIG, type LeafGoal, type Season, type TreeKind } from "./config.ts";
 import { dailyHealth, type DailyProgress, type DailyTotal } from "./daily.ts";
 import { addDays, dateIn, daysBetween, weekday } from "./dates.ts";
+import { type Guest, guestOn } from "./guests.ts";
 import { leafHealth, weightProgress, type WeighIn, type WeightProgress } from "./weight.ts";
 
 export interface Settings {
@@ -161,6 +162,8 @@ export interface Progress {
   resting: boolean;
   /** Today's workout ended a rest. */
   welcomeBack: boolean;
+  /** Today's small visitor, for some water or steps. Only its owner sees it. */
+  guest: Guest | null;
 }
 
 /** Weeks since the start, by the day that starts a week now. */
@@ -189,6 +192,7 @@ export function computeProgress(settingsVersions: readonly SettingsVersion[], lo
   return {
     resting: latest !== undefined && daysBetween(latest.date, today.date) >= CONFIG.restDays,
     welcomeBack: latest?.date === today.date && previous !== undefined && daysBetween(previous.date, latest.date) >= CONFIG.restDays,
+    guest: guestOn(today.date, logs.dailies ?? [], targetOf(settings)),
     weeks: weeks.slice(-CONFIG.vineWeeks),
     activeWeeks: weeks.filter((w) => w.workouts > 0).length,
     month: days.filter((d) => d.workout && d.date.slice(0, 7) === today.date.slice(0, 7)).length,

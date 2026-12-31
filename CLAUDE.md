@@ -6,6 +6,16 @@ Renamed from Grow on 2026-12-30. People see FitGrove. Internal names keep `grow`
 
 The owner is a senior software engineer. Be direct, and skip the basics except for Monkey C and iOS Shortcuts.
 
+## Goals
+
+**FitGrove invites people to do healthy things.** This is the underlying theme of the app, and every feature should serve it (owner, 2026-12-30).
+
+- **Invite, never push.** Make the next healthy thing look inviting. No guilt, and no mention of what was missed.
+- **Let people see their progress.** Whether they log a workout or Apple Health brings it in while they are away, show how the tree got from where it was to where it is.
+- **Make healthy days look different.** Each one should leave something distinct to notice, even if it is small.
+
+When a choice is unclear, pick the one that makes someone more likely to want to do something healthy today.
+
 ## Priorities
 
 1. **End to end before depth.** Get an ugly tree onto all three screens before improving any one of them.
@@ -106,7 +116,7 @@ Changed 2026-12-30 at the owner's request: growth is workouts only. Changed agai
 
 **Resting:** after 7 days without a workout, `computeProgress` says `resting`, and the next workout is a `welcomeBack`. It costs nothing, and the app never mentions missed days.
 
-**Gifts** fill the clearing around a young tree: `CONFIG.gifts` lists one for nearly every workout up to the sapling, because stages alone leave long gaps in the first weeks. The two that glow, the campfire and the fairy lights, come early (workouts 3 and 5). They follow growth, so nothing is stored, and a planted tree's successor starts with an empty clearing. `untilReward` says how many workouts until something new, never what. The app shows a wrapped present, and My tree previews only the tree, so rewards stay a surprise (owner's decision).
+**Gifts** fill the clearing around a young tree: `CONFIG.gifts` lists one for nearly every workout up to the sapling, because stages alone leave long gaps in the first weeks. Later ones come at most 6 workouts apart until the full tree, and live in the tree, the sky or on earlier gifts, because the ground is full. The two that glow, the campfire and the fairy lights, come early (workouts 3 and 5). They follow growth, so nothing is stored, and a planted tree's successor starts with only the watering can. That one is there at 0 workouts, as a newcomer's first reward: after first-run setup it waits wrapped until they tap it. `untilReward` says how many workouts until something new, never what. The app shows a wrapped present, and My tree previews only the tree, so rewards stay a surprise (owner's decision).
 
 **Admin mode** (Settings, owner only) runs the whole app on made-up data, to see every gift, animal, season, hour and forest size. `sandbox.ts` answers like the API and scores with the real engine, in memory. It must never contact the server, the phone app or saved storage. When you add an API call, add it there too; the types enforce it.
 
@@ -115,6 +125,8 @@ Changed 2026-12-30 at the owner's request: growth is workouts only. Changed agai
 **Animals** arrive one per stage and never leave. They don't react to leaf health, so nobody loses one by gaining weight.
 
 **Surprises:** `surpriseOn(date)` picks about one day in six for a fox, or a rainbow by day and shooting stars by night. It depends only on the date, so the whole family sees the same one and it can't become a streak.
+
+**Guests:** half a day's target of water or steps brings a small visitor for that day (`guestOn`), so days without a workout have something too. It works for every leaf goal, a workout doesn't send it away, and the date picks which one comes, so there is nothing to collect. Only `/v1/progress` returns it, never the forest, because it hints at someone's logs.
 
 **Calories** are optional records. They are labeled against the target but never change the tree.
 

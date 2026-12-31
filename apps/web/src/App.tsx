@@ -1,4 +1,4 @@
-import { dateIn, type Progress, type SettingsVersion, surpriseOn } from "@grow/engine";
+import { dateIn, type Guest, type Progress, type SettingsVersion, surpriseOn } from "@grow/engine";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AdminPanel } from "./AdminPanel.tsx";
 import { client } from "./api.ts";
@@ -17,7 +17,7 @@ import { SettingsScreen } from "./SettingsScreen.tsx";
 import { DeleteMe, Disconnect, Page, ReadToken } from "./SmallScreens.tsx";
 import { keepStorage, loadForestCopy, loadSnapshot, loadToken, saveForestCopy, saveSnapshot, saveTokens, setTesting, signOut } from "./storage.ts";
 import { TreeScreen } from "./TreeScreen.tsx";
-import { newsFrom } from "./words.ts";
+import { giftNews, guestNews, newsFrom } from "./words.ts";
 
 const RECHECK_MS = 2000;
 
@@ -88,7 +88,11 @@ function Grow({ token, sandbox, onLeave, onAdmin }: {
   const [problem, setProblem] = useState<string | null>(null);
   const [news, setNews] = useState<string | null>(null);
   const [burst, setBurst] = useState<Burst | null>(null);
+  /** A newcomer's first gift waits to be opened. It is only in memory, so after a reload it is simply there. */
+  const [wrapped, setWrapped] = useState(false);
   const latest = useRef(snapshot);
+  /** Undefined until progress has loaded once, so a guest who was already here isn't news. */
+  const lastGuest = useRef<Guest | null>(undefined);
   const gone = useRef(false);
   useEffect(() => {
     gone.current = false;
@@ -121,9 +125,15 @@ function Grow({ token, sandbox, onLeave, onAdmin }: {
     const next = { tree: tree.data, fetchedAt: Date.now() };
     // A second refresh, such as after a health sync, must not wipe news that was just shown.
     const fresh = latest.current && newsFrom(latest.current.tree, next.tree, current.kind === "ok" && current.data.progress?.welcomeBack);
-    if (fresh) setNews(fresh);
+    const visitor = current.kind === "ok" ? current.data.progress?.guest ?? null : lastGuest.current;
+    const arrived = visitor && lastGuest.current !== undefined && visitor !== lastGuest.current ? guestNews(visitor) : null;
+    lastGuest.current = visitor;
+    const grew = latest.current && next.tree.growth > latest.current.tree.growth;
+    // A bigger tree is bigger news than a guest, and a guest is bigger than a few leaves.
+    const best = grew ? fresh : arrived ?? fresh;
+    if (best) setNews(best);
     // However a workout arrives, even through a health sync, it gets its sunlight.
-    if (latest.current && next.tree.growth > latest.current.tree.growth) setBurst({ kind: "sun", at: performance.now() });
+    if (grew) setBurst({ kind: "sun", at: performance.now() });
     latest.current = next;
     saveSnapshot(next);
     setSnapshot(next);
@@ -190,6 +200,12 @@ function Grow({ token, sandbox, onLeave, onAdmin }: {
   const chosen = sandbox?.surprise();
   const surprise = chosen !== undefined ? chosen : surpriseOn(dateIn(editable?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone, Date.now()));
 
+  const unwrap = wrapped ? () => {
+    setWrapped(false);
+    setNews(giftNews("wateringCan"));
+    setBurst({ kind: "sun", at: performance.now() });
+  } : undefined;
+
   const back = () => open(home);
   if (settings === null || (screen === "goals" && editable)) {
     return (
@@ -197,6 +213,11 @@ function Grow({ token, sandbox, onLeave, onAdmin }: {
         api={api}
         settings={editable}
         onSaved={() => {
+          if (settings === null) {
+            setWrapped(true);
+            // The seed before setup is nothing to compare with, and the gift is the news.
+            latest.current = null;
+          }
           back();
           refresh();
         }}
@@ -221,7 +242,7 @@ function Grow({ token, sandbox, onLeave, onAdmin }: {
     return <LookScreen real={{ ...snapshot.tree, tree, season }} leafGoal={editable?.leafGoal ?? "none"} problem={problem} onPick={editable && pick} onBack={back} />;
   }
   if (home === "forest" && settings !== "view only") {
-    return <ForestScreen api={api} snapshot={snapshot} settings={editable} forest={forest} progress={progress} problem={problem} news={news} burst={burst} surprise={surprise} onLogged={logged} onChanged={refresh} onOpen={open} />;
+    return <ForestScreen api={api} snapshot={snapshot} settings={editable} forest={forest} progress={progress} problem={problem} news={news} burst={burst} surprise={surprise} onUnwrap={unwrap} onLogged={logged} onChanged={refresh} onOpen={open} />;
   }
   return (
     <TreeScreen
@@ -233,6 +254,7 @@ function Grow({ token, sandbox, onLeave, onAdmin }: {
       news={news}
       burst={burst}
       surprise={surprise}
+      onUnwrap={unwrap}
       onLogged={logged}
       onChanged={refresh}
       onOpen={open}

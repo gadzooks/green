@@ -4,10 +4,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { age } from "./age.ts";
 import type { Client } from "./api.ts";
 import type { Burst, Point } from "./effects.ts";
+import { NOTHING_YET } from "./gifts.ts";
 import { type Logged, LogButtons } from "./LogButtons.tsx";
 import { hang, type Memory, memoriesOf } from "./memories.ts";
 import { Menu, type Place } from "./Menu.tsx";
-import { NextUp } from "./NextUp.tsx";
+import { NextUp, WelcomeGift } from "./NextUp.tsx";
 import type { Snapshot } from "./storage.ts";
 import { TreeCanvas } from "./TreeCanvas.tsx";
 import { ClipDialog, MemoryCard, PlantDialog, weekName } from "./TreeExtras.tsx";
@@ -28,6 +29,8 @@ interface Props {
   news: string | null;
   burst: Burst | null;
   surprise: Surprise | null;
+  /** Undefined once a newcomer has opened their first gift. */
+  onUnwrap: (() => void) | undefined;
   onLogged: (what: Logged) => void;
   onChanged: () => void;
   onOpen: (screen: Place | "days") => void;
@@ -35,7 +38,7 @@ interface Props {
   onBack: (() => void) | null;
 }
 
-export function TreeScreen({ api, snapshot, settings, progress, problem, news, burst, surprise, onLogged, onChanged, onOpen, onBack }: Props) {
+export function TreeScreen({ api, snapshot, settings, progress, problem, news, burst, surprise, onUnwrap, onLogged, onChanged, onOpen, onBack }: Props) {
   const { growth, health, stage, next } = snapshot.tree;
   // A new choice shows at once, without waiting for the server.
   const { tree, season } = settings ?? snapshot.tree;
@@ -69,8 +72,8 @@ export function TreeScreen({ api, snapshot, settings, progress, problem, news, b
   return (
     <main className="home">
       <section className="stage" aria-label="Your tree" ref={stageBox}>
-        <TreeCanvas tree={tree} season={season} growth={sizeFor(growth)} health={leavesFor(health)} duration={GROW_MS} label={name} workouts={growth}
-          burst={burst} surprise={surprise} welcome={progress?.welcomeBack ?? false} lanterns={spots} onSpots={hung} />
+        <TreeCanvas tree={tree} season={season} growth={sizeFor(growth)} health={leavesFor(health)} duration={GROW_MS} label={name} workouts={onUnwrap ? NOTHING_YET : growth}
+          burst={burst} surprise={surprise} guest={progress?.guest ?? null} welcome={progress?.welcomeBack ?? false} lanterns={spots} onSpots={hung} />
         {lit.map((memory, i) => (
           <button key={memory.week} className="lantern" aria-label={`Memories, ${weekName(memory.week)}`}
             style={{ left: `${spots[i]!.x * 100}%`, top: `${spots[i]!.y * 100}%` }} onClick={() => setDialog(memory)} />
@@ -88,7 +91,7 @@ export function TreeScreen({ api, snapshot, settings, progress, problem, news, b
         {problem && <p className="problem" role="status">{problem}. Showing your tree from {age(snapshot.fetchedAt, Date.now())}.</p>}
 
         {settings && <LogButtons api={api} settings={settings} daily={progress?.daily ?? null} onSaved={onLogged} />}
-        <NextUp growth={growth} />
+        {onUnwrap ? <WelcomeGift onOpen={onUnwrap} /> : <NextUp growth={growth} />}
         {settings && next === null && (
           <section>
             <p>It's fully grown. Plant it in the forest for good, and start a new seed whenever you like.</p>

@@ -6,8 +6,8 @@ import { MOST_FRIENDS, type Sandbox } from "./sandbox.ts";
 import { Slider } from "./Slider.tsx";
 import { capital } from "./words.ts";
 
-/** Every reward one at a time, then a few steps up to the full tree. */
-const STORY = [...Array.from({ length: CONFIG.stages[3] + 1 }, (_, i) => i), 20, 28, 40, 50, 65, 80];
+/** Every reward, one at a time. */
+const STORY = [...CONFIG.gifts.map((gift) => gift.at), ...CONFIG.stages].filter((at, i, all) => all.indexOf(at) === i).sort((a, b) => a - b);
 const STORY_MS = 2600;
 
 function Choice<T>({ label, options, value, onPick }: { label: string; options: [name: string, value: T][]; value?: T; onPick: (value: T) => void }) {
@@ -62,6 +62,7 @@ export function AdminPanel({ sandbox, onLeave }: { sandbox: Sandbox; onLeave: ()
           {row(<>
             <button onClick={act(() => sandbox.pass(1))}>Next day</button>
             <button onClick={act(() => sandbox.pass(7))}>Skip a week</button>
+            <button onClick={act(sandbox.drink)}>Drink water</button>
           </>)}
           <Choice<DayPart | undefined> label="Time of day" value={part} onPick={setPart}
             options={[["Now", undefined], ...(Object.keys(DAY_PARTS) as DayPart[]).map((name): [string, DayPart] => [capital(name), name])]} />
