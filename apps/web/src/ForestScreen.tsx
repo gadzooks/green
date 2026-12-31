@@ -93,28 +93,31 @@ function Banner({ title, detail, onOpen }: { title: string; detail: string; onOp
 }
 
 /** Everyone's trees in one landscape. It scrolls sideways when the family outgrows the screen. */
-function Grove({ trees, scene: { tree, season }, burst, surprise, guest, wrapped, welcome, onVisit }: {
+export function Grove({ trees, scene: { tree, season }, hour, burst, surprise = null, guest = null, wrapped = false, welcome = false, onVisit }: {
   trees: ForestTree[];
   /** Your own tree sets the scenery. */
   scene: { tree: TreeKind; season: Season };
+  /** An hour to show instead of the real one. */
+  hour?: number;
   burst: Burst | null;
-  surprise: Surprise | null;
-  guest: Guest | null;
+  surprise?: Surprise | null;
+  guest?: Guest | null;
   /** The welcome gift hasn't been opened yet. */
-  wrapped: boolean;
+  wrapped?: boolean;
   /** Your animal walks up again, because you have been away. */
-  welcome: boolean;
-  onVisit: (tree: ForestTree) => void;
+  welcome?: boolean;
+  /** Without it, this is only a picture. */
+  onVisit?: (tree: ForestTree) => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const box = useRef<HTMLDivElement>(null);
-  usePinch(box, {
+  usePinch(box, onVisit ? {
     onOut: (x) => {
       const { left, width } = canvas.current!.getBoundingClientRect();
       onVisit(trees[Math.min(trees.length - 1, Math.max(0, Math.floor(((x - left) / width) * trees.length)))]!);
     },
-  });
-  const light = useLight();
+  } : null);
+  const light = useLight(hour);
   const guestIn = useArrival(guest);
   const places = useRef<Placed[]>([]);
   // Compared as text, so an unchanged refresh doesn't draw everything again.
@@ -198,7 +201,7 @@ function Grove({ trees, scene: { tree, season }, burst, surprise, guest, wrapped
             drawBurst(c, performance.now(), burst, { x: target.x / target.scale, y: target.y / target.scale }, (target.B / target.scale) * 1.1);
           }
         }} />
-        {trees.map((t, i) => (
+        {onVisit && trees.map((t, i) => (
           <button key={t.id} className={t.you ? "visit mine" : "visit"} aria-label={t.you ? "Your tree, see it up close" : `${t.name}'s tree, see it up close`}
             style={{ left: `${(i / trees.length) * 100}%`, width: `${100 / trees.length}%` }} onClick={() => onVisit(t)} />
         ))}

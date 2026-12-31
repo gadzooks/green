@@ -75,21 +75,43 @@ describe("the landing page", () => {
     expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/^Grow a.tree with every workout$/);
     expect(screen.getAllByRole("link", { name: "Try the demo" })[0]!.getAttribute("href")).toBe("/demo");
     expect(screen.getAllByRole("link", { name: "I have an invitation" })[0]!.getAttribute("href")).toBe("/join");
-    fireEvent.change(screen.getByRole("slider", { name: /oak/i }), { target: { value: "2" } });
-    expect(screen.getByText("2 workouts")).toBeTruthy();
-    expect(screen.getByRole("slider", { name: "Sprout" })).toBeTruthy();
+    expect(screen.getByRole("img", { name: /^An oak/ })).toBeTruthy();
     expect(calls).toEqual([]);
   });
 
-  it("makes way for an invitation opened in the same tab", async () => {
-    serve({ "POST /join": () => ({ readToken: "r", writeToken: "w" }) });
+  it("welcomes someone invited, and joins only once they choose to", () => {
+    const { calls } = serve();
     render(<App />);
     act(() => {
       history.replaceState(null, "", "/#join=ABCD-EFGH-JK23");
       dispatchEvent(new Event("hashchange"));
     });
+    expect(screen.getByText(/^You're invited/)).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "I have an invitation" })).toBeNull();
+    // Both keep the code, so a look at the demo doesn't lose it.
+    expect(screen.getAllByRole("link", { name: "Join the forest" })[0]!.getAttribute("href")).toBe("/join#join=ABCD-EFGH-JK23");
+    expect(screen.getAllByRole("link", { name: "Try the demo" })[0]!.getAttribute("href")).toBe("/demo#join=ABCD-EFGH-JK23");
+    expect(calls).toEqual([]);
+  });
+
+  it("keeps the code when an iPhone adds this page to the Home Screen", () => {
+    vi.stubGlobal("navigator", { ...navigator, userAgent: "iPhone", serviceWorker: undefined });
+    document.head.innerHTML = '<link rel="manifest" href="/manifest.webmanifest">';
+    const { unmount } = render(<App />);
+    expect(document.querySelector('link[rel="manifest"]')).toBeTruthy();
+    unmount();
+    history.replaceState(null, "", "/#join=ABCD-EFGH-JK23");
+    render(<App />);
+    expect(document.querySelector('link[rel="manifest"]')).toBeNull();
+  });
+
+  it("joins straight away in the installed app", async () => {
+    vi.stubGlobal("webkit", { messageHandlers: { grow: { postMessage: () => {} } } });
+    history.replaceState(null, "", "/#join=ABCD-EFGH-JK23");
+    const { sent } = serve({ "POST /join": () => ({ readToken: "r", writeToken: "w" }) });
+    render(<App />);
     expect(await screen.findByRole("region", { name: "Forest" })).toBeTruthy();
-    expect(loadToken()).toBe("w");
+    expect(sent("POST /join")).toHaveLength(1);
   });
 
   it("never stands between someone and their tree", async () => {
@@ -114,6 +136,72 @@ describe("the landing page", () => {
   });
 });
 
+describe("the story on the landing page", () => {
+  const current = () => screen.getByRole("group", { name: "Parts of the story" }).querySelector("[aria-current=true]")!.getAttribute("aria-label");
+  const wait = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+  const play = () => {
+    setStill(false);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    // Drawing half a minute of frames is slow, and the test without motion draws every kind of scene.
+    vi.stubGlobal("requestAnimationFrame", () => 0);
+    render(<Landing />);
+  };
+
+  it("grows a tree from a seed by itself, then waits when paused", async () => {
+    play();
+    expect(screen.getByText("Seed, 0 workouts")).toBeTruthy();
+    await wait(1900);
+    expect(screen.getByText("Sprout, 2 workouts")).toBeTruthy();
+    fireEvent.click(button("Pause"));
+    await wait(10_000);
+    expect(screen.getByText("Sprout, 2 workouts")).toBeTruthy();
+    fireEvent.click(button("Play"));
+    await wait(1900);
+    expect(screen.getByText(/, 6 workouts$/)).toBeTruthy();
+  });
+
+  it("goes from one kind of tree to the next, and from the forest to cheers and back to the start", async () => {
+    play();
+    fireEvent.click(button("Cypress"));
+    await wait(100);
+    expect(screen.getByText("Or a cypress")).toBeTruthy();
+    fireEvent.click(button("Family forest"));
+    await wait(100);
+    for (const name of ["You", "Maya", "Theo", "Priya"]) expect(screen.getByText(name)).toBeTruthy();
+    // It is only a picture here.
+    expect(screen.queryByRole("button", { name: /see it up close/ })).toBeNull();
+    for (let i = 0; i < 3; i++) await wait(2300);
+    expect(current()).toBe("Cheers");
+    expect(screen.getByText("Theo cheered for you")).toBeTruthy();
+    await wait(3000);
+    expect(screen.getByText("Maya cheered for you")).toBeTruthy();
+    await wait(3000);
+    expect(current()).toBe("Oak");
+  });
+
+  it("rests while the page is hidden", async () => {
+    play();
+    const hidden = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    fireEvent(document, new Event("visibilitychange"));
+    await wait(10_000);
+    expect(screen.getByText("Seed, 0 workouts")).toBeTruthy();
+    hidden.mockRestore();
+    fireEvent(document, new Event("visibilitychange"));
+    await wait(1900);
+    expect(screen.getByText("Sprout, 2 workouts")).toBeTruthy();
+  });
+
+  it("stands still for someone who wants less motion, with every part a tap away", () => {
+    render(<Landing />);
+    expect(screen.getByText(/, 50 workouts$/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^(Pause|Play)$/ })).toBeNull();
+    fireEvent.click(button("Family forest"));
+    expect(screen.getByText("Grow a forest together")).toBeTruthy();
+    fireEvent.click(button("Cheers"));
+    expect(screen.getByText("Maya cheered for you")).toBeTruthy();
+  });
+});
+
 describe("connecting", () => {
   it("joins with a typed code, then keeps both tokens and tells the phone app", async () => {
     const told: any[] = [];
@@ -130,8 +218,8 @@ describe("connecting", () => {
     await waitFor(() => expect(told).toContainEqual({ type: "connect", token: "w" }));
   });
 
-  it("joins by itself from an invitation link, once, and forgets the code", async () => {
-    history.replaceState(null, "", "/#join=ABCD-EFGH-JK23");
+  it("joins by itself after an invited person chooses to, once, and forgets the code", async () => {
+    history.replaceState(null, "", "/join#join=ABCD-EFGH-JK23");
     const { sent } = serve({ "POST /join": () => ({ readToken: "r", writeToken: "w" }) });
     render(<App />);
     await screen.findByRole("region", { name: "Forest" });
@@ -141,7 +229,7 @@ describe("connecting", () => {
 
   it("offers the app instead of spending the code in Safari on an iPhone", async () => {
     vi.stubGlobal("navigator", { ...navigator, userAgent: "iPhone", serviceWorker: undefined });
-    history.replaceState(null, "", "/#join=ABCD-EFGH-JK23");
+    history.replaceState(null, "", "/join#join=ABCD-EFGH-JK23");
     const { calls } = serve({ "POST /join": () => ({ readToken: "r", writeToken: "w" }) });
     render(<App />);
     expect(screen.getByRole("link", { name: "I already have the FitGrove app" }).getAttribute("href")).toBe("grow://join?code=ABCD-EFGH-JK23");
@@ -287,7 +375,7 @@ describe("the demo", () => {
     await press("One more workout");
     expect(button("Leave the demo")).toBeTruthy();
     // Nothing here belongs to a real account.
-    for (const name of [/^People/, /^Admin mode/, /^Privacy and data/, /^Widget and watch/]) expect(screen.queryByRole("button", { name, hidden: true })).toBeNull();
+    for (const name of [/^People/, /^Admin mode/, /^Privacy and data/, /^Widget and watch/, /^About FitGrove/]) expect(screen.queryByRole("button", { name, hidden: true })).toBeNull();
     expect(fetch).not.toHaveBeenCalled();
     expect(told).not.toHaveBeenCalled();
     expect(localStorage.length).toBe(0);
@@ -664,6 +752,19 @@ describe("recent days", () => {
     rerender(<RecentDays api={api} settings={{ ...SETTINGS }} onChanged={() => {}} onBack={() => {}} />);
     await press("Delete Walk, 10 minutes");
     expect(await screen.findByText("Not deleted. Busy")).toBeTruthy();
+  });
+});
+
+describe("About", () => {
+  it("opens from Settings, and leads back to your tree", async () => {
+    saveTokens("w");
+    serve();
+    render(<App />);
+    await pressHidden(/^About FitGrove/);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/with every workout$/);
+    expect(screen.queryByRole("link", { name: "I have an invitation" })).toBeNull();
+    fireEvent.click(screen.getAllByRole("button", { name: "Back to your tree" })[0]!);
+    expect(await screen.findByRole("region", { name: "Forest" })).toBeTruthy();
   });
 });
 

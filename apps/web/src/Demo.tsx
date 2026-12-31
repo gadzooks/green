@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { AdminPanel } from "./AdminPanel.tsx";
+import { codeFromHash, withCode } from "./api.ts";
 import { Grow } from "./App.tsx";
 import { createSandbox } from "./sandbox.ts";
 import { setTesting } from "./storage.ts";
@@ -23,8 +24,8 @@ function start() {
 /** The whole app on made-up data, to show people. Like admin mode, it never contacts the server or the phone app. */
 export function Demo() {
   const [sandbox] = useState(start);
-  // A fresh page, so the real app starts with its own saved copies.
-  const leave = () => location.assign("/");
+  // A fresh page, so the real app starts with its own saved copies. An invitation comes along.
+  const leave = () => location.assign(withCode("/", codeFromHash(location.hash)));
   return (
     <>
       <Grow token="" sandbox={sandbox} onLeave={leave} />

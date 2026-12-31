@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { AdminPanel } from "./AdminPanel.tsx";
 import { client } from "./api.ts";
 import { LOOK_MS, type Since, STEP_MS, stepsBetween } from "./comeback.ts";
-import { Connect, installed, useInvited } from "./Connect.tsx";
+import { Connect, installed } from "./Connect.tsx";
 import { FamilyPage } from "./FamilyPage.tsx";
 import { ForestScreen } from "./ForestScreen.tsx";
 import type { Burst } from "./effects.ts";
@@ -29,9 +29,8 @@ const RECHECK_MS = 2000;
 export function App() {
   const [token, setToken] = useState(loadToken);
   const [rejected, setRejected] = useState(false);
-  // Visitors see what this is first. Any other address, such as /join, asks them to connect. The installed app, an invitation, and signing out go straight to connecting.
+  // Visitors see what this is first. Any other address, such as /join, asks them to connect. The installed app and signing out go straight to connecting.
   const [visitor] = useState(() => token === null && location.pathname === "/" && !installed());
-  const invited = useInvited();
 
   const leave = useCallback((wasRejected: boolean) => {
     // A rejected token stays saved and is tried again next time, in case the server was wrong.
@@ -61,7 +60,7 @@ export function App() {
     );
   }
   if (token) return <Grow key={token} token={token} onLeave={leave} onAdmin={() => admin(true)} />;
-  if (visitor && !invited) return <Landing />;
+  if (visitor) return <Landing />;
   return (
     <Connect
       problem={rejected ? "The server rejected that token. Check it, or ask for a new invite code." : null}
@@ -321,6 +320,7 @@ export function Grow({ token, sandbox, onLeave, onAdmin }: {
   if (screen === "widget") return <Page title="Widget and watch" onBack={back}><ReadToken /></Page>;
   if (screen === "health") return <Page title={healthSource() ?? "Health"} onBack={back}><HealthPage /></Page>;
   if (screen === "people") return <Page title="People" onBack={back}><People api={api} /></Page>;
+  if (screen === "about") return <Landing onBack={back} />;
   if (screen === "device") return (
     <Page title="Privacy and data" onBack={back}>
       <p><a href="/privacy">Read the privacy policy</a></p>

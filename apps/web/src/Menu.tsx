@@ -3,7 +3,7 @@ import type { Client } from "./api.ts";
 import { healthSource } from "./native.ts";
 import { isTesting, loadReadToken } from "./storage.ts";
 
-export type Place = "family" | "look" | "goals" | "health" | "widget" | "people" | "device" | "admin";
+export type Place = "family" | "look" | "goals" | "health" | "widget" | "people" | "device" | "about" | "admin";
 
 interface Props {
   api: Client;
@@ -31,6 +31,7 @@ export function Menu({ api, editable, onOpen }: Props) {
     ["people", "People", "Invite someone to grow their own", editable && owner],
     ["admin", "Admin mode", "Try everything with made-up data", editable && owner],
     ["device", "Privacy and data", "Disconnect this device or delete your data", real],
+    ["about", "About FitGrove", "What it is, and how it works", real],
   ];
 
   return (

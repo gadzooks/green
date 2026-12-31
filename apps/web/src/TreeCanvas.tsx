@@ -1,6 +1,6 @@
-import { AT, draw, type Drawn, lightAt, sceneOf } from "@grow/art";
+import { AT, draw, type Drawn, sceneOf } from "@grow/art";
 import { type Animal, animalsAt, type Guest, type Season, stageFor, type Surprise, type TreeKind } from "@grow/engine";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { clearing, meadow, unwrapped } from "./gifts.ts";
 import { calm, Living, useLight } from "./Living.tsx";
 import { air, BURST_MS, burst as drawBurst, type Burst, dusk, lantern, type Point, surprise as drawSurprise } from "./effects.ts";
@@ -49,8 +49,7 @@ export function TreeCanvas({ tree, season, growth, health, label, duration, work
   const shown = useRef({ growth, health });
   const look = useRef<Look>({ tree, season, growth, health });
   look.current = { tree, season, growth, health };
-  const real = useLight();
-  const light = useMemo(() => (hour === undefined ? real : lightAt(hour)), [hour, real]);
+  const light = useLight(hour);
   const drawn = useRef<Drawn | null>(null);
   const arrivals = useRef<Arrivals>(settled(tree, stageFor(workouts)));
   const guestIn = useArrival(guest);

@@ -15,10 +15,13 @@ interface Pinch {
 }
 
 /** Zooms between the forest and one tree. The picture follows the fingers, then the screen changes. */
-export function usePinch(box: RefObject<HTMLElement | null>, pinch: Pinch) {
-  const latest = useRef(pinch);
-  latest.current = pinch;
+export function usePinch(box: RefObject<HTMLElement | null>, pinch: Pinch | null) {
+  const latest = useRef(pinch ?? {});
+  latest.current = pinch ?? {};
+  const on = pinch !== null;
   useEffect(() => {
+    // A picture that leads nowhere leaves zooming to the browser.
+    if (!on) return;
     const element = box.current!;
     let start: { apart: number; x: number } | null = null;
     let ratio = 1;
@@ -76,5 +79,5 @@ export function usePinch(box: RefObject<HTMLElement | null>, pinch: Pinch) {
       element.removeEventListener("touchcancel", up);
       element.removeEventListener("wheel", wheel);
     };
-  }, [box]);
+  }, [box, on]);
 }

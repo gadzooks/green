@@ -14,6 +14,12 @@ const onHashChange = (changed: () => void) => {
 
 /** The code in an invitation link, or null. */
 export const useInvited = () => useSyncExternalStore(onHashChange, () => codeFromHash(location.hash));
+/** Without a manifest, iOS makes the Home Screen icon open this exact address, code included. */
+export function useKeptInvitation(invited: string | null) {
+  useEffect(() => {
+    if (invited && inIosBrowser()) document.querySelector('link[rel="manifest"]')?.remove();
+  }, [invited]);
+}
 export const installed = () => healthSource() !== null || matchMedia("(display-mode: standalone)").matches;
 
 interface Props {
@@ -27,6 +33,7 @@ export function Connect({ problem, onConnect }: Props) {
   const [visible, setVisible] = useState(false);
 
   const invited = useInvited();
+  useKeptInvitation(invited);
   /** Whether to join on this page. On an iPhone, joining in the browser would waste the code. */
   const [here, setHere] = useState(() => !inIosBrowser());
   const tried = useRef<string | null>(null);
@@ -42,14 +49,9 @@ export function Connect({ problem, onConnect }: Props) {
   }, [onConnect]);
 
   useEffect(() => {
-    if (!invited) return;
-    if (!here) {
-      // Without a manifest, iOS makes the Home Screen icon open this exact address, code included.
-      document.querySelector('link[rel="manifest"]')?.remove();
-    } else if (tried.current !== invited) {
-      tried.current = invited;
-      join(invited);
-    }
+    if (!invited || !here || tried.current === invited) return;
+    tried.current = invited;
+    join(invited);
   }, [invited, here, join]);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {

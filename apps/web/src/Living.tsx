@@ -1,5 +1,5 @@
 import { lightAt, type Light } from "@grow/art";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 export const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -68,8 +68,8 @@ const now = (): Light => {
   return lightAt(date.getHours() + date.getMinutes() / 60);
 };
 
-/** The light outside right now. It keeps its identity until it changes, so pictures aren't redrawn for nothing. */
-export function useLight(): Light {
+/** The light outside right now, or at a chosen hour. It keeps its identity until it changes, so pictures aren't redrawn for nothing. */
+export function useLight(hour?: number): Light {
   const [light, setLight] = useState(now);
   useEffect(() => {
     const update = () => setLight((old) => {
@@ -85,5 +85,5 @@ export function useLight(): Light {
       document.removeEventListener("visibilitychange", update);
     };
   }, []);
-  return light;
+  return useMemo(() => (hour === undefined ? light : lightAt(hour)), [hour, light]);
 }

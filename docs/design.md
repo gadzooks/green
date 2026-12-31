@@ -55,6 +55,7 @@ Four principles settle most questions:
 - **Wilting** is grey-green, never brown or orange, so it can't be mistaken for autumn.
 - Sequoia, cypress and banyan stay green in autumn, as they do in life.
 - The app's own colors are a dark forest green, cream text, sun yellow for growth, and leaf green for leaves. Settings are planks on a wooden signpost.
+- **The landing page shows, and asks for nothing. (Owner)** Trees grow by themselves, slowly, and each kind is named. A forest and cheers follow. It can be paused, and nobody has to drag a slider to see what the app does. Invited people see it before they join.
 - Type is Young Serif for headings and Figtree for everything else.
 
 ## What grows, and what fills out
