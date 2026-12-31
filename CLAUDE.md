@@ -271,4 +271,5 @@ Stop and ask when you reach one of these:
 - Run tests and type checks before calling a task done.
 - Commit in small steps. Keep this file current when a decision changes.
 - Always push finished changes to prod, without asking again (owner's instruction, 2026-12-30). Once tests and type checks pass: commit, then run `pnpm release` from the repo root. It tests, builds, deploys, pushes the current branch to GitHub and checks the live site without changing real data. It stops if migrations are pending; review them before using `--migrate`.
+- GitHub Actions runs type checks, tests and the build on every pull request and push to `master`. A Dependabot PR that fixes a high or critical vulnerability merges itself when they pass. Merging never deploys: run `pnpm release` for that.
 - Still ask first before a deploy that would alter or delete live data, such as a destructive migration, or that changes tokens.

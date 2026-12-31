@@ -7,3 +7,7 @@ packages:
 allowBuilds:
   esbuild: false
   workerd: false
+
+# miniflare pins ws to a version with known denial-of-service bugs. Remove this once it no longer does.
+overrides:
+  miniflare>ws: ^8.23.4
