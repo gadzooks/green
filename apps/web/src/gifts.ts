@@ -360,6 +360,71 @@ export function clearing(c: Ctx, w: number, h: number, info: Drawn, workouts: nu
   }
 }
 
+/** Most flowers in the meadow. After that, each new one takes the place of the oldest. */
+const MOST_FLOWERS = 90;
+const PETALS = [["#ff8fb3", "#ffd35c"], ["#ffffff", "#ffc52e"], ["#b79bff", "#ffe89a"], ["#ff7a59", "#5a2f1c"], ["#7cc7ff", "#fff3b8"], ["#ffd84d", "#a8541f"]] as const;
+/** Where they grow, as fractions of the width and height below the horizon. Scattered, but clear of the gifts. */
+const MEADOW = (() => {
+  const wide = (gift: keyof typeof SPOTS) => 0.5 + SPOTS[gift].x * 0.4;
+  const taken = ORDER.filter((name) => name !== "bunting" && name !== "windmill" && name !== "lights").map((name) => ({ x: wide(name), y: SPOTS[name].down }));
+  const spots: { x: number; y: number }[] = [];
+  for (let i = 1; spots.length < MOST_FLOWERS && i < 2000; i++) {
+    const spot = { x: 0.03 + 0.94 * ((i * 0.618034) % 1), y: 0.024 + 0.13 * ((i * 0.754878) % 1) };
+    const near = (other: { x: number; y: number }, gap: number) => Math.hypot(other.x - spot.x, (other.y - spot.y) * 2.4) < gap;
+    if (!taken.some((other) => near(other, 0.05)) && !spots.some((other) => near(other, 0.028))) spots.push(spot);
+  }
+  return spots;
+})();
+
+function flower(c: Ctx, x: number, y: number, size: number, which: number, t: number) {
+  const [petal, heart] = PETALS[which % PETALS.length]!;
+  c.save();
+  c.translate(x, y);
+  c.scale(size, size);
+  c.rotate(Math.sin(t * 1.1 + which * 1.9) * 0.06);
+  line(c, "#3f7a35", 0.09, "M0 0Q.05 -.3 0 -.66");
+  fill(c, "#57984a", "M.01 -.2q.24 -.2 .34 -.04q-.18 .12 -.34 .04Z");
+  for (let i = 0; i < 5; i++) oval(c, petal, Math.cos((i / 5) * TAU) * 0.18, -0.72 + Math.sin((i / 5) * TAU) * 0.17, 0.155, 0.145);
+  oval(c, heart, 0, -0.72, 0.1, 0.095);
+  c.restore();
+}
+
+/** A ring of light that marks what is newest. */
+function sparkle(c: Ctx, x: number, y: number, r: number, t: number) {
+  glow(c, x, y, r, "255,225,130", 0.4 + 0.15 * Math.sin(t * 2.2));
+  for (let i = 0; i < 3; i++) {
+    const a = t * 0.9 + (i / 3) * TAU;
+    oval(c, "#fff6cf", x + Math.cos(a) * r * 0.62, y + Math.sin(a) * r * 0.42, r * 0.045, r * 0.045);
+  }
+}
+
+/** One flower for every workout, so even a workout without a gift leaves something. `opened` remembers how many have bloomed. */
+export function meadow(c: Ctx, w: number, h: number, info: Drawn, workouts: number, opened: { count: number }, t: number, dt: number) {
+  const k = w / info.W;
+  const size = info.B * k * 0.105;
+  opened.count = workouts < opened.count ? workouts : Math.min(workouts, opened.count + dt / POP_S);
+  const at = (n: number) => MEADOW[n % MEADOW.length]!;
+  const first = Math.max(0, Math.ceil(opened.count) - MEADOW.length);
+  const shown = Array.from({ length: Math.max(0, Math.ceil(opened.count) - first) }, (_, i) => first + i).sort((a, b) => at(a).y - at(b).y);
+  for (const n of shown) {
+    const [x, y] = [at(n).x * w, info.gy * k + at(n).y * h];
+    if (n === workouts - 1) sparkle(c, x, y - size * 0.7, size * 1.5, t);
+    flower(c, x, y, size * (1 + at(n).y) * pop(Math.min(1, opened.count - n)), n, t);
+  }
+}
+
+/** The latest few flowers, at the foot of your own tree in the forest. */
+export function posy(c: Ctx, place: Place, workouts: number, k: number, t: number) {
+  const B = place.B * k;
+  const count = Math.min(workouts, 5);
+  for (let i = 0; i < count; i++) {
+    const n = workouts - count + i;
+    const [x, y] = [place.x * k + (((n * 0.618034) % 1) - 0.5) * B * 1.5, place.y * k + B * (0.1 + 0.1 * ((n * 0.754878) % 1))];
+    if (n === workouts - 1) sparkle(c, x, y - B * 0.08, B * 0.17, t);
+    flower(c, x, y, B * 0.12, n, t);
+  }
+}
+
 /** Your newest gift that stands on the ground, beside your tree in the forest. */
 export function newestGift(c: Ctx, place: Place, workouts: number, k: number, t: number, { night }: Light) {
   const name = giftsAt(workouts).findLast((gift): gift is keyof typeof SPOTS => ALONE.has(gift));

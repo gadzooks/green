@@ -126,6 +126,8 @@ Changed 2026-12-30 at the owner's request: growth is workouts only. Changed agai
 
 **Surprises:** `surpriseOn(date)` picks about one day in six for a fox, or a rainbow by day and shooting stars by night. It depends only on the date, so the whole family sees the same one and it can't become a streak.
 
+**Showing progress:** the app keeps the last tree each person saw on their device. When several workouts arrive at once, or any since another day, it replays them one at a time from that tree to the real one (`comeback.ts`), at most 6 steps, then sums them up with a way to watch again. One workout logged live makes the tree swell and settle, because its real growth is too small to see on a big tree. Every workout also adds a flower that never goes away, and the newest one glows. The summary never mentions days missed.
+
 **Guests:** half a day's target of water or steps brings a small visitor for that day (`guestOn`), so days without a workout have something too. It works for every leaf goal, a workout doesn't send it away, and the date picks which one comes, so there is nothing to collect. Only `/v1/progress` returns it, never the forest, because it hints at someone's logs.
 
 **Calories** are optional records. They are labeled against the target but never change the tree.

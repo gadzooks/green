@@ -5,11 +5,13 @@ import { GIFT_NAMES } from "./gifts.ts";
 import { fromKg, fromMl, waterUnit } from "./units.ts";
 import { GUEST_NAMES, VISITOR_NAMES, VISITORS } from "./wildlife.ts";
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 /** "a sapling", but names like General Sherman and "Ancient oak" read better on their own terms. */
 function toBecome(tree: TreeState): string {
-  const name = stageName(tree.tree, tree.stage + 1);
+  return anA(stageName(tree.tree, tree.stage + 1));
+}
+export function anA(name: string): string {
   if (name === "General Sherman") return name;
   const lower = name.toLowerCase();
   return `${/^[aeiou]/.test(lower) ? "an" : "a"} ${lower}`;
@@ -46,10 +48,10 @@ export function newsFrom(before: TreeState, after: TreeState, welcomeBack = fals
   if (welcomeBack && after.growth > before.growth) return "Welcome back! Your tree is glad to see you.";
   // Planting a finished tree starts a new one.
   if (before.next === null && after.growth === 0) return "Planted for good. Here's your new seed.";
-  if (after.stage > before.stage) return `Your tree is now ${stageName(after.tree, after.stage) === "General Sherman" ? "General Sherman" : toBecome({ ...after, stage: after.stage - 1 })}! ${newVisitor(after.stage)}`.trim();
+  if (after.stage > before.stage) return `Your tree is now ${anA(stageName(after.tree, after.stage))}! ${newVisitor(after.stage)}`.trim();
   const gift = giftsAt(after.growth).slice(giftsAt(before.growth).length).at(-1);
   if (gift) return giftNews(gift);
-  if (after.growth > before.growth) return `Your tree grew. ${nextStep(after)}.`;
+  if (after.growth > before.growth) return "Your tree grew, and a new flower opened.";
   if (after.health > before.health) return "Your leaves are filling in.";
   return null;
 }

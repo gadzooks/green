@@ -3,14 +3,15 @@ import { CONFIG, conditionFor, type Forest, type ForestTree, type Guest, type Pr
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { age } from "./age.ts";
 import type { Client } from "./api.ts";
-import { newestGift, NOTHING_YET } from "./gifts.ts";
+import { newestGift, NOTHING_YET, posy } from "./gifts.ts";
 import { calm, Living, useLight } from "./Living.tsx";
 import { air, BURST_MS, type Burst, burst as drawBurst, dusk, surprise as drawSurprise } from "./effects.ts";
 import { type Logged, LogButtons } from "./LogButtons.tsx";
+import { SinceCard, type SinceProps } from "./SinceCard.tsx";
 import { Menu, type Place } from "./Menu.tsx";
 import { NextUp, WelcomeGift } from "./NextUp.tsx";
 import type { Snapshot } from "./storage.ts";
-import { useArrival } from "./TreeCanvas.tsx";
+import { SWELL, useArrival } from "./TreeCanvas.tsx";
 import { companion, guestBeside } from "./wildlife.ts";
 import { Vine } from "./Vine.tsx";
 import { nextStep, RESTING } from "./words.ts";
@@ -39,13 +40,14 @@ interface Props {
   surprise: Surprise | null;
   /** Undefined once a newcomer has opened their first gift. */
   onUnwrap: (() => void) | undefined;
+  since: SinceProps | null;
   onLogged: (what: Logged) => void;
   onChanged: () => void;
   onOpen: (screen: Place | "tree") => void;
 }
 
 /** The first screen: everyone's trees, or just yours until you join the family forest. */
-export function ForestScreen({ api, snapshot, settings, forest, progress, problem, news, burst, surprise, onUnwrap, onLogged, onChanged, onOpen }: Props) {
+export function ForestScreen({ api, snapshot, settings, forest, progress, problem, news, burst, surprise, onUnwrap, since, onLogged, onChanged, onOpen }: Props) {
   const [editing, setEditing] = useState(false);
   // Your own tree is always the latest one, with its real leaves.
   const { stage, growth, health } = snapshot.tree;
@@ -68,6 +70,7 @@ export function ForestScreen({ api, snapshot, settings, forest, progress, proble
         </header>
         {problem && <p className="problem" role="status">{problem}. Showing your tree from {age(snapshot.fetchedAt, Date.now())}.</p>}
         {settings && <LogButtons api={api} settings={settings} daily={progress?.daily ?? null} onSaved={onLogged} />}
+        {since && <SinceCard {...since} />}
         {onUnwrap ? <WelcomeGift onOpen={onUnwrap} /> : <NextUp growth={growth} />}
         {progress && <div className="measures"><Vine {...progress} /></div>}
         <ul className="days">
@@ -171,19 +174,19 @@ function Grove({ trees, scene: { tree, season }, burst, surprise, guest, wrapped
     let frame = 0;
     let start: number | undefined;
 
-    const paint = (share: number) => {
+    const paint = (share: number, swell = 0) => {
       const scale = Math.min(devicePixelRatio || 1, 2);
       const [width, height] = [Math.round(element.clientWidth * scale), Math.round(element.clientHeight * scale)];
       if (!width || !height) return;
       if (element.width !== width || element.height !== height) Object.assign(element, { width, height });
       const between = (a: number, b: number) => a + (b - a) * share;
-      const now = target.map((tree, i) => ({ ...tree, growth: between(from[i]!.growth, tree.growth), health: between(from[i]!.health, tree.health) }));
+      const now = target.map((tree, i) => ({ ...tree, growth: Math.min(1, between(from[i]!.growth, tree.growth) + (tree.growth > from[i]!.growth ? swell : 0)), health: between(from[i]!.health, tree.health) }));
       places.current = drawForest(element, { tree, season, light, trees: now }).map((place) => ({ ...place, scale }));
     };
     const step = (now: number) => {
       start ??= now;
       const t = moving ? Math.min(1, (now - start) / GROW_MS) : 1;
-      paint(1 - (1 - t) ** 3);
+      paint(1 - (1 - t) ** 3, t < 1 ? SWELL * Math.sin(Math.PI * t) : 0);
       if (t < 1) frame = requestAnimationFrame(step);
     };
     frame = requestAnimationFrame(step);
@@ -223,6 +226,7 @@ function Grove({ trees, scene: { tree, season }, burst, surprise, guest, wrapped
             const known = arrived.current.get(key) ?? (arrived.current.size < trees.length && !(one.you && welcome) ? 1 : 0);
             const share = Math.min(1, known + (calm() ? 1 : dt / ARRIVE_S));
             arrived.current.set(key, share);
+            if (one.you) posy(c, place, one.growth, 1 / place.scale, t);
             if (one.you) newestGift(c, place, wrapped ? NOTHING_YET : one.growth, 1 / place.scale, t, light);
             companion(c, place, one.stage, share, 1 / place.scale, t + i * 3.7);
             if (one.you && guest) guestBeside(c, place, guest, guestIn(dt), 1 / place.scale, t);

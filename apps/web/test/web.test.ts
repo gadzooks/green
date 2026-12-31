@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { addDays, dateIn, type Day, type TreeState } from "@grow/engine";
 import { age } from "../src/age.ts";
 import { appInviteLink, client, codeFromHash, inviteLink, readCredential, type Result } from "../src/api.ts";
+import { MOST_STEPS, sinceSummary, stepsBetween } from "../src/comeback.ts";
 import { workoutStart } from "../src/LogButtons.tsx";
 import { hang, memoriesOf } from "../src/memories.ts";
 import { createSandbox, type Sandbox } from "../src/sandbox.ts";
@@ -79,7 +80,7 @@ describe("encouragement", () => {
   it("celebrates only what got better", () => {
     expect(newsFrom(tree(), tree({ stage: 1, growth: 2, next: 6 }))).toBe("Your tree is now a sprout! Butterflies moved in.");
     expect(newsFrom(tree({ stage: 5 }), tree({ stage: 6 }))).toBe("Your tree is now General Sherman! An owl moved in.");
-    expect(newsFrom(tree(), tree({ growth: 2, next: 6 }))).toBe("Your tree grew. 4 more workouts to become a sprout.");
+    expect(newsFrom(tree(), tree({ growth: 2, next: 6 }))).toBe("Your tree grew, and a new flower opened.");
     expect(newsFrom(tree({ growth: 2 }), tree({ growth: 3 }))).toBe("A campfire for your clearing!");
     expect(newsFrom(tree({ growth: 16 }), tree({ growth: 17 }))).toBe("A tiny door in the trunk just appeared!");
     expect(vineSummary(0, 0)).toBe("Your first leaf is one workout away");
@@ -90,6 +91,30 @@ describe("encouragement", () => {
     expect(newsFrom(tree(), tree())).toBeNull();
     expect(newsFrom(tree(), tree({ growth: 2 }), true)).toMatch(/^Welcome back/);
     expect(newsFrom(tree({ stage: 6, growth: 81, next: null }), tree({ growth: 0 }))).toMatch(/^Planted/);
+  });
+});
+
+describe("coming back to a tree that grew", () => {
+  const sized = (growth: number, stage: number, over: Partial<TreeState> = {}) => tree({ growth, stage, ...over });
+  it("shows every workout after a short time, and ends at the real tree", () => {
+    const after = sized(6, 2, { health: 100 });
+    const steps = stepsBetween(sized(2, 1, { health: 80 }), after);
+    expect(steps.map((s) => [s.growth, s.stage, s.next, s.health])).toEqual([[3, 1, 6, 85], [4, 1, 6, 90], [5, 1, 6, 95], [6, 2, 2, 100]]);
+    expect(steps.at(-1)).toBe(after);
+  });
+  it("keeps it short after a long time, and never skips a new animal", () => {
+    const steps = stepsBetween(sized(1, 0), sized(60, 5));
+    expect(steps).toHaveLength(MOST_STEPS);
+    expect(steps.map((s) => s.growth)).toEqual([2, 6, 14, 28, 50, 60]);
+  });
+  it("goes straight there for one workout, or a new seed", () => {
+    for (const [from, to] of [[4, 5], [5, 5], [80, 0]] as const) expect(stepsBetween(sized(from, 1), sized(to, 1))).toEqual([sized(to, 1)]);
+  });
+  it("sums up what arrived without mentioning time or missed days", () => {
+    const { grew, brought } = sinceSummary({ before: sized(4, 1), after: sized(7, 2, { health: 90 }) });
+    expect(grew).toBe("3 workouts grew your tree. It's now a seedling.");
+    expect(brought).toEqual(["a rabbit", "fairy lights", "sunflowers", "fuller leaves", "3 new flowers"]);
+    expect(sinceSummary({ before: sized(70, 5), after: sized(71, 5) })).toEqual({ grew: "1 workout grew your tree.", brought: ["a new flower"] });
   });
 });
 
@@ -210,6 +235,16 @@ describe("admin mode", () => {
     expect(await guest()).not.toBeNull();
     sandbox.pass(1);
     expect(await guest()).toBeNull();
+  });
+
+  it("can come back to synced workouts, which only that button replays", () => {
+    const sandbox = createSandbox();
+    sandbox.grow(4);
+    expect(sandbox.away()).toBe(false);
+    sandbox.comeBack();
+    expect([sandbox.growth(), sandbox.away()]).toEqual([8, true]);
+    sandbox.addOne();
+    expect(sandbox.away()).toBe(false);
   });
 
   it("lets time pass, rests the tree and welcomes you back", async () => {
