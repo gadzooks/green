@@ -17,6 +17,7 @@ Saved 2026-12-30. Milestones are in `CLAUDE.md`. This is what's waiting, in sugg
 - [ ] Only if the app falls short: on the iPhone, check how Shortcuts shows a workout's start and duration ("Check first" in `docs/shortcut.md`). This decides whether workouts can sync.
 - [ ] Walk through Admin mode on the iPhone, from a new person to a planted tree.
 - [ ] Check the forest on the iPhone: smooth animation, battery use, flicking a workout, and sharing the "Seed to today" clip.
+- [ ] Check the one-screen layout on the iPhone: nothing scrolls, pinching goes in and out without zooming the page, and the new landscapes draw quickly.
 - [ ] Check the replay on the iPhone: open the app after a few workouts have synced, and see whether it runs smoothly and at a good pace.
 - [ ] Only if the app falls short: build the Shortcut and its automation (`docs/shortcut.md`).
 

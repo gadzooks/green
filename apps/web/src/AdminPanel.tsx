@@ -1,14 +1,17 @@
 import { DAY_PARTS, type DayPart } from "@grow/art";
-import { CONFIG, type Surprise } from "@grow/engine";
+import { CONFIG, type Season, SEASONS, type Surprise, TREE_KINDS, type TreeKind } from "@grow/engine";
 import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 import { setTestHour } from "./Living.tsx";
 import { MOST_FRIENDS, type Sandbox } from "./sandbox.ts";
 import { Slider } from "./Slider.tsx";
+import { SEASON_NAMES } from "./TreePicker.tsx";
 import { capital } from "./words.ts";
 
 /** Every reward, one at a time. */
 const STORY = [...CONFIG.gifts.map((gift) => gift.at), ...CONFIG.stages].filter((at, i, all) => all.indexOf(at) === i).sort((a, b) => a - b);
 const STORY_MS = 2600;
+/** Short enough for all five to fit in one row. */
+const SHORT: Record<TreeKind, string> = { sequoia: "Sequoia", rainforest: "Rain", oak: "Oak", cypress: "Cypress", banyan: "Banyan" };
 
 function Choice<T>({ label, options, value, onPick }: { label: string; options: [name: string, value: T][]; value?: T; onPick: (value: T) => void }) {
   return (
@@ -55,6 +58,9 @@ export function AdminPanel({ sandbox, onLeave }: { sandbox: Sandbox; onLeave: ()
       {open && (
         <div className="controls">
           <Slider label="Workouts" min={0} max={sandbox.most()} value={Math.min(growth, sandbox.most())} detail={String(growth)} onChange={(count) => act(() => sandbox.grow(count))()} />
+          <Choice<TreeKind> label="Tree" value={sandbox.look().tree} onPick={(tree) => sandbox.setLook({ tree })} options={TREE_KINDS.map((kind) => [SHORT[kind], kind])} />
+          <Choice<Season> label="Season" value={sandbox.look().season} onPick={(season) => sandbox.setLook({ season })} options={SEASONS.map((season) => [SEASON_NAMES[season], season])} />
+          {row(<button aria-pressed={sandbox.lineup()} onClick={() => sandbox.setLineup(!sandbox.lineup())}>All five trees side by side</button>)}
           {row(<>
             <button onClick={act(sandbox.addOne)}>One more workout</button>
             <button aria-pressed={chapter !== null} onClick={() => setChapter(chapter === null ? 0 : null)}>{chapter === null ? "Play the whole story" : "Stop"}</button>

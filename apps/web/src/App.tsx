@@ -1,11 +1,13 @@
-import { type Cheer, dateIn, type Guest, type Progress, type SettingsVersion, surpriseOn, type TreeState } from "@grow/engine";
+import { type Cheer, dateIn, type ForestTree, type Guest, type Progress, type SettingsVersion, surpriseOn, type TreeState } from "@grow/engine";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AdminPanel } from "./AdminPanel.tsx";
 import { client } from "./api.ts";
 import { LOOK_MS, type Since, STEP_MS, stepsBetween } from "./comeback.ts";
 import { Connect } from "./Connect.tsx";
+import { FamilyPage } from "./FamilyPage.tsx";
 import { ForestScreen } from "./ForestScreen.tsx";
 import type { Burst } from "./effects.ts";
+import { FriendScreen } from "./FriendScreen.tsx";
 import { HealthPage } from "./HealthPage.tsx";
 import type { Logged } from "./LogButtons.tsx";
 import { calm } from "./Living.tsx";
@@ -80,7 +82,9 @@ function Grow({ token, sandbox, onLeave, onAdmin }: {
 }) {
   const api = useMemo(() => sandbox?.api ?? client(token), [token, sandbox]);
   const changes = useSyncExternalStore(sandbox?.subscribe ?? never, () => sandbox?.version() ?? 0);
-  const [screen, setScreen] = useState<"tree" | "days" | "forest" | Place>("forest");
+  const [screen, setScreen] = useState<"tree" | "days" | "forest" | "friend" | Place>("forest");
+  /** Whose tree the friend screen shows. */
+  const [friendId, setFriendId] = useState<number | null>(null);
   /** Where Back goes: the last screen that shows trees. */
   const [home, setHome] = useState<"forest" | "tree">("forest");
   const [forest, setForest] = useState(loadForestCopy);
@@ -282,6 +286,12 @@ function Grow({ token, sandbox, onLeave, onAdmin }: {
   } : undefined;
 
   const back = () => open(home);
+  const visit = (tree: ForestTree) => {
+    setFriendId(tree.id);
+    // Going back leads to the forest, wherever this began.
+    setHome("forest");
+    open(tree.you ? "tree" : "friend");
+  };
   if (settings === null || (screen === "goals" && editable)) {
     return (
       <SettingsScreen
@@ -317,6 +327,22 @@ function Grow({ token, sandbox, onLeave, onAdmin }: {
     return <LookScreen real={{ ...snapshot.tree, tree, season }} leafGoals={editable?.leafGoals ?? []} problem={problem} onPick={editable && pick} onBack={back} />;
   }
   const visible = { ...snapshot, tree: shown };
+  // Your own tree is always the latest one, with its real leaves.
+  const { stage, growth } = shown;
+  const mine = { you: true, tree: editable?.tree ?? shown.tree, season: editable?.season ?? shown.season, stage, growth, health: shown.health };
+  const trees: ForestTree[] = forest && forest.sharing !== "none"
+    ? forest.trees.map((t) => (t.you ? { ...t, ...mine } : t))
+    : [{ id: 0, name: "Your tree", ...mine, planted: forest?.planted ?? [], cheered: false }];
+  if (screen === "family" && forest) {
+    return (
+      <Page title={forest.sharing === "none" ? "Your forest" : "Family forest"} onBack={back}>
+        <FamilyPage api={api} forest={forest} trees={trees} problem={problem} onCheer={cheer} onVisit={visit} onChanged={refresh} />
+      </Page>
+    );
+  }
+  // Someone who has just left is gone from the list, and the forest shows instead.
+  const friend = screen === "friend" && trees.find((t) => t.id === friendId && !t.you);
+  if (friend) return <FriendScreen key={friend.id} friend={friend} growth={growth} burst={burst} problem={problem} onCheer={() => cheer(friend.id)} onBack={() => open("forest")} />;
   const card = since && {
     since, playing,
     onReplay: () => {
@@ -330,7 +356,7 @@ function Grow({ token, sandbox, onLeave, onAdmin }: {
     onClose: () => setSince(null),
   };
   if (home === "forest" && settings !== "view only") {
-    return <ForestScreen api={api} snapshot={visible} settings={editable} forest={forest} progress={progress} problem={problem} news={news} burst={burst} surprise={surprise} onUnwrap={unwrap} since={card} onCheer={cheer} onLogged={logged} onChanged={refresh} onOpen={open} />;
+    return <ForestScreen api={api} snapshot={visible} settings={editable} forest={forest} trees={trees} progress={progress} problem={problem} news={news} burst={burst} surprise={surprise} onUnwrap={unwrap} since={card} onLogged={logged} onOpen={open} onVisit={visit} />;
   }
   return (
     <TreeScreen

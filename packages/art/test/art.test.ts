@@ -1,4 +1,4 @@
-import { CONFIG, TREE_KINDS } from "@grow/engine";
+import { CONFIG, SEASONS, TREE_KINDS } from "@grow/engine";
 import { createCanvas } from "@napi-rs/canvas";
 import { beforeAll, expect, it } from "vitest";
 import { AT, DAY_PARTS, draw, drawForest, forestSpots, lightAt, PICTURE_HEALTH, sizeFor, stageName, useCanvas } from "../src/index.ts";
@@ -40,6 +40,16 @@ it.each(TREE_KINDS)("draws a different %s for every stage and condition", (tree)
     return canvas.toBuffer("image/png").toString("base64");
   }));
   expect(new Set(pictures).size).toBe(28);
+});
+
+it("gives every tree a landscape of its own, in every season", () => {
+  const pictures = SEASONS.flatMap((season) => TREE_KINDS.map((tree) => {
+    const canvas = createCanvas(160, 200);
+    // The upper half without a tree in it.
+    drawForest(canvas, { tree, season, trees: [{ tree: "oak", growth: 0, health: 1 }] });
+    return Buffer.from(canvas.getContext("2d").getImageData(0, 0, 160, 100).data).toString("base64");
+  }));
+  expect(new Set(pictures).size).toBe(SEASONS.length * TREE_KINDS.length);
 });
 
 it("draws a forest that changes with any one tree", () => {

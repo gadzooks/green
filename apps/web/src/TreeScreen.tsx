@@ -1,22 +1,24 @@
 import { leavesFor, sizeFor, stageName } from "@grow/art";
-import { addDays, conditionFor, dateIn, ENDLESS_TREE, type Progress, type SettingsVersion, type Surprise } from "@grow/engine";
+import { addDays, conditionFor, dateIn, type Progress, type SettingsVersion, type Surprise } from "@grow/engine";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { NextStep } from "./Acorn.tsx";
 import { age } from "./age.ts";
 import type { Client } from "./api.ts";
 import type { Burst, Point } from "./effects.ts";
 import { NOTHING_YET } from "./gifts.ts";
+import { hintFor } from "./hints.ts";
 import { type Logged, LogButtons } from "./LogButtons.tsx";
 import { hang, type Memory, memoriesOf } from "./memories.ts";
-import { Menu, type Place } from "./Menu.tsx";
-import { NextUp, WelcomeGift } from "./NextUp.tsx";
+import { BackToForest, Menu, type Place } from "./Menu.tsx";
+import { WelcomeGift } from "./NextUp.tsx";
+import { usePinch } from "./pinch.ts";
 import type { Snapshot } from "./storage.ts";
 import { SinceCard, type SinceProps } from "./SinceCard.tsx";
 import { TreeCanvas } from "./TreeCanvas.tsx";
 import { ClipDialog, MemoryCard, PlantDialog, weekName } from "./TreeExtras.tsx";
-import { Vine } from "./Vine.tsx";
-import { dailySummary, LEAF_LABELS, nextStep, RESTING, weightSummary } from "./words.ts";
 
 const GROW_MS = 1600;
+const HINT_MS = 6000;
 /** Long enough for any tree's whole life. */
 const MEMORY_DAYS = 3650;
 
@@ -45,12 +47,19 @@ export function TreeScreen({ api, snapshot, settings, progress, problem, news, b
   // A new choice shows at once, without waiting for the server.
   const { tree, season } = settings ?? snapshot.tree;
   const name = `${stageName(tree, stage)}, ${conditionFor(health)}`;
-  const leaves = settings && progress ? [
-    ...(progress.weight ? [{ goal: "weight" as const, ...weightSummary(progress.weight, settings.units) }] : []),
-    ...progress.daily.map((daily) => ({ goal: daily.kind, ...dailySummary(daily, settings.units) })),
-  ] : [];
 
   const stageBox = useRef<HTMLElement>(null);
+  const view = useRef<HTMLDivElement>(null);
+  usePinch(view, onBack ? { onIn: onBack } : {});
+  /** The hint on show, or null. */
+  const [asked, setAsked] = useState<{ tap: number } | null>(null);
+  const taps = useRef(0);
+  const ask = () => setAsked({ tap: taps.current++ });
+  useEffect(() => {
+    if (!asked) return;
+    const timer = setTimeout(() => setAsked(null), HINT_MS);
+    return () => clearTimeout(timer);
+  }, [asked]);
   const [memories, setMemories] = useState<Memory[]>([]);
   const [spots, setSpots] = useState<Point[]>([]);
   const [dialog, setDialog] = useState<Memory | "plant" | "clip" | null>(null);
@@ -79,46 +88,35 @@ export function TreeScreen({ api, snapshot, settings, progress, problem, news, b
   return (
     <main className="home">
       <section className="stage" aria-label="Your tree" ref={stageBox}>
-        <TreeCanvas tree={tree} season={season} growth={sizeFor(growth, tree)} health={leavesFor(health)} duration={GROW_MS} label={name} workouts={onUnwrap ? NOTHING_YET : growth}
-          burst={burst} surprise={surprise} guest={progress?.guest ?? null} welcome={progress?.welcomeBack ?? false} lanterns={spots} onSpots={hung} />
-        {lit.map((memory, i) => (
-          <button key={memory.week} className="lantern" aria-label={`Memories, ${weekName(memory.week)}`}
-            style={{ left: `${spots[i]!.x * 100}%`, top: `${spots[i]!.y * 100}%` }} onClick={() => setDialog(memory)} />
-        ))}
+        <div className="view near" ref={view}>
+          <TreeCanvas tree={tree} season={season} growth={sizeFor(growth, tree)} health={leavesFor(health)} duration={GROW_MS} label={name} workouts={onUnwrap ? NOTHING_YET : growth}
+            burst={burst?.to === undefined ? burst : null} surprise={surprise} guest={progress?.guest ?? null} welcome={progress?.welcomeBack ?? false} lanterns={spots} onSpots={hung} />
+          {!onUnwrap && <button className="visit whole" aria-label="Ask your tree what's coming" onClick={ask} />}
+          {lit.map((memory, i) => (
+            <button key={memory.week} className="lantern" aria-label={`Memories, ${weekName(memory.week)}`}
+              style={{ left: `${spots[i]!.x * 100}%`, top: `${spots[i]!.y * 100}%` }} onClick={() => setDialog(memory)} />
+          ))}
+        </div>
+        {onBack && <BackToForest onBack={onBack} />}
         <Menu api={api} editable={settings !== null} onOpen={onOpen} />
         <p className="news" role="status">{news}</p>
+        <p className="hint" role="status" key={asked?.tap}>{!news && asked && hintFor({ growth, stage }, asked.tap, lit.length > 0)}</p>
       </section>
 
       <div className="panel">
-        {onBack && <button className="quiet back" onClick={onBack}>Back to the forest</button>}
         <header>
           <h1>{name}</h1>
-          <p>{progress?.resting ? RESTING : nextStep({ ...snapshot.tree, tree })}</p>
+          {!onUnwrap && <p className="note">Tap your tree for a hint of what's coming.</p>}
         </header>
+        <NextStep api={api} tree={{ ...snapshot.tree, tree }} settings={settings} progress={progress} onLogged={onLogged} onOpen={onOpen} />
         {problem && <p className="problem" role="status">{problem}. Showing your tree from {age(snapshot.fetchedAt, Date.now())}.</p>}
-
-        {settings && <LogButtons api={api} settings={settings} daily={progress?.daily ?? []} onSaved={onLogged} />}
-        {since && <SinceCard {...since} />}
-        {onUnwrap ? <WelcomeGift onOpen={onUnwrap} /> : <NextUp growth={growth} />}
-        {settings && next === null && (
-          <section>
-            <p>{tree === ENDLESS_TREE ? "A banyan never has to stop spreading. If you'd like a new seed one day, you can plant this one in the forest for good." : "It's fully grown. Plant it in the forest for good, and start a new seed whenever you like."}</p>
-            <button onClick={() => setDialog("plant")}>Plant it for good</button>
-          </section>
-        )}
-
-        <div className="measures">
-          <Measure label="Workouts" detail={next === null ? `${growth}` : `${growth} of ${next}`} value={growth} max={next ?? growth} />
-          {leaves.map(({ goal, ...measure }) => <Measure key={goal} label={LEAF_LABELS[goal]} kind="weight" {...measure} />)}
-          {progress && <Week {...progress.week} />}
-          {progress && <Vine {...progress} />}
-        </div>
-
-        {lit.length > 0 && <p className="note">Each lantern holds a week of workouts. Tap one to look back.</p>}
+        {since ? <SinceCard {...since} /> : onUnwrap && <WelcomeGift onOpen={onUnwrap} />}
+        {settings && next === null && !since && <button className="secondary" onClick={() => setDialog("plant")}>Plant it for good, and start a new seed</button>}
         <div className="row">
           {settings && <button className="secondary" onClick={() => onOpen("days")}>Recent days</button>}
           {growth > 0 && <button className="secondary" onClick={() => setDialog("clip")}>Seed to today</button>}
         </div>
+        {settings && <LogButtons api={api} settings={settings} daily={progress?.daily ?? []} onSaved={onLogged} />}
       </div>
       {dialog === "clip" && <ClipDialog tree={tree} season={season} growth={growth} health={health} onClose={() => setDialog(null)} />}
       {dialog === "plant" && (
@@ -129,26 +127,5 @@ export function TreeScreen({ api, snapshot, settings, progress, problem, news, b
       )}
       {dialog && typeof dialog === "object" && <MemoryCard memory={dialog} onClose={() => setDialog(null)} />}
     </main>
-  );
-}
-
-function Measure({ label, detail, value, max, kind }: { label: string; detail: string; value: number; max: number; kind?: "weight" }) {
-  return (
-    <div className="measure">
-      <span>{label}</span>
-      <span>{detail}</span>
-      <progress className={kind} aria-label={label} aria-valuetext={detail} value={value} max={max} />
-    </div>
-  );
-}
-
-function Week({ done, target }: Progress["week"]) {
-  const dots = Array.from({ length: Math.max(done, target) }, (_, i) => i < done);
-  return (
-    <div className="week">
-      <span>This week</span>
-      <span className="dots" aria-hidden="true">{dots.map((filled, i) => <i key={i} className={filled ? "done" : undefined} />)}</span>
-      <span>{done >= target && target > 0 ? `${done}, goal met` : `${done} of ${target}`}</span>
-    </div>
   );
 }

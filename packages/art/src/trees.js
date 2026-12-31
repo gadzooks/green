@@ -2,15 +2,9 @@
    draw(canvas, { tree, growth: 0..1, health: 0..1, season })
    A banyan goes on from 1 to 2, sending down new trunks without ever quite arriving.
    Adapted from the owner's "Pick your tree" prototype. */
-const TAU = Math.PI * 2;
-const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
-const lerp = (a, b, t) => a + (b - a) * t;
-const ease = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
-const rng = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-const rgb = c => Array.isArray(c) ? c : [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
-const mix = (a, b, t) => { a = rgb(a); b = rgb(b); return a.map((v, i) => lerp(v, b[i], t)); };
-const css = (c, a = 1) => { c = rgb(c); return `rgba(${c.map(Math.round)},${a})`; };
-const ramp = (stops, t) => { t = clamp(t) * (stops.length - 1); const i = Math.min(stops.length - 2, t | 0); return mix(stops[i], stops[i + 1], t - i); };
+import { canvas, clamp, css, ease, leaf, lerp, mix, path, ramp, ribbon, rng, TAU } from "./brush.js";
+import { scenery, broad } from "./scenery.js";
+export { useCanvas } from "./brush.js";
 
 export const SCENES = {
   rainforest: { name: 'Rainforest dawn', sky: ['#1d5a58', '#6fae93', '#f3e3ab'], glow: '#fff3c0', far: '#8fbd9c', near: '#0c2f2b', ground: ['#5f8a35', '#1d3a1c', '#0a1a12'], tuft: ['#1f4a22', '#a9c955'], leaf: ['#0b2f20', '#1c5a2c', '#4b8f35', '#9cc548', '#e6ec86'], bark: ['#2b1d17', '#6a4a34', '#b98d62'], fern: ['#0a2a20', '#3f7f3a'], mote: '#fff2b0', snow: 0 },
@@ -66,43 +60,6 @@ function skeleton(id, seed) {
   return skeletons[key] = root;
 }
 
-/* polygon strip along a path, from fraction a to b across its width (-1 left, 1 right) */
-function ribbon(c, p, a, b, fill) {
-  c.beginPath();
-  p.forEach((q, i) => c[i ? 'lineTo' : 'moveTo'](q.x + q.nx * q.w * a, q.y + q.ny * q.w * a));
-  for (let i = p.length; i--;) c.lineTo(p[i].x + p[i].nx * p[i].w * b, p[i].y + p[i].ny * p[i].w * b);
-  c.closePath(); c.fillStyle = fill; c.fill();
-}
-function path(x, y, len, N, angle, width) {
-  const p = [];
-  for (let i = 0; i <= N; i++) {
-    const s = i / N, a = angle(s);
-    if (i) { x += Math.sin(a) * len / N; y -= Math.cos(a) * len / N; }
-    p.push({ x, y, a, nx: Math.cos(a), ny: Math.sin(a), w: width(s) / 2 });
-  }
-  return p;
-}
-function leaf(c, x, y, rot, L, col, rib, kind) {
-  c.save(); c.translate(x, y); c.rotate(rot); if (kind === 'thin') c.scale(1, .3);
-  if (kind === 'lobed') { const e = t => L * (.05 + .27 * Math.sin(Math.PI * Math.pow(t, 1.25)) * (.74 + .34 * Math.cos(t * TAU * 3.4 + 2.6)));
-    c.beginPath(); c.moveTo(0, 0); for (let i = 0; i <= 20; i++) c.lineTo(L * i / 20, -e(i / 20)); for (let i = 20; i >= 0; i--) c.lineTo(L * i / 20, e(i / 20)); c.closePath(); c.fillStyle = css(col); c.fill();
-    if (rib) { c.strokeStyle = css(rib, .75); c.lineWidth = Math.max(.6, L * .025); c.beginPath(); c.moveTo(0, 0); c.lineTo(L * .94, 0); for (let i = 1; i < 4; i++) for (const s of [-1, 1]) { c.moveTo(L * i * .2, 0); c.lineTo(L * (i * .2 + .14), s * L * .18); } c.stroke(); }
-    c.restore(); return; }
-  c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(L * .3, -L * .42, L * .8, -L * .3, L, 0); c.bezierCurveTo(L * .8, L * .3, L * .3, L * .42, 0, 0);
-  c.fillStyle = css(col); c.fill();
-  if (rib) {
-    c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(L * .3, L * .42, L * .8, L * .3, L, 0); c.closePath(); c.fillStyle = 'rgba(0,30,20,.22)'; c.fill();
-    c.strokeStyle = css(rib, .7); c.lineWidth = Math.max(.6, L * .025); c.beginPath(); c.moveTo(0, 0); c.lineTo(L * .94, 0);
-    for (let i = 1; i < 5; i++) for (const s of [-1, 1]) { c.moveTo(L * i * .17, 0); c.lineTo(L * (i * .17 + .13), s * L * .19); }
-    c.stroke();
-  }
-  c.restore();
-}
-let makeCanvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
-/* lets the export script draw in Node, where there is no document */
-export const useCanvas = make => { makeCanvas = make; };
-const canvas = (w, h) => makeCanvas(Math.max(1, Math.round(w)), Math.max(1, Math.round(h)));
-
 /* leaf-cluster sprites, tinted by scene and health */
 const spriteCache = new Map();
 function sprites(kind, leafPal, key, h) {
@@ -142,54 +99,12 @@ function plantSprite(kind, P, h, v) {
   const cv = canvas(330, 330); plant(kind, cv.getContext('2d'), 165, 247, 110, P.fern.map(k => mix(SICK[1], k, .4 + q * .6)), rng(v * 13 + 4), P, 7);
   if (plantCache.size > 60) plantCache.clear(); plantCache.set(key, cv); return cv;
 }
-function hills(P, W, H, gy) {
-  const cv = canvas(W, H), c = cv.getContext('2d'), r = rng(31), m = Math.max(W, H);
-  let g = c.createLinearGradient(0, 0, 0, gy); P.sky.forEach((k, i) => g.addColorStop([0, .55, .95][i], css(k))); c.fillStyle = g; c.fillRect(0, 0, W, H);
-  const sx = W * .24, sy = H * .3; g = c.createRadialGradient(sx, sy, 0, sx, sy, m * .5); g.addColorStop(0, css(P.glow, .95)); g.addColorStop(.12, css(P.glow, .55)); g.addColorStop(1, css(P.glow, 0)); c.fillStyle = g; c.fillRect(0, 0, W, H);
-  c.fillStyle = css(mix(P.glow, '#ffffff', .6)); c.beginPath(); c.arc(sx, sy, H * .036, 0, TAU); c.fill();
-  /* flat-bottomed clouds, lit from the left */
-  for (const [x, y, s] of [[.74, .2, .11], [.1, .15, .07], [.5, .36, .06], [.95, .38, .08]]) { const X = x * W, Y = y * H, q = s * H; for (const [o, col] of [[.12, mix(P.sky[1], P.sky[2], .3)], [0, mix(P.glow, '#ffffff', .4)]]) { c.save(); c.beginPath(); c.rect(X - q * 3, Y - q * 2, q * 6, q * 2 + q * o); c.clip(); c.fillStyle = css(col, .8); c.beginPath(); for (let i = 0; i < 7; i++) { const a = i / 6 * 2 - 1, R = q * (.32 + .34 * (1 - a * a)) * (.85 + .3 * Math.sin(i * 2.4)); c.moveTo(X + a * q * 1.4 + R, Y); c.arc(X + a * q * 1.4 + o * q, Y + o * q, R, 0, TAU); } c.fill(); c.restore(); } }
-  for (let l = 0; l < 5; l++) { const t = l / 4, col = mix(P.far, P.near, t), ph = r() * 9, top = x => gy - H * lerp(.25, .015, t) - H * lerp(.05, .035, t) * Math.sin(x / W * lerp(5, 3.2, t) + ph) - H * .012 * Math.sin(x / W * 11 + ph * 2);
-    c.beginPath(); c.moveTo(0, H); for (let i = 0; i <= 80; i++) c.lineTo(i / 80 * W, top(i / 80 * W)); c.lineTo(W, H); c.closePath(); g = c.createLinearGradient(0, gy - H * .3, 0, gy + H * .1); g.addColorStop(0, css(mix(col, P.glow, .22))); g.addColorStop(1, css(mix(col, P.near, .25))); c.fillStyle = g; c.fill();
-    if (l > 1) { c.save(); c.clip(); for (let i = 0; i < 26; i++) { const x = W * (i / 20 - .15); c.strokeStyle = css(mix(col, i % 2 ? P.glow : P.near, .4), .32); c.lineWidth = H * .003 * l; c.beginPath(); c.moveTo(W * .5 + (x - W * .5) * .35, gy - H * .3); c.quadraticCurveTo(x, gy - H * .1, x + (x - W / 2) * .8, gy + H * .1); c.stroke(); } c.restore(); }
-    if (l) for (let i = 0; i < 13; i++) { const x = r() * W; if (l > 2 && Math.abs(x - W / 2) < W * .2) continue; const y = top(x) + H * .004, s = H * lerp(.014, .05, t) * (.7 + r() * .6), k = mix(col, P.snow ? '#22345c' : '#173a28', .42 + t * .25); 
-      if (r() < .5) { c.fillStyle = css(k); c.beginPath(); c.moveTo(x, y - s * 2.3); c.bezierCurveTo(x + s * .5, y - s, x + s * .3, y, x, y); c.bezierCurveTo(x - s * .3, y, x - s * .5, y - s, x, y - s * 2.3); c.fill(); } else for (const [a, b, e, li] of [[0, -.75, .62, 0], [-.5, -.55, .45, 0], [.5, -.5, .42, 0], [-.18, -.88, .4, .16]]) { c.fillStyle = css(mix(k, P.glow, li)); c.beginPath(); c.arc(x + a * s, y + b * s, e * s, 0, TAU); c.fill(); } }
-    c.fillStyle = css(P.sky[2], .13); c.fillRect(0, 0, W, gy + H * .1);
-  }
-  return cv;
-}
-
-/* ---------- forest behind and ground ---------- */
+/* ---------- the landscape behind and the ground ---------- */
 const bgCache = new Map();
-function backdrop(P, kind, W, H, gy) {
-  const key = [P.id, kind, W, H].join(); if (bgCache.has(key)) return bgCache.get(key);
+function backdrop(P, place, W, H, gy) {
+  const key = [P.id, place, W, H].join(); if (bgCache.has(key)) return bgCache.get(key);
   if (bgCache.size > 16) bgCache.clear();
-  if (kind === 'hills') { const v = hills(P, W, H, gy); bgCache.set(key, v); return v; }
-  const cv = canvas(W, H), c = cv.getContext('2d'), r = rng(42), m = Math.max(W, H * 1.1);
-  let g = c.createLinearGradient(0, 0, 0, gy); P.sky.forEach((k, i) => g.addColorStop([0, .5, 1][i], css(k))); c.fillStyle = g; c.fillRect(0, 0, W, H);
-  g = c.createRadialGradient(W * .36, H * .3, 0, W * .36, H * .3, m * .55); g.addColorStop(0, css(P.glow, .95)); g.addColorStop(.35, css(P.glow, .4)); g.addColorStop(1, css(P.glow, 0)); c.fillStyle = g; c.fillRect(0, 0, W, H);
-  for (let l = 0; l < 4; l++) {
-    const t = l / 3, col = mix(P.far, P.near, t * t * .92 + .04), gap = [0, .1, .27, .4][l] * W, n = [16, 11, 8, 4][l];
-    for (let i = 0; i < n; i++) {
-      let x = (i + .5 + (r() - .5) * .8) / n * W; if (Math.abs(x - W / 2) < gap) x = W / 2 + Math.sign(x - W / 2 || 1) * (gap + r() * (W / 2 - gap));
-      const w = H * lerp(.018, .1, t) * (.7 + r() * .7), base = gy + H * .02 * l, b = (r() - .5) * .12;
-      const p = path(x, base, base + H * .1, 16, s => b * Math.sin(s * 5), s => w * (1 - s * .35 + 1.8 * Math.exp(-s * 17)));
-      ribbon(c, p, -1, 1, css(col)); ribbon(c, p, -1, -.45, css(mix(col, P.glow, .16 * (1 - t * .6))));
-      for (let k = 0; k < 3; k++) { const q = p[7 + (r() * 7 | 0)], s = r() < .5 ? -1 : 1; ribbon(c, path(q.x, q.y, H * (.12 + r() * .16), 7, u => s * (1.1 - u * .6), u => w * .32 * (1 - u)), -1, 1, css(col)); }
-    }
-    /* canopy of this layer, thicker to the sides so light falls in the middle */
-    const cc = P.canopy ? mix(P.canopy[0], P.canopy[1], t * t * .92 + .04) : col;
-    const blobs = 150 + l * 50;
-    for (let i = 0; i < blobs; i++) { const u = r(), side = Math.abs(u - .4) * 2, d = H * (.02 + .34 * Math.pow(side, 1.5)) * (1 - l * .06);
-      const y = Math.pow(r(), .7) * d - H * .02, s = H * (.012 + .02 * r()) * (1 + l * .5);
-      for (let k = 0; k < 6; k++) leaf(c, u * W + (r() - .5) * s * 3, y + (r() - .5) * s * 2.4, r() * TAU, s, mix(cc, P.glow, r() * .13)); }
-    g = c.createLinearGradient(0, gy - H * .42, 0, gy + H * .03); g.addColorStop(0, css(P.sky[2], 0)); g.addColorStop(1, css(P.sky[2], [.6, .5, .36, .1][l])); c.fillStyle = g; c.fillRect(0, 0, W, H);
-  }
-  c.globalCompositeOperation = 'screen';
-  for (let i = 0; i < 7; i++) { const x = W * (.12 + i * .085 + r() * .04), w = m * (.015 + r() * .04), dx = m * (.2 + i * .03);
-    g = c.createLinearGradient(0, 0, 0, gy); g.addColorStop(0, css(P.glow, .34)); g.addColorStop(1, css(P.glow, 0)); c.fillStyle = g;
-    c.beginPath(); c.moveTo(x, -5); c.lineTo(x + w, -5); c.lineTo(x + w * 2.6 + dx, gy); c.lineTo(x + dx, gy); c.fill(); }
-  bgCache.set(key, cv); return cv;
+  const cv = canvas(W, H); scenery(cv.getContext('2d'), place, P, W, H, gy); bgCache.set(key, cv); return cv;
 }
 const groundCache = new Map();
 function ground(P, W, H, gy) {
@@ -204,10 +119,13 @@ function ground(P, W, H, gy) {
   groundCache.set(key, cv); return cv;
 }
 const frameCache = new Map();
-function framing(P, kind, W, H) {
-  const key = [P.id, kind, W, H].join(); if (frameCache.has(key)) return frameCache.get(key);
+function framing(P, place, W, H) {
+  const key = [P.id, place, W, H].join(); if (frameCache.has(key)) return frameCache.get(key);
   const cv = canvas(W, H), c = cv.getContext('2d'), r = rng(77), s = Math.min(H * .34, W * .24), cols = [mix(P.fern[0], '#000000', .25), P.fern[0]];
-  if (kind === 'hills') { for (const [x, k] of [[-.01, 1], [.07, .8], [.93, .85], [1.01, 1.05], [.15, .5], [.84, .5]]) tuft(c, W * x, H * 1.02, s * k * .85, [mix(P.fern[0], '#000000', .3), P.fern[0]], r, k < .9 && P.flower, 20); }
+  const tropical = (list) => { for (const [x, y, k, a] of list) broad(c, W / 2 + (x - .5) * W, H * y, s * k, a, mix(P.fern[0], '#000000', .12), mix(P.fern[0], P.fern[1], .75 + r() * .25)); };
+  if (place === 'rainforest') { tropical([[-.03, 1.02, 1.5, .5], [1.03, 1.02, 1.6, -.5]]); fern(c, W * .015, H * 1.03, s * .8, cols, r, 9); fern(c, W * .99, H * 1.04, s * .85, cols, r, 9); tropical([[.02, 1.05, 1.15, .95], [.08, 1.07, .9, .15], [.98, 1.05, 1.2, -.95], [.91, 1.08, .95, -.1]]); fern(c, W * .19, H * 1.08, s * .5, P.fern, r, 7); fern(c, W * .82, H * 1.08, s * .5, P.fern, r, 7); }
+  else if (place === 'monsoon') { tropical([[-.02, 1.05, 1.15, .7], [.05, 1.07, .9, .15], [1.02, 1.05, 1.2, -.7], [.94, 1.08, .95, -.1]]); for (const [x, k] of [[.14, .55], [.86, .55]]) tuft(c, W * x, H * 1.02, s * k * .85, [mix(P.fern[0], '#000000', .3), P.fern[0]], r, P.flower, 20); }
+  else if (place !== 'sierra') { for (const [x, k] of [[-.01, 1], [.07, .8], [.93, .85], [1.01, 1.05], [.15, .5], [.84, .5]]) tuft(c, W * x, H * 1.02, s * k * .85, [mix(P.fern[0], '#000000', .3), P.fern[0]], r, k < .9 && P.flower, 20); }
   else { fern(c, W * .015, H * 1.03, s, cols, r, 9); fern(c, W * .99, H * 1.04, s * 1.1, cols, r, 9); fern(c, W * .16, H * 1.07, s * .7, P.fern, r, 7); fern(c, W * .86, H * 1.08, s * .7, P.fern, r, 7); }
   if (frameCache.size > 30) frameCache.clear();
   frameCache.set(key, cv); return cv;
@@ -249,8 +167,9 @@ function walker(c, x, y, s, a) {
 
 /* ---------- the tree ---------- */
 /* the time of day, laid over a finished picture */
-const stars = (c, W, H, kind, light) => {
-  if (!light || light.night < .3 || kind !== 'hills') return; const r = rng(12); c.fillStyle = '#fff';
+const stars = (c, W, H, place, light) => {
+  /* the rainforest hides its sky */
+  if (!light || light.night < .3 || place === 'rainforest') return; const r = rng(12); c.fillStyle = '#fff';
   for (let i = 0; i < 90; i++) { const x = r() * W, f = r(), s = H * (.0012 + .0022 * r() * r()); c.globalAlpha = (light.night - .3) / .7 * (1 - f * .8); c.beginPath(); c.arc(x, f * H * .5, s, 0, TAU); c.fill(); }
   c.globalAlpha = 1;
 };
@@ -269,8 +188,8 @@ export function draw(cv, o = {}) {
   c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1;
   /* the camera pulls back as the tree grows */
   const z = lerp(1.45, 1, Math.pow(g, .6));
-  if (o.bare) c.clearRect(0, 0, W, H); else c.drawImage(backdrop(P, T.kind, W, H, gy), cx - cx * z, gy - gy * z, W * z, H * z);
-  if (!o.bare) stars(c, W, H, T.kind, o.light);
+  if (o.bare) c.clearRect(0, 0, W, H); else c.drawImage(backdrop(P, T.home, W, H, gy), cx - cx * z, gy - gy * z, W * z, H * z);
+  if (!o.bare) stars(c, W, H, T.home, o.light);
   if (h < 1 && !o.bare) { c.fillStyle = `rgba(74,72,70,${(1 - h) * .42})`; c.fillRect(0, 0, W, H); }
 
   const layers = [[], [], [], []], clumps = [];
@@ -381,14 +300,14 @@ export function draw(cv, o = {}) {
   /* undergrowth shrinks away as the camera pulls back, so the tree reads as huge */
   const k = lerp(1.7, T.under, Math.pow(g, .55));
   for (const [x, y, s] of [[-.62, .02, .3], [-.42, .06, .16], [.5, .03, .26], [.74, .07, .34], [-.95, .06, .36], [1.15, .05, .3], [-1.5, .06, .3], [1.7, .08, .36], [-2.1, .07, .34]]) { const im = plantSprite(T.kind, P, h, Math.round(s * 100) % 3), q = B * s * k * 3; c.drawImage(im, cx + x * B * k * 1.35 - q / 2, gy + H * y * Math.max(.6, k) - q * .75, q, q); }
-  if (T.kind === 'forest') [[-.3, .055, .1], [-.23, .07, .065], [.34, .075, .085]].forEach(([x, y, s]) => { const X = cx + x * B * k * 1.35, Y = gy + H * y, q = B * s * k; c.fillStyle = '#eadfc6'; c.beginPath(); c.moveTo(X - q * .13, Y); c.quadraticCurveTo(X - q * .08, Y - q * .5, X - q * .1, Y - q * .8); c.lineTo(X + q * .1, Y - q * .8); c.quadraticCurveTo(X + q * .08, Y - q * .5, X + q * .16, Y); c.fill(); c.fillStyle = '#c9472f'; c.beginPath(); c.moveTo(X - q * .5, Y - q * .7); c.bezierCurveTo(X - q * .42, Y - q * 1.35, X + q * .42, Y - q * 1.35, X + q * .5, Y - q * .7); c.quadraticCurveTo(X, Y - q * .56, X - q * .5, Y - q * .7); c.fill(); c.fillStyle = 'rgba(255,240,215,.85)'; [[-.2, .86, .06], [.05, 1, .075], [.25, .82, .05]].forEach(([a, b, e]) => { c.beginPath(); c.arc(X + a * q, Y - b * q, e * q, 0, TAU); c.fill(); }); });
+  if (T.home === 'sierra') [[-.3, .055, .1], [-.23, .07, .065], [.34, .075, .085]].forEach(([x, y, s]) => { const X = cx + x * B * k * 1.35, Y = gy + H * y, q = B * s * k; c.fillStyle = '#eadfc6'; c.beginPath(); c.moveTo(X - q * .13, Y); c.quadraticCurveTo(X - q * .08, Y - q * .5, X - q * .1, Y - q * .8); c.lineTo(X + q * .1, Y - q * .8); c.quadraticCurveTo(X + q * .08, Y - q * .5, X + q * .16, Y); c.fill(); c.fillStyle = '#c9472f'; c.beginPath(); c.moveTo(X - q * .5, Y - q * .7); c.bezierCurveTo(X - q * .42, Y - q * 1.35, X + q * .42, Y - q * 1.35, X + q * .5, Y - q * .7); c.quadraticCurveTo(X, Y - q * .56, X - q * .5, Y - q * .7); c.fill(); c.fillStyle = 'rgba(255,240,215,.85)'; [[-.2, .86, .06], [.05, 1, .075], [.25, .82, .05]].forEach(([a, b, e]) => { c.beginPath(); c.arc(X + a * q, Y - b * q, e * q, 0, TAU); c.fill(); }); });
   /* the meadow blooms with health */
   const bloom = (.3 * ease(.6, .9, h) + .7 * ease(.9, 1, h)) * ease(.1, .8, g), fr = rng(88); for (let i = 0; i < 70; i++) { const X = W * (.1 + fr() * .8), f = fr(), Y = gy + H * (.03 + f * .1), z = B * (.011 + .012 * f), col = P.flower[fr() * 2 | 0], v = fr(); if (v > bloom || Math.abs(X - cx) < trunk[0].w) continue; c.strokeStyle = css(P.tuft[0]); c.lineWidth = z * .3; c.beginPath(); c.moveTo(X, Y); c.lineTo(X, Y - z * 3); c.stroke(); c.fillStyle = css(col); for (let m = 0; m < 5; m++) { c.beginPath(); c.arc(X + Math.cos(m * 1.257) * z * .75, Y - z * 3 + Math.sin(m * 1.257) * z * .6, z * .55, 0, TAU); c.fill(); } c.fillStyle = '#ffcf3f'; c.beginPath(); c.arc(X, Y - z * 3, z * .4, 0, TAU); c.fill(); }
   /* leaf litter when neglected */
   if (h < .75 && g > .15) for (let i = 0; i < 110 * (1 - h) * g; i++) leaf(c, cx + (rr() + rr() - 1) * u * T.shade * 1.15, gy + H * (.02 + rr() * .1), rr() * TAU, B * .03, ramp(S.pal, .3 + rr() * .6));
   if (g > .8) walker(c, cx - B * (con ? .42 : .62), gy + H * (id === 'sequoia' ? .03 : .06), U * T.person, ease(.8, .9, g));
 
-  c.drawImage(framing(P, T.kind, W, H), 0, 0);
+  c.drawImage(framing(P, T.home, W, H), 0, 0);
   sh = c.createRadialGradient(W * .38, H * .28, 0, W * .38, H * .28, Math.max(W, H) * .5); sh.addColorStop(0, css(P.glow, (season === 'golden' ? .1 : .24) * h)); sh.addColorStop(1, css(P.glow, 0)); c.globalCompositeOperation = 'screen'; c.fillStyle = sh; c.fillRect(0, 0, W, H); c.globalCompositeOperation = 'source-over';
   shade(c, W, H, o.light); return info;
 }
@@ -411,14 +330,14 @@ function stand(tree, w, h) {
 export function drawForest(cv, { tree, season, trees, light }) {
   const T = TREES[tree] || TREES.rainforest, P = look(T, season), W = cv.width, H = cv.height, c = cv.getContext('2d'), gy = H * .83;
   c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1;
-  c.drawImage(backdrop(P, T.kind, W, H, gy), 0, 0); stars(c, W, H, T.kind, light); c.drawImage(ground(P, W, H, gy), 0, 0);
+  c.drawImage(backdrop(P, T.home, W, H, gy), 0, 0); stars(c, W, H, T.home, light); c.drawImage(ground(P, W, H, gy), 0, 0);
   const spots = forestSpots(trees.length), w1 = Math.round(Math.min(H, W / trees.length * 1.7)), h1 = Math.round(H * .95), places = [];
   trees.forEach(({ planted = [] }, i) => planted.slice(-PLANTED_SHOWN).forEach((kind, k) => {
     const one = stand({ tree: kind, season, growth: 1, health: 1 }, w1, h1), size = .36 - k * .03, side = k % 2 ? -1 : 1;
     const x = clamp(spots[i].x + side * (.26 + .14 * (k >> 1)) / trees.length, .06, .94) * W;
     c.globalAlpha = .86; c.drawImage(one.cv, x - w1 * size / 2, gy + H * .004 - h1 * .83 * size, w1 * size, h1 * size); c.globalAlpha = 1;
   }));
-  c.drawImage(framing(P, T.kind, W, H), 0, 0);
+  c.drawImage(framing(P, T.home, W, H), 0, 0);
   for (const i of [...spots.keys()].sort((a, b) => spots[a].y - spots[b].y)) {
     /* seeds and seedlings are drawn larger, or nobody would find them in a full forest */
     const { x, y } = spots[i], scale = spots[i].scale * (1 + ease(1, 4, trees.length) * (1 - ease(.05, .5, trees[i].growth))), { cv: one, info } = stand({ season, tree: trees[i].tree, growth: trees[i].growth, health: trees[i].health }, w1, h1);
