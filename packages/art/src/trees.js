@@ -3,15 +3,14 @@
    A banyan goes on from 1 to 2, sending down new trunks without ever quite arriving.
    Adapted from the owner's "Pick your tree" prototype. */
 import { canvas, clamp, css, ease, leaf, lerp, mix, path, ramp, ribbon, rng, TAU } from "./brush.js";
-import { scenery, broad } from "./scenery.js";
+import { HABITATS } from "./habitats/index.js";
+import { fern, tuft } from "./habitats/plants.js";
+import { seed as drawSeed } from "./seeds.js";
 export { useCanvas } from "./brush.js";
 
+/* Each habitat's own colors, and two seasons that recolor any of them. */
 export const SCENES = {
-  rainforest: { name: 'Rainforest dawn', sky: ['#1d5a58', '#6fae93', '#f3e3ab'], glow: '#fff3c0', far: '#8fbd9c', near: '#0c2f2b', ground: ['#5f8a35', '#1d3a1c', '#0a1a12'], tuft: ['#1f4a22', '#a9c955'], leaf: ['#0b2f20', '#1c5a2c', '#4b8f35', '#9cc548', '#e6ec86'], bark: ['#2b1d17', '#6a4a34', '#b98d62'], fern: ['#0a2a20', '#3f7f3a'], mote: '#fff2b0', snow: 0 },
-  sierra: { name: 'Sierra grove', sky: ['#3d7f9c', '#a9cfc4', '#fdeec2'], glow: '#fff4cf', far: '#d3b795', near: '#4b2116', canopy: ['#a9c0a0', '#12342c'], ground: ['#8b7a3c', '#4d3a20', '#1c140e'], tuft: ['#5a4a22', '#c9b65e'], fern: ['#1c3a22', '#6a9440'], mote: '#fff2c0', snow: 0 },
-  meadow: { name: 'Meadow', sky: ['#3f93c8', '#a5d6e2', '#fdf2cf'], glow: '#fffbe0', far: '#a9cdb6', near: '#3f7434', ground: ['#86ad3e', '#3b6a28', '#15301a'], tuft: ['#3c6b26', '#d3dd6a'], fern: ['#1d4a22', '#77a83c'], flower: ['#ffffff', '#ffd23e'], mote: '#fffbd6', snow: 0 },
-  hills: { name: 'Tuscan hills', sky: ['#5a86b8', '#f2b48a', '#ffe6ae'], glow: '#fff0c0', far: '#d2a994', near: '#8a8a3a', ground: ['#c9a548', '#7a6a2c', '#2e2814'], tuft: ['#7d6a26', '#f2d67c'], fern: ['#4a4a22', '#a8a048'], flower: ['#e2432e', '#8a6ac8'], mote: '#fff0b8', snow: 0 },
-  monsoon: { name: 'Monsoon garden', sky: ['#2f7f86', '#9ccfb8', '#ffe9bd'], glow: '#fff2cc', far: '#9cc7ae', near: '#1d5a45', ground: ['#7da143', '#35602c', '#12291a'], tuft: ['#2f6a2c', '#c3d765'], fern: ['#164a2c', '#6aa345'], flower: ['#ff9a5c', '#ffe9f0'], mote: '#fff4c4', snow: 0 },
+  ...Object.fromEntries(Object.entries(HABITATS).map(([id, { palette }]) => [id, palette])),
   golden: { name: 'Autumn', sky: ['#3b86c0', '#9fd0e2', '#fdf4d8'], glow: '#fffaf0', far: '#a9c9c0', near: '#1d3d3c', canopy: ['#d9b46a', '#4c3a26'], ground: ['#8fae42', '#46682c', '#16301f'], tuft: ['#4a7a2c', '#ffd24a'], leaf: ['#7a1c1c', '#cf3a1e', '#f57f17', '#ffc21f', '#fff2a0'], bark: ['#2b211f', '#6d5548', '#c0a68c'], fern: ['#1f4a30', '#a8b63a'], flower: ['#ffffff', '#ff7a3c'], mote: '#ffc53a', snow: 0 },
   winter: { name: 'Winter magic', sky: ['#101c44', '#3f5f9a', '#c4cdea'], glow: '#ffe2b0', far: '#7f95c4', near: '#101a38', ground: ['#f2f5ff', '#8fa3cf', '#2b3a68'], tuft: ['#7186ba', '#ffffff'], leaf: ['#12304a', '#235a66', '#4f9290', '#b9dcdc', '#ffffff'], bark: ['#1b1a2c', '#4b4358', '#a99bb0'], fern: ['#14224a', '#8ea6d6'], mote: '#ffffff', snow: 1 }
 };
@@ -22,7 +21,7 @@ export const TREES = {
   rainforest: { name: 'Rainforest tree', end: 'Rainforest giant', short: 'tree', home: 'rainforest', kind: 'forest', leafKind: 'broad', leaf: SCENES.rainforest.leaf, bark: SCENES.rainforest.bark, unit: (gy, W) => Math.min(gy * .5, W * .4), pow: .66, k0: .05, k1: .185, taper: .5, flare: 1.15, roots: .5, shade: 1.05, under: .34, person: .115, moss: 1, limbs: { n: [10, 6, 4], a: 1.2, l: [.82, .5], at: .5, gnarl: 1 } },
   sequoia: { name: 'Giant sequoia', end: 'General Sherman', short: 'sequoia', home: 'sierra', kind: 'forest', leafKind: 'spray', evergreen: 1, conifer: 1, leaf: ['#0e2c22', '#1f4d30', '#3f7440', '#7a9f4e', '#c9d583'], bark: ['#4a1d12', '#a2502c', '#e39a62'], unit: (gy, W) => Math.min(gy * .83, W * 1.8), pow: .74, k0: .036, k1: .094, taper: .4, flare: .5, roots: .1, shade: .24, under: .2, person: .03, side: .24 },
   oak: { name: 'Oak', end: 'Ancient oak', short: 'oak', home: 'meadow', kind: 'hills', leafKind: 'lobed', leaf: ['#142d18', '#2f5a22', '#5b8a2c', '#9cb83e', '#e2e07a'], bark: ['#2a241f', '#665a4a', '#ab9c80'], unit: (gy, W) => Math.min(gy * .47, W * .345), pow: .66, k0: .055, k1: .25, taper: .42, flare: .8, roots: .36, shade: 1.25, under: .34, person: .115, moss: .5, limbs: { n: [9, 6, 5], a: 1.24, l: [1, .66], at: .42, gnarl: 1.9 } },
-  cypress: { name: 'Cypress', end: 'Ancient cypress', short: 'cypress', home: 'hills', kind: 'hills', leafKind: 'flame', evergreen: 1, conifer: 1, leaf: ['#0b241e', '#16402c', '#2b613a', '#5a8a48', '#a9bd6a'], bark: ['#33251c', '#7a604a', '#bda284'], unit: (gy, W) => Math.min(gy * .86, W * 1.7), pow: .72, k0: .02, k1: .045, taper: .6, flare: .6, roots: .05, shade: .2, under: .3, person: .068, side: .4 },
+  cypress: { name: 'Cypress', end: 'Ancient cypress', short: 'cypress', home: 'aegean', kind: 'hills', leafKind: 'flame', evergreen: 1, conifer: 1, leaf: ['#0b241e', '#16402c', '#2b613a', '#5a8a48', '#a9bd6a'], bark: ['#33251c', '#7a604a', '#bda284'], unit: (gy, W) => Math.min(gy * .86, W * 1.7), pow: .72, k0: .02, k1: .045, taper: .6, flare: .6, roots: .05, shade: .2, under: .3, person: .068, side: .4 },
   banyan: { name: 'Banyan', end: 'Ancient banyan', short: 'banyan', home: 'monsoon', kind: 'hills', leafKind: 'broad', evergreen: 1, leaf: ['#0d2f22', '#1f5a33', '#3f8a3c', '#85b84c', '#dbe58a'], bark: ['#33291f', '#7a6650', '#c2ab86'], unit: (gy, W) => Math.min(gy * .36, W * .25), pow: .6, k0: .06, k1: .3, taper: .35, flare: .9, roots: .42, shade: 1.45, under: .34, person: .13, moss: .35, limbs: { n: [10, 6, 4], a: 1.42, l: [1.12, .52], at: .4, gnarl: 1.5 }, props: 1 }
 };
 export const stagesOf = id => { const t = TREES[id] || TREES.rainforest; return ['Seed', 'Sprout', 'Seedling', 'Sapling', 'Young ' + t.short, 'Mature ' + t.short, t.end].map((n, i) => [n, AT[i]]); };
@@ -77,21 +76,6 @@ function sprites(kind, leafPal, key, h) {
   spriteCache.set(key, { row: out, pal }); return spriteCache.get(key);
 }
 
-function fern(c, x, y, s, cols, r, n = 9) {
-  for (let k = 0; k < n; k++) {
-    const lean = lerp(-1.25, 1.25, n < 2 ? .5 : k / (n - 1)) + (r() - .5) * .2, L = s * (.75 + r() * .35), col = ramp(cols, .25 + r() * .7);
-    const p = path(x, y, L, 13, q => lean * (.35 + q * 1.15), q => s * .03 * (1 - q));
-    ribbon(c, p, -1, 1, css(col));
-    p.forEach((q, i) => { if (i < 2) return; const f = i / 13, l = s * .24 * Math.sin(Math.PI * Math.min(1, f * .85 + .15)) + s * .015;
-      for (const sd of [-1, 1]) leaf(c, q.x, q.y, q.a - Math.PI / 2 + sd * 1.15, l, mix(col, sd < 0 ? cols[1] : cols[0], .25)); });
-  }
-}
-
-/* grasses with flower heads, for the open landscapes */
-function tuft(c, x, y, s, cols, r, flowers, n = 13) {
-  for (let i = 0; i < n; i++) { const a = lerp(-.75, .75, r()), L = s * (.45 + r() * .6), p = path(x + (r() - .5) * s * .35, y, L, 7, q => a * (.4 + q), q => s * .035 * (1 - q) + .4); ribbon(c, p, -1, 1, css(ramp(cols, r())));
-    if (flowers && r() < .5) { const e = p[7], k = r() < .5 ? 0 : 1, q = s * .06; c.fillStyle = css(flowers[k]); if (k && flowers[1] === '#8a6ac8') for (let m = 0; m < 5; m++) { c.beginPath(); c.arc(e.x, e.y + m * q * .9, q * (.4 + m * .1), 0, TAU); c.fill(); } else { for (let m = 0; m < 5; m++) { c.beginPath(); c.arc(e.x + Math.cos(m * 1.257) * q * .7, e.y + Math.sin(m * 1.257) * q * .55, q * .6, 0, TAU); c.fill(); } c.fillStyle = 'rgba(60,30,10,.55)'; c.beginPath(); c.arc(e.x, e.y, q * .35, 0, TAU); c.fill(); } } }
-}
 const plant = (kind, c, x, y, s, cols, r, P, n) => kind === 'hills' ? tuft(c, x, y, s, cols, r, P.flower, n + 5) : fern(c, x, y, s, cols, r, n);
 const plantCache = new Map();
 function plantSprite(kind, P, h, v) {
@@ -104,7 +88,7 @@ const bgCache = new Map();
 function backdrop(P, place, W, H, gy) {
   const key = [P.id, place, W, H].join(); if (bgCache.has(key)) return bgCache.get(key);
   if (bgCache.size > 16) bgCache.clear();
-  const cv = canvas(W, H); scenery(cv.getContext('2d'), place, P, W, H, gy); bgCache.set(key, cv); return cv;
+  const cv = canvas(W, H); HABITATS[place].landscape(cv.getContext('2d'), P, W, H, gy); bgCache.set(key, cv); return cv;
 }
 const groundCache = new Map();
 function ground(P, W, H, gy) {
@@ -121,42 +105,12 @@ function ground(P, W, H, gy) {
 const frameCache = new Map();
 function framing(P, place, W, H) {
   const key = [P.id, place, W, H].join(); if (frameCache.has(key)) return frameCache.get(key);
-  const cv = canvas(W, H), c = cv.getContext('2d'), r = rng(77), s = Math.min(H * .34, W * .24), cols = [mix(P.fern[0], '#000000', .25), P.fern[0]];
-  const tropical = (list) => { for (const [x, y, k, a] of list) broad(c, W / 2 + (x - .5) * W, H * y, s * k, a, mix(P.fern[0], '#000000', .12), mix(P.fern[0], P.fern[1], .75 + r() * .25)); };
-  if (place === 'rainforest') { tropical([[-.03, 1.02, 1.5, .5], [1.03, 1.02, 1.6, -.5]]); fern(c, W * .015, H * 1.03, s * .8, cols, r, 9); fern(c, W * .99, H * 1.04, s * .85, cols, r, 9); tropical([[.02, 1.05, 1.15, .95], [.08, 1.07, .9, .15], [.98, 1.05, 1.2, -.95], [.91, 1.08, .95, -.1]]); fern(c, W * .19, H * 1.08, s * .5, P.fern, r, 7); fern(c, W * .82, H * 1.08, s * .5, P.fern, r, 7); }
-  else if (place === 'monsoon') { tropical([[-.02, 1.05, 1.15, .7], [.05, 1.07, .9, .15], [1.02, 1.05, 1.2, -.7], [.94, 1.08, .95, -.1]]); for (const [x, k] of [[.14, .55], [.86, .55]]) tuft(c, W * x, H * 1.02, s * k * .85, [mix(P.fern[0], '#000000', .3), P.fern[0]], r, P.flower, 20); }
-  else if (place !== 'sierra') { for (const [x, k] of [[-.01, 1], [.07, .8], [.93, .85], [1.01, 1.05], [.15, .5], [.84, .5]]) tuft(c, W * x, H * 1.02, s * k * .85, [mix(P.fern[0], '#000000', .3), P.fern[0]], r, k < .9 && P.flower, 20); }
-  else { fern(c, W * .015, H * 1.03, s, cols, r, 9); fern(c, W * .99, H * 1.04, s * 1.1, cols, r, 9); fern(c, W * .16, H * 1.07, s * .7, P.fern, r, 7); fern(c, W * .86, H * 1.08, s * .7, P.fern, r, 7); }
+  const cv = canvas(W, H);
+  HABITATS[place].front({ c: cv.getContext('2d'), P, W, H, r: rng(77), s: Math.min(H * .34, W * .24), cols: [mix(P.fern[0], '#000000', .25), P.fern[0]] });
   if (frameCache.size > 30) frameCache.clear();
   frameCache.set(key, cv); return cv;
 }
 
-function acorn(c, x, y, s, P, open) {
-  c.save(); c.translate(x, y); c.rotate(-.42);
-  const body = () => { c.beginPath(); c.moveTo(-s * .5, -s * .15); c.bezierCurveTo(-s * .56, s * .5, -s * .2, s * .86, 0, s * 1.02); c.bezierCurveTo(s * .2, s * .86, s * .56, s * .5, s * .5, -s * .15); c.closePath(); };
-  c.save(); c.translate(0, -s * .55);
-  let g = c.createLinearGradient(-s * .5, 0, s * .5, 0); g.addColorStop(0, '#e2a354'); g.addColorStop(.35, '#b87332'); g.addColorStop(1, '#5a2f18'); body(); c.fillStyle = g; c.fill(); c.clip();
-  for (let i = -4; i < 5; i++) { c.strokeStyle = 'rgba(70,32,12,.25)'; c.lineWidth = s * .02; c.beginPath(); c.moveTo(i * s * .13, -s * .2); c.quadraticCurveTo(i * s * .15, s * .5, 0, s); c.stroke(); }
-  c.fillStyle = 'rgba(255,240,200,.6)'; c.beginPath(); c.ellipse(-s * .27, s * .22, s * .055, s * .24, .1, 0, TAU); c.fill(); c.restore();
-  c.save(); c.translate(0, -s * .68); c.beginPath(); c.moveTo(-s * .62, s * .08); c.bezierCurveTo(-s * .6, -s * .55, s * .6, -s * .55, s * .62, s * .08); c.quadraticCurveTo(0, s * .24, -s * .62, s * .08); g = c.createLinearGradient(-s * .6, 0, s * .6, 0); g.addColorStop(0, '#a98658'); g.addColorStop(1, '#3c2817'); c.fillStyle = g; c.fill(); c.clip();
-  for (let j = 0; j < 6; j++) for (let i = -6; i < 7; i++) { c.strokeStyle = 'rgba(40,22,10,.5)'; c.fillStyle = 'rgba(230,200,140,.16)'; c.lineWidth = s * .018; c.beginPath(); c.arc((i + j % 2 / 2) * s * .13, -s * .42 + j * s * .1, s * .075, 0, Math.PI); c.fill(); c.stroke(); }
-  c.restore(); c.strokeStyle = '#4a331d'; c.lineWidth = s * .1; c.lineCap = 'round'; c.beginPath(); c.moveTo(0, -s * 1.05); c.quadraticCurveTo(0, -s * 1.2, s * .1, -s * 1.28); c.stroke();
-  c.restore();
-}
-function cone(c, x, y, s, round) {
-  c.save(); c.translate(x, y); c.rotate(round ? .15 : -.35); c.translate(0, -s * .35);
-  const a = s * (round ? .55 : .47), b = s * (round ? .58 : .76), g = c.createLinearGradient(-a, 0, a, 0); g.addColorStop(0, round ? '#c3b184' : '#c68a4c'); g.addColorStop(1, round ? '#54452e' : '#4a2614');
-  c.strokeStyle = '#4a331d'; c.lineWidth = s * .1; c.lineCap = 'round'; c.beginPath(); c.moveTo(0, -b * .9); c.quadraticCurveTo(0, -b * 1.2, s * .12, -b * 1.35); c.stroke();
-  c.beginPath(); c.ellipse(0, 0, a, b, 0, 0, TAU); c.fillStyle = g; c.fill(); c.clip(); const n = round ? 3 : 6, m = round ? 3 : 5;
-  for (let j = -1; j <= n; j++) for (let i = -1; i <= m; i++) { const X = (i + (j % 2 ? .5 : 0)) / m * 2 * a - a + a / m, Y = j / n * 2 * b - b + b / n, w = a / m * 1.02, q = b / n * 1.05; c.beginPath(); c.moveTo(X - w, Y); c.quadraticCurveTo(X, Y - q * 1.25, X + w, Y); c.quadraticCurveTo(X, Y + q * 1.25, X - w, Y); c.fillStyle = 'rgba(255,225,170,.16)'; c.fill(); c.strokeStyle = 'rgba(45,22,10,.75)'; c.lineWidth = s * .035; c.stroke(); c.beginPath(); c.moveTo(X - w * .5, Y); c.lineTo(X + w * .5, Y); c.lineWidth = s * .022; c.stroke(); }
-  c.restore();
-}
-function nut(c, x, y, s) {
-  c.save(); c.translate(x, y - s * .3); c.rotate(-.5); const g = c.createLinearGradient(-s * .5, 0, s * .5, 0); g.addColorStop(0, '#d67a45'); g.addColorStop(.4, '#9c4324'); g.addColorStop(1, '#451a14');
-  c.beginPath(); c.moveTo(0, -s * .85); c.bezierCurveTo(s * .62, -s * .6, s * .62, s * .5, 0, s * .72); c.bezierCurveTo(-s * .62, s * .5, -s * .62, -s * .6, 0, -s * .85); c.fillStyle = g; c.fill(); c.clip();
-  c.fillStyle = '#e8c08a'; c.beginPath(); c.ellipse(s * .08, -s * .72, s * .2, s * .24, .3, 0, TAU); c.fill(); c.strokeStyle = 'rgba(50,14,8,.35)'; c.lineWidth = s * .025; for (let i = -2; i < 4; i++) { c.beginPath(); c.moveTo(0, -s * .8); c.quadraticCurveTo(i * s * .2, 0, 0, s * .72); c.stroke(); }
-  c.fillStyle = 'rgba(255,240,215,.6)'; c.beginPath(); c.ellipse(-s * .27, -s * .12, s * .05, s * .26, .1, 0, TAU); c.fill(); c.restore();
-}
 function walker(c, x, y, s, a) {
   c.save(); c.translate(x, y); c.scale(s, s); c.globalAlpha = a; c.lineCap = 'round'; c.lineJoin = 'round';
   c.strokeStyle = '#1b1c26'; c.lineWidth = .11; c.beginPath(); c.moveTo(-.12, 0); c.lineTo(-.03, -.45); c.lineTo(.12, -.02); c.stroke();
@@ -276,9 +230,9 @@ export function draw(cv, o = {}) {
 
   if (id === 'oak' && g > .7 && h > .5) for (const k of clumps) if (k.n.d === 3 && k.n.z > .72) { const s = U * .019 * ease(.7, .9, g); c.fillStyle = '#c98a3c'; c.beginPath(); c.ellipse(k.x, k.y + s * .7, s * .55, s * .85, 0, 0, TAU); c.fill(); c.fillStyle = '#6b4a2a'; c.beginPath(); c.arc(k.x, k.y + s * .25, s * .62, Math.PI, TAU); c.fill(); }
 
-  /* acorn and first leaves */
-  const seed = 1 - ease(.12, .24, g), As = B * .17 * lerp(1.7, .6, ease(0, .16, g));
-  if (seed > 0) { c.globalAlpha = seed; ({ oak: acorn, rainforest: nut, banyan: nut, sequoia: cone, cypress: cone })[id](c, cx + ease(.01, .07, g) * B * .06, gy + As * .12, As, id === 'cypress'); c.globalAlpha = 1; }
+  /* the seed and first leaves */
+  const seed = 1 - ease(.12, .24, g), As = B * .17 * lerp(1.25, .55, ease(0, .16, g));
+  if (seed > 0) { c.globalAlpha = seed; drawSeed(c, id, cx + ease(.01, .07, g) * B * .06, gy + As * .1, As); c.globalAlpha = 1; }
   if (seed > 0) for (let i = 0; i < 34; i++) { const s = B * .05 * (.7 + rr() * .6); c.globalAlpha = seed; c.drawImage(S.row[P.snow ? 8 : 2 + rr() * 5 | 0][i & 3], cx + (rr() - .5) * As * 2.4 - s / 2, gy + As * (.12 + rr() * .28) - s / 2, s, s); } c.globalAlpha = 1;
   const early = ease(.005, .1, g) * (1 - ease(.3, .46, g)), out = Math.min(trunk[16].y, gy - As * 1.02), tall = seed > 0 && early > 0 && out < trunk[16].y;
   if (tall) { c.strokeStyle = css(ramp(S.pal, .6)); c.lineWidth = Math.max(1.5, B * .014); c.lineCap = 'round'; c.beginPath(); c.moveTo(cx + As * .3, gy - As * .45); c.quadraticCurveTo(cx + As * .42, gy - As * .85, cx + As * .3, out); c.stroke(); }

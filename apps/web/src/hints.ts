@@ -1,9 +1,8 @@
-import { CONFIG, type Gift, type TreeState, untilReward } from "@grow/engine";
-import { VISITORS, type Visitor } from "./wildlife.ts";
+import { type Animal, type Gift, nextReward, type SharedAnimal, type TreeState, untilReward } from "@grow/engine";
+import { HABITAT_ANIMAL_NAMES, HABITAT_ART } from "./habitats/index.ts";
 import { plural } from "./words.ts";
 
-/** Teases what the next reward is like, and never names it. A test checks that. */
-export const REWARD_HINTS: Record<Gift | Visitor, string> = {
+const HINTS: Record<Gift | SharedAnimal, string> = {
   wateringCan: "Something is waiting to be opened.",
   stones: "You may soon have somewhere to put your feet.",
   campfire: "Evenings here are about to feel warmer.",
@@ -33,6 +32,11 @@ export const REWARD_HINTS: Record<Gift | Visitor, string> = {
   fawn: "Someone shy is watching from the edge of the clearing.",
   owl: "Someone wise only visits the biggest trees.",
 };
+/** Teases what the next reward is like, and never names it. A test checks that. */
+export const REWARD_HINTS = {
+  ...HINTS,
+  ...Object.fromEntries(HABITAT_ANIMAL_NAMES.map((name) => [name, HABITAT_ART[name].hint])),
+} as Record<Gift | Animal, string>;
 
 /** What the tree itself feels like at each stage. */
 const TREE_HINTS = [
@@ -45,17 +49,9 @@ const TREE_HINTS = [
   "It has seen every one of your workouts.",
 ];
 
-/** What arrives next: a gift, or an animal with the next stage. Null when there is nothing left. */
-export function nextReward(growth: number): Gift | Visitor | null {
-  const away = untilReward(growth);
-  if (away === null) return null;
-  const at = growth + away;
-  return VISITORS[CONFIG.stages.findIndex((min) => min === at) - 1] ?? CONFIG.gifts.find((gift) => gift.at === at)?.name ?? null;
-}
-
 /** What the tree tells someone who taps it. Each tap moves on to the next thing. */
-export function hintFor({ growth, stage }: Pick<TreeState, "growth" | "stage">, tap: number, lanterns: boolean): string {
-  const reward = nextReward(growth);
+export function hintFor({ tree, growth, stage }: Pick<TreeState, "tree" | "growth" | "stage">, tap: number, lanterns: boolean): string {
+  const reward = nextReward(growth, tree);
   const away = untilReward(growth);
   const hints = [
     ...(reward && away ? [`${REWARD_HINTS[reward]} ${away === 1 ? "One more workout and you'll know." : `${plural(away, "workout")} to go.`}`] : []),

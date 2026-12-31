@@ -17,6 +17,8 @@ export const CONFIG = {
     { at: 32, name: "window" }, { at: 38, name: "balloon" }, { at: 44, name: "boat" },
     { at: 56, name: "bunting" }, { at: 62, name: "cat" }, { at: 68, name: "windmill" }, { at: 74, name: "whale" },
   ],
+  /** Stages that also bring one of the two animals only that kind of tree has. */
+  habitatAnimalStages: [3, 4],
   /** Weeks shown on the vine. */
   vineWeeks: 8,
   /** Lowest leaf health for each condition, best first. */

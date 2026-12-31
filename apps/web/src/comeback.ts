@@ -1,7 +1,7 @@
 import { stageName } from "@grow/art";
-import { CONFIG, giftsAt, stageFor, type TreeState } from "@grow/engine";
+import { animalsAt, CONFIG, giftsAt, stageFor, type TreeState } from "@grow/engine";
 import { GIFT_NAMES } from "./gifts.ts";
-import { VISITOR_NAMES, visitorsAt } from "./wildlife.ts";
+import { ANIMAL_NAMES } from "./wildlife.ts";
 import { anA, plural } from "./words.ts";
 
 /** Enough to follow, without making anyone wait. */
@@ -44,7 +44,7 @@ export function sinceSummary({ before, after }: Since): { grew: string; brought:
   return {
     grew: `${plural(workouts, "workout")} grew your tree.${became}`,
     brought: [
-      ...visitorsAt(after.stage).slice(before.stage).map((name) => VISITOR_NAMES[name]),
+      ...animalsAt(after.tree, after.stage).slice(animalsAt(after.tree, before.stage).length).map((name) => ANIMAL_NAMES[name]),
       ...giftsAt(after.growth).slice(giftsAt(before.growth).length).map((name) => GIFT_NAMES[name]),
       ...(after.health > before.health ? ["fuller leaves"] : []),
       workouts === 1 ? "a new flower" : `${workouts} new flowers`,

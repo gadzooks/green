@@ -1,23 +1,21 @@
-/** The animals. Each is drawn 1 unit tall, feet at 0,0, facing right. From the owner's prototype. */
+/** The shared animals, and where everyone goes. Each is drawn 1 unit tall, feet at 0,0, facing right. From the owner's prototype. */
 import type { Drawn, Place } from "@grow/art";
-import type { Guest } from "@grow/engine";
+import { type Animal, CONFIG, type Guest, HABITAT_ANIMALS, SHARED_ANIMALS, type SharedAnimal, type TreeKind } from "@grow/engine";
+import { type HabitatAnimalArt, scaleOf } from "./habitats/animal.ts";
+import { HABITAT_ANIMAL_NAMES, HABITAT_ART } from "./habitats/index.ts";
+import { abs, blink, clamp, type Ctx, el, eye, line, shape, sin, sm } from "./sketch.ts";
 
-type Ctx = CanvasRenderingContext2D;
-type Animal = keyof typeof ART;
-/** One new visitor per stage, from the sprout on. They never leave, whatever happens to the leaves. */
-export const VISITORS = ["butterfly", "rabbit", "bird", "squirrel", "fawn", "owl"] as const;
-export type Visitor = (typeof VISITORS)[number];
-export type Arrivals = Partial<Record<Visitor, number>>;
-export const VISITOR_NAMES: Record<Visitor, string> = { butterfly: "butterflies", rabbit: "a rabbit", bird: "a songbird", squirrel: "a squirrel", fawn: "a baby deer", owl: "an owl" };
-/** Everyone who has moved in by a stage. */
-export const visitorsAt = (stage: number): readonly Visitor[] => VISITORS.slice(0, stage);
+type Drawing = keyof typeof ART;
+/** How far each animal has walked in, from 0 to 1. */
+export type Arrivals = Partial<Record<Animal, number>>;
+const SHARED_NAMES: Record<SharedAnimal, string> = {
+  butterfly: "butterflies", rabbit: "a rabbit", bird: "a songbird", squirrel: "a squirrel", fawn: "a baby deer", owl: "an owl",
+};
+export const ANIMAL_NAMES = {
+  ...SHARED_NAMES,
+  ...Object.fromEntries(HABITAT_ANIMAL_NAMES.map((name) => [name, HABITAT_ART[name].name])),
+} as Record<Animal, string>;
 
-const TAU = Math.PI * 2, sin = Math.sin, abs = Math.abs, clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x)), sm = (a: number, b: number, x: number) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
-const el = (c: Ctx, x: number, y: number, a: number, b: number, r: number, f: string) => { c.fillStyle = f; c.beginPath(); c.ellipse(x, y, a, b, r, 0, TAU); c.fill(); };
-const shape = (c: Ctx, f: string, d: string) => { c.fillStyle = f; c.fill(new Path2D(d)); };
-const line = (c: Ctx, f: string, w: number, d: string) => { c.strokeStyle = f; c.lineWidth = w; c.lineCap = c.lineJoin = 'round'; c.stroke(new Path2D(d)); };
-const eye = (c: Ctx, x: number, y: number, r: number, open = 1) => { c.save(); c.translate(x, y); c.scale(1, Math.max(.12, open)); el(c, 0, 0, r, r, 0, '#1d1210'); if (open > .5) el(c, r * .3, -r * .35, r * .34, r * .34, 0, '#fff'); c.restore(); };
-const blink = (t: number, k: number) => (t + k) % 4.3 < .14 ? 0 : 1;
 export const GUEST_NAMES: Record<Guest, string> = { ladybug: "a ladybug", snail: "a snail", dragonfly: "a dragonfly", hedgehog: "a hedgehog" };
 /* each drawn 1 unit tall, feet at 0,0, facing right */
 const ART = {
@@ -95,12 +93,13 @@ const ART = {
   butterfly(c: Ctx, t: number, k = 0) { const f = .25 + .75 * abs(sin(t * 9 + k)), p = [['#ff9a3d', '#ffd675'], ['#5aa9f0', '#c3e4ff'], ['#f06a9c', '#ffc4d9']][k % 3] as [string, string]; for (const s of [-1, 1]) { c.save(); c.scale(s * f, 1); shape(c, p[0], 'M0 -.5C.2 -1.05 .75 -1 .62 -.6C.56 -.42 .2 -.42 0 -.45ZM0 -.45C.3 -.45 .56 -.3 .42 -.1C.28 .06 .06 -.15 0 -.35Z'); shape(c, p[1], 'M.14 -.6C.26 -.86 .54 -.84 .48 -.64C.42 -.52 .24 -.52 .14 -.6Z'); el(c, .27, -.22, .08, .08, 0, p[1]); c.restore(); } line(c, '#2a1c1a', .07, 'M0 -.62L0 -.22'); line(c, '#2a1c1a', .025, 'M0 -.62Q-.04 -.78 -.13 -.84M0 -.62Q.04 -.78 .13 -.84'); },
   flying(c: Ctx, t: number) { const f = sin(t * 11); shape(c, '#235d92', `M-.1 0Q-.3 ${-.5 * f} -.5 ${-.62 * f}Q.05 ${-.5 * f} .2 0Z`); shape(c, '#3d86c6', 'M-.5 .06C-.3 -.12 .1 -.18 .4 -.06C.3 .12 -.1 .14 -.5 .06Z'); shape(c, '#f08a42', 'M.36 -.02C.24 .1 0 .1 -.12 .07C.06 .03 .2 0 .36 -.02Z'); shape(c, '#f5b63c', 'M.39 -.07L.52 -.03L.38 0Z'); el(c, .3, -.06, .02, .02, 0, '#1d1210'); shape(c, '#6fb0e4', `M-.12 0Q-.2 ${-.55 * f} -.32 ${-.78 * f}Q.16 ${-.55 * f} .18 0Z`); }
 };
-export function put(c: Ctx, name: Animal, x: number, y: number, s: number, flip: boolean, alpha: number, t: number, extra?: number) { if (alpha <= 0) return; c.save(); c.globalAlpha = alpha; c.translate(x, y); c.scale(flip ? -s : s, s); ART[name](c, t, extra); c.restore(); }
+export function put(c: Ctx, name: Drawing, x: number, y: number, s: number, flip: boolean, alpha: number, t: number, extra?: number) { if (alpha <= 0) return; c.save(); c.globalAlpha = alpha; c.translate(x, y); c.scale(flip ? -s : s, s); ART[name](c, t, extra); c.restore(); }
 const shade = (c: Ctx, x: number, y: number, w: number, a: number) => { c.save(); c.globalAlpha = a * .34; el(c, x, y, w, w * .16, 0, '#06140d'); c.restore(); };
 /** Every visitor around one large tree. `on` says how far each has arrived, from 0 to 1. */
 export function visitors(c: Ctx, W: number, H: number, I: Drawn, on: Arrivals, t: number) {
   const k = W / I.W, gy = I.gy * k, B = I.B * k, cx = W / 2, top = { x: I.top.x * k, y: I.top.y * k }, tr = I.trunk;
-  const p = (n: Visitor) => sm(0, 1, on[n] ?? 0);
+  const p = (n: SharedAnimal) => sm(0, 1, on[n] ?? 0);
+  habitatAnimals(c, W, H, I, on, t, "back");
   let a = p('owl'); if (a) { const s = B * .2; put(c, 'owl', I.limb.x * k, I.limb.y * k - (1 - a) * B * .5, s, false, a, t); }
   a = p('bird'); if (a) { const out = (1 - a) * W * .6, hop = Math.max(0, sin(t * 1.7) - .93) * B * .5; put(c, a < 1 ? 'flying' : 'bird', top.x + out, top.y + B * .015 - hop - (1 - a) * H * .15, B * (a < 1 ? .2 : .135), a < 1, 1, t);
     for (let i = 0; i < 3; i++) { const q = (t * .035 + i * .06 + .2) % 1.6; if (q < 1.15) put(c, 'flying', (q - .08) * W, H * (.2 + i * .035 + sin(q * 7 + i) * .035), B * (.085 - i * .012), false, a * .85, t + i * .3); } }
@@ -112,6 +111,30 @@ export function visitors(c: Ctx, W: number, H: number, I: Drawn, on: Arrivals, t
   a = p('fawn'); if (a) { const s = B * .46, x = cx + B * .98 + (1 - a) * W * .5, y = gy + H * .105 + abs(sin(t * 8)) * (a < 1 ? -B * .02 : 0), q = t % 13; shade(c, x, y, s * .42, a); put(c, 'fawn', x, y, s, true, a, t, a < 1 ? 0 : sm(6, 7.2, q) * (1 - sm(11, 12, q))); }
   a = p('rabbit'); if (a) { const s = B * .21, q = t % 9, hop = q < 1.8 ? q / 1.8 : 1, side = Math.floor(t / 9) % 2, from = side ? .16 : 0, to = side ? 0 : .16, x = cx - B * (.98 - from - (to - from) * hop) - (1 - a) * W * .4, j = (hop < 1 || a < 1) ? abs(sin(t * 7)) * B * .05 : 0; shade(c, x, gy + H * .112, s * .4, a); put(c, 'rabbit', x, gy + H * .11 - j, s, side === 1, a, t); }
   a = p('butterfly'); if (a) for (let i = 0; i < 3; i++) { const w = t * (.35 + i * .07) + i * 2.1, r = B * (.4 + .12 * i); put(c, 'butterfly', cx + Math.cos(w) * r + sin(t * 1.7 + i) * B * .07 + (1 - a) * W * .5 * (i % 2 ? 1 : -1), gy - B * (.3 + .13 * i) + sin(w * 2.3) * B * .16 + sin(t * 5 + i) * B * .02, B * .078, false, a, t, i); }
+  habitatAnimals(c, W, H, I, on, t, "front");
+}
+
+/** One animal at a spot on the page, with its shadow. */
+function putLocal(c: Ctx, art: HabitatAnimalArt, x: number, y: number, s: number, flip: boolean, alpha: number, t: number, pose: number) {
+  c.save(); c.globalAlpha = alpha; c.translate(x, y); c.scale(flip ? -s : s, s); art.draw(c, t, pose); c.restore();
+}
+/** The animals only this kind of tree has. Each says for itself where it stays. */
+function habitatAnimals(c: Ctx, W: number, H: number, I: Drawn, on: Arrivals, t: number, layer: HabitatAnimalArt["layer"]) {
+  const { k, gy, B, cx } = scaleOf(W, I);
+  for (const name of HABITAT_ANIMAL_NAMES) {
+    const art = HABITAT_ART[name], a = sm(0, 1, on[name] ?? 0);
+    if (!a || art.layer !== layer) continue;
+    const spot = art.spot(t, { settled: a === 1, limb: (gy - I.limb.y * k) / B });
+    if (spot) {
+      const x = cx + spot.x * B - (1 - a) * W * .5, y = gy + H * spot.down, step = a < 1 ? abs(sin(t * 8)) * B * .025 : 0;
+      shade(c, x, y, B * spot.size * .5, a); putLocal(c, art, x, y - step, B * spot.size, spot.flip ?? false, a, t, spot.pose ?? 0);
+      continue;
+    }
+    // Swinging from a branch on a vine.
+    const s = B * .32, x = cx + B * .44, low = gy - B * .24, up = Math.min(low - B * .3, I.limb.y * k - B * .1);
+    c.save(); c.globalAlpha = a; c.translate(x, up); c.rotate(sin(t * 1.5) * .13 * (2 - a)); line(c, "#4d6b34", B * .014, `M0 0V${low - up - s * .84}`);
+    c.translate(0, low - up); c.scale(s, s); art.draw(c, t, 1); c.restore();
+  }
 }
 
 /** Today's guest near one large tree. `a` says how far it has arrived. */
@@ -135,11 +158,20 @@ export function guestBeside(c: Ctx, place: Place, name: Guest, a: number, k: num
   else { shade(c, x + B * .1 + away, y + B * .14, s * .7, 1); put(c, name, x + B * .1 + away, y + B * .14, s, false, 1, t); }
 }
 
-/** The newest visitor keeps each tree in the forest company. */
-export function companion(c: Ctx, place: Place, stage: number, arrived: number, k: number, t: number) {
-  const name = visitorsAt(stage).at(-1);
-  if (!name || arrived <= 0) return;
+/** The newest shared visitor keeps each tree in the forest company, next to the newest of its own kind. */
+export function companion(c: Ctx, place: Place, tree: TreeKind, stage: number, arrived: number, k: number, t: number) {
+  if (arrived <= 0) return;
   const [x, y, B, a] = [place.x * k, place.y * k, place.B * k, sm(0, 1, arrived)];
+  const [first, star] = CONFIG.habitatAnimalStages as [number, number];
+  if (stage >= first) {
+    const art = HABITAT_ART[HABITAT_ANIMALS[tree][stage >= star ? 1 : 0]], { size, wide, pose } = art.beside;
+    // It only walks in when it is new. At later stages it is already here.
+    const left = x - B * (.4 + size * wide * .5) - (stage === first || stage === star ? (1 - a) * B * 1.6 : 0);
+    shade(c, left, y + B * .08, B * size * wide, 1);
+    putLocal(c, art, left, y + B * .08, B * size, false, 1, t, pose?.(t) ?? 0);
+  }
+  const name = SHARED_ANIMALS[stage - 1];
+  if (!name) return;
   const away = (1 - a) * B * 1.6;
   if (name === "butterfly") for (let i = 0; i < 2; i++) put(c, name, x + Math.cos(t * (.5 + i * .1) + i * 2) * B * .4 + away, y - B * (.45 + .15 * i) + sin(t * 1.3 + i) * B * .12, B * .11, false, a, t, i);
   else if (name === "bird") put(c, a < 1 ? "flying" : name, place.top.x * k + away, place.top.y * k + B * .02 - away * .4, B * (a < 1 ? .24 : .19), a < 1, a, t);

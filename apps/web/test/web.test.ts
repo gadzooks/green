@@ -4,9 +4,9 @@ import { age } from "../src/age.ts";
 import { appInviteLink, client, codeFromHash, inviteLink, readCredential, type Result } from "../src/api.ts";
 import { MOST_STEPS, sinceSummary, stepsBetween } from "../src/comeback.ts";
 import { workoutStart } from "../src/LogButtons.tsx";
-import { hintFor, nextReward, REWARD_HINTS } from "../src/hints.ts";
+import { hintFor, REWARD_HINTS } from "../src/hints.ts";
 import { GIFT_NAMES } from "../src/gifts.ts";
-import { VISITOR_NAMES } from "../src/wildlife.ts";
+import { ANIMAL_NAMES } from "../src/wildlife.ts";
 import { hang, memoriesOf } from "../src/memories.ts";
 import { createSandbox, type Sandbox } from "../src/sandbox.ts";
 import { fromKg, fromMl, toKg, toMl } from "../src/units.ts";
@@ -102,26 +102,29 @@ describe("encouragement", () => {
   });
 });
 
+describe("animals", () => {
+  it("announces them together", () => {
+    expect(newsFrom(tree({ stage: 3, growth: 27 }), tree({ stage: 4, growth: 28 }))).toMatch(/A squirrel and Bigfoot moved in\.$/);
+    expect(sinceSummary({ before: tree({ tree: "banyan", stage: 3, growth: 27 }), after: tree({ tree: "banyan", stage: 4, growth: 28 }) }).brought).toContain("a tiger");
+  });
+});
+
 describe("hints", () => {
   it("never name what is coming", () => {
     const small = new Set(["a", "an", "the", "in", "of", "on", "up", "like", "shaped", "baby", "tiny", "lit", "ring"]);
-    for (const [key, name] of Object.entries({ ...GIFT_NAMES, ...VISITOR_NAMES })) {
+    for (const [key, name] of Object.entries({ ...GIFT_NAMES, ...ANIMAL_NAMES })) {
       const said = REWARD_HINTS[key as keyof typeof REWARD_HINTS].toLowerCase();
       for (const word of name.toLowerCase().split(/[^a-z]+/).filter((w) => w && !small.has(w))) expect(said).not.toMatch(new RegExp(`\\b${word}s?\\b`));
     }
   });
-  it("know the next reward at every size", () => {
-    expect([0, 1, 2, 13, 14, 79].map(nextReward)).toEqual(["stones", "butterfly", "campfire", "bird", "door", "owl"]);
-    expect(nextReward(CONFIG.stages.at(-1)!)).toBeNull();
-  });
   it("move on with each tap, and come around again", () => {
-    const seed = { growth: 0, stage: 0 };
+    const seed = { tree: "oak", growth: 0, stage: 0 } as const;
     expect(hintFor(seed, 0, false)).toMatch(/One more workout/);
-    expect(hintFor({ growth: 14, stage: 3 }, 0, false)).toMatch(/3 workouts to go/);
+    expect(hintFor({ tree: "oak", growth: 14, stage: 3 }, 0, false)).toMatch(/3 workouts to go/);
     expect(hintFor(seed, 1, false)).not.toBe(hintFor(seed, 0, false));
     expect(hintFor(seed, 2, true)).toMatch(/lantern/);
     expect(hintFor(seed, 2, false)).toBe(hintFor(seed, 0, false));
-    expect(hintFor({ growth: 200, stage: 6 }, 0, false)).toBeTruthy();
+    expect(hintFor({ tree: "oak", growth: 200, stage: 6 }, 0, false)).toBeTruthy();
   });
 });
 

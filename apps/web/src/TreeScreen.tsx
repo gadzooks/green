@@ -100,7 +100,7 @@ export function TreeScreen({ api, snapshot, settings, progress, problem, news, b
         {onBack && <BackToForest onBack={onBack} />}
         <Menu api={api} editable={settings !== null} onOpen={onOpen} />
         <p className="news" role="status">{news}</p>
-        <p className="hint" role="status" key={asked?.tap}>{!news && asked && hintFor({ growth, stage }, asked.tap, lit.length > 0)}</p>
+        <p className="hint" role="status" key={asked?.tap}>{!news && asked && hintFor({ tree, growth, stage }, asked.tap, lit.length > 0)}</p>
       </section>
 
       <div className="panel">

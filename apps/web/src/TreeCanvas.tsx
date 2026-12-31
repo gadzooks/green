@@ -1,10 +1,10 @@
 import { AT, draw, type Drawn, lightAt, sceneOf } from "@grow/art";
-import { type Guest, type Season, stageFor, type Surprise, type TreeKind } from "@grow/engine";
+import { type Animal, animalsAt, type Guest, type Season, stageFor, type Surprise, type TreeKind } from "@grow/engine";
 import { useEffect, useMemo, useRef } from "react";
 import { clearing, meadow, unwrapped } from "./gifts.ts";
 import { calm, Living, useLight } from "./Living.tsx";
 import { air, BURST_MS, burst as drawBurst, type Burst, dusk, lantern, type Point, surprise as drawSurprise } from "./effects.ts";
-import { type Arrivals, guest as drawGuest, VISITORS, visitors, visitorsAt } from "./wildlife.ts";
+import { type Arrivals, guest as drawGuest, visitors } from "./wildlife.ts";
 
 interface Look {
   tree: TreeKind;
@@ -52,7 +52,7 @@ export function TreeCanvas({ tree, season, growth, health, label, duration, work
   const real = useLight();
   const light = useMemo(() => (hour === undefined ? real : lightAt(hour)), [hour, real]);
   const drawn = useRef<Drawn | null>(null);
-  const arrivals = useRef<Arrivals>(settled(stageFor(workouts)));
+  const arrivals = useRef<Arrivals>(settled(tree, stageFor(workouts)));
   const guestIn = useArrival(guest);
   const open = useRef(unwrapped(earned));
   const flowers = useRef({ count: Math.max(0, workouts) });
@@ -122,7 +122,7 @@ export function TreeCanvas({ tree, season, growth, health, label, duration, work
         const gifts = (glowing: boolean) => clearing(c, w, h, info, earned, open.current, t, calm() ? 1 : dt, light, glowing);
         meadow(c, w, h, info, Math.max(0, workouts), flowers.current, t, calm() ? 100 : dt);
         gifts(false);
-        arrive(arrivals.current, Math.min(stageAt(shown.current.growth), stageFor(workouts)), dt);
+        arrive(arrivals.current, tree, Math.min(stageAt(shown.current.growth), stageFor(workouts)), dt);
         visitors(c, w, h, info, arrivals.current, t);
         if (guest) drawGuest(c, w, h, info, guest, guestIn(dt), t);
         dusk(c, w, h, light);
@@ -138,10 +138,11 @@ export function TreeCanvas({ tree, season, growth, health, label, duration, work
 /** How long an animal takes to walk in. */
 const ARRIVE_S = 1.6;
 
-/** Moves each animal toward the tree. With `from`, those at later stages than it walk in. */
-export function arrive(on: Arrivals, stage: number, dt: number) {
-  for (const name of visitorsAt(stage)) on[name] = Math.min(1, (on[name] ?? 0) + (calm() ? 1 : dt / ARRIVE_S));
-  for (const name of VISITORS.slice(stage)) delete on[name];
+/** Moves each animal toward the tree, and drops those that belong to a later stage or another kind of tree. */
+export function arrive(on: Arrivals, tree: TreeKind, stage: number, dt: number) {
+  const here = animalsAt(tree, stage);
+  for (const name of here) on[name] = Math.min(1, (on[name] ?? 0) + (calm() ? 1 : dt / ARRIVE_S));
+  for (const name of Object.keys(on) as Animal[]) if (!here.includes(name)) delete on[name];
 }
 /** How far today's guest has come. One who was here before the picture opened is already in place. */
 export function useArrival(guest: Guest | null | undefined): (dt: number) => number {
@@ -151,7 +152,7 @@ export function useArrival(guest: Guest | null | undefined): (dt: number) => num
     return (arrival.current.share = Math.min(1, arrival.current.share + (calm() ? 1 : dt / ARRIVE_S)));
   };
 }
-export const settled = (stage: number): Arrivals => Object.fromEntries(visitorsAt(stage).map((name) => [name, 1]));
+export const settled = (tree: TreeKind, stage: number): Arrivals => Object.fromEntries(animalsAt(tree, stage).map((name) => [name, 1]));
 
 // Small pictures are drawn one at a time, so a row of them never freezes the page.
 const queue: (() => void)[] = [];
