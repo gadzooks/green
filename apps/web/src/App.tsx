@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { AdminPanel } from "./AdminPanel.tsx";
 import { client } from "./api.ts";
 import { LOOK_MS, type Since, STEP_MS, stepsBetween } from "./comeback.ts";
-import { Connect, installed } from "./Connect.tsx";
+import { Connect, installed, useInvited } from "./Connect.tsx";
 import { FamilyPage } from "./FamilyPage.tsx";
 import { ForestScreen } from "./ForestScreen.tsx";
 import type { Burst } from "./effects.ts";
@@ -93,6 +93,8 @@ export function Grow({ token, sandbox, onLeave, onAdmin }: {
   /** Where Back goes: the last screen that shows trees. */
   const [home, setHome] = useState<"forest" | "tree">("forest");
   const [forest, setForest] = useState(loadForestCopy);
+  /** The forest on screen: the one looked at last, even after a restart. */
+  const forestId = useRef(forest?.id ?? null);
   const [snapshot, setSnapshot] = useState(loadSnapshot);
   const [settings, setSettings] = useState<SettingsState>();
   const [progress, setProgress] = useState<Progress | null>(null);
@@ -152,7 +154,8 @@ export function Grow({ token, sandbox, onLeave, onAdmin }: {
 
   const refresh = useCallback(async () => {
     if (document.visibilityState !== "visible") return;
-    const [tree, saved, current, family] = await Promise.all([api.tree(), api.settings(), api.progress(), api.forest()]);
+    const asked = forestId.current;
+    const [tree, saved, current, family] = await Promise.all([api.tree(), api.settings(), api.progress(), api.forest(asked)]);
     // A slow reply must not bring back a token that has since been removed. A pretend account has none.
     const left = () => gone.current || (!sandbox && loadToken() !== token);
     if (left()) return;
@@ -168,7 +171,9 @@ export function Grow({ token, sandbox, onLeave, onAdmin }: {
     if (saved.kind === "forbidden") setSettings("view only");
     if (current.kind === "ok") setProgress(current.data.progress);
     let cheers: Cheer[] = [];
-    if (family.kind === "ok") {
+    // A slow reply about one forest must not replace another that was opened since.
+    if (family.kind === "ok" && asked === forestId.current) {
+      forestId.current = family.data.id;
       if (lastForest.current) cheers = newCheers(lastForest.current.cheers, family.data.cheers);
       lastForest.current = family.data;
       setForest(family.data);
@@ -215,7 +220,7 @@ export function Grow({ token, sandbox, onLeave, onAdmin }: {
     saveSnapshot(next);
     setSnapshot(next);
     // Without settings there is nothing to log with, so say why the buttons are missing.
-    setProblem(saved.kind === "failed" ? `Can't load your settings. ${saved.message}` : family.kind === "failed" ? `Can't load the family forest. ${family.message}` : null);
+    setProblem(saved.kind === "failed" ? `Can't load your settings. ${saved.message}` : family.kind === "failed" ? `Can't load your forest. ${family.message}` : null);
   }, [api, token, onLeave, sandbox, play, show, stop]);
 
   useEffect(() => {
@@ -230,6 +235,18 @@ export function Grow({ token, sandbox, onLeave, onAdmin }: {
   useEffect(() => {
     if (changes > 0) refresh();
   }, [changes, refresh]);
+
+  // Someone who already has a tree opened an invitation. It waits on the forest page until they accept.
+  const code = useInvited();
+  useEffect(() => {
+    if (!code || sandbox) return;
+    history.replaceState(null, "", "/");
+    api.useCode(code).then(async (result) => {
+      await refresh();
+      if (result.kind === "ok") setScreen("family");
+      else setProblem(result.kind === "failed" ? result.message : "Your token can't accept invitations");
+    });
+  }, [code, sandbox, api, refresh]);
 
   const editable = settings && settings !== "view only" ? settings : null;
   // After first-run setup, so the phone app asks for Health access once there is a tree to grow.
@@ -298,6 +315,11 @@ export function Grow({ token, sandbox, onLeave, onAdmin }: {
     setHome("forest");
     open(tree.you ? "tree" : "friend");
   };
+  const switchTo = (id: number, stay = false) => {
+    forestId.current = id;
+    refresh();
+    if (!stay) open("forest");
+  };
   if (settings === null || (screen === "goals" && editable)) {
     return (
       <SettingsScreen
@@ -337,19 +359,19 @@ export function Grow({ token, sandbox, onLeave, onAdmin }: {
   // Your own tree is always the latest one, with its real leaves.
   const { stage, growth } = shown;
   const mine = { you: true, tree: editable?.tree ?? shown.tree, season: editable?.season ?? shown.season, stage, growth, health: shown.health };
-  const trees: ForestTree[] = forest && forest.sharing !== "none"
+  const trees: ForestTree[] = forest && forest.id !== null
     ? forest.trees.map((t) => (t.you ? { ...t, ...mine } : t))
     : [{ id: 0, name: "Your tree", ...mine, planted: forest?.planted ?? [], cheered: false }];
   if (screen === "family" && forest) {
     return (
-      <Page title={forest.sharing === "none" ? "Your forest" : "Family forest"} onBack={back}>
-        <FamilyPage api={api} forest={forest} trees={trees} problem={problem} onCheer={cheer} onVisit={visit} onChanged={refresh} />
+      <Page title={forest.title ?? "Your forest"} onBack={back}>
+        <FamilyPage api={api} forest={forest} trees={trees} problem={problem} onCheer={cheer} onVisit={visit} onSwitch={switchTo} onChanged={refresh} />
       </Page>
     );
   }
   // Someone who has just left is gone from the list, and the forest shows instead.
   const friend = screen === "friend" && trees.find((t) => t.id === friendId && !t.you);
-  if (friend) return <FriendScreen key={friend.id} friend={friend} growth={growth} burst={burst} problem={problem} onCheer={() => cheer(friend.id)} onBack={() => open("forest")} />;
+  if (friend && forest) return <FriendScreen key={friend.id} api={api} forest={forest} onChanged={refresh} friend={friend} growth={growth} burst={burst} problem={problem} onCheer={() => cheer(friend.id)} onBack={() => open("forest")} />;
   const card = since && {
     since, playing,
     onReplay: () => {

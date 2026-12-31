@@ -1,6 +1,6 @@
 import type { Season, TreeKind } from "./config.ts";
 
-/** What a person lets the other forest members see. Leaves hint at progress toward their leaf goal. */
+/** What a person lets the other members of one forest see. Leaves hint at progress toward their leaf goal. */
 export const SHARING = ["none", "growth", "leaves"] as const;
 export type Sharing = (typeof SHARING)[number];
 
@@ -28,14 +28,36 @@ export interface Cheer {
   date: string;
 }
 
+/** A forest someone asked you to join. Nobody there sees you until you accept. */
+export interface ForestInvitation {
+  id: number;
+  name: string;
+  /** Null when that person has since left FitGrove. */
+  from: string | null;
+  /** Names of the people already in it. */
+  people: string[];
+}
+
 /** The `/v1/forest` response, shared by the API and the app so they can't drift apart. */
 export interface Forest {
+  /** The forest shown here. Null when you are in none. */
+  id: number | null;
+  title: string | null;
+  /** Whether you started it, so you can rename it and remove people. */
+  mine: boolean;
+  /** Every forest you are in, this one included, and who else is there or has been invited. */
+  forests: { id: number; name: string; people: { id: number; invited: boolean }[] }[];
+  invitations: ForestInvitation[];
+  /** People from your other forests who aren't in this one, and whether they are already invited. */
+  known: { id: number; name: string; invited: boolean }[];
+  /** Your own name, the same in every forest. */
   name: string;
+  /** What you share in this forest. */
   sharing: Sharing;
-  /** Empty until you join. */
+  /** Empty until you are in a forest. */
   trees: ForestTree[];
-  /** Cheers for you from the last few days, newest first. Empty until you join. */
+  /** Cheers for you from the last few days, newest first, from anyone you share a forest with. */
   cheers: Cheer[];
-  /** Your own finished trees, whether or not you have joined. */
+  /** Your own finished trees, whether or not you are in a forest. */
   planted: TreeKind[];
 }

@@ -23,7 +23,7 @@ export function Landing({ onBack }: { onBack?: () => void }) {
         <div className="pitch">
           <p className="name">FitGrove</p>
           <h1>Grow a{"\u00a0"}tree with every workout</h1>
-          <p>{invited ? "You're invited to a family forest. Every workout counts, and days off never set your tree back."
+          <p>{invited ? "You're invited to a forest. Every workout counts, and days off never set your tree back."
             : "Run, lift, swim or stretch. It all counts, and days off never set your tree back."}</p>
           <div className="ways">{start}</div>
         </div>

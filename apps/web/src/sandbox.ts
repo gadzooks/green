@@ -31,9 +31,14 @@ interface World {
   cheers: Cheer[];
   /** Every kind of tree side by side, all the size of yours. */
   lineup: boolean;
+  /** What you share in the family forest. With "none" you aren't in it. */
   sharing: Sharing;
+  /** Forests started here, with the made-up friends who joined, by id. */
+  groups: { id: number; name: string; sharing: Sharing; friends: number[] }[];
+  family: string;
   name: string;
 }
+const FAMILY = 1;
 
 const DAY_MS = 86_400_000;
 const KINDS = ["Run", "Yoga", "Lift", "Walk", "Ride"];
@@ -48,7 +53,7 @@ const put = <T extends { date: string }>(list: T[], item: T, same = (a: T) => a.
  */
 export function createSandbox() {
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-  let world: World = { versions: [], workouts: [], weights: [], calories: [], dailies: [], plantings: [], friends: 0, cheered: [], cheers: [], lineup: false, sharing: "none", name: "You" };
+  let world: World = { versions: [], workouts: [], weights: [], calories: [], dailies: [], plantings: [], friends: 0, cheered: [], cheers: [], lineup: false, sharing: "none", groups: [], family: "Family forest", name: "You" };
   let ids = 0;
   let version = 0;
   let away = false;
@@ -124,15 +129,41 @@ export function createSandbox() {
       const others = world.dailies.filter((d) => d.kind !== kind || d.date !== date);
       return ok(change({ dailies: amount > 0 ? [...others, { kind, date, amount }] : others }));
     },
-    forest: () => {
+    forest: (id) => {
+      const inFamily = world.sharing !== "none";
+      const inThem = (ids: number[]) => ids.map((id) => ({ id, invited: false }));
+      const forests = [
+        ...(inFamily ? [{ id: FAMILY, name: world.family, people: inThem(FRIENDS.slice(0, world.friends).map((f) => f.id)) }] : []),
+        ...world.groups.map(({ id, name, friends }) => ({ id, name, people: inThem(friends) })),
+      ];
+      const here = forests.find((one) => one.id === id) ?? forests[0];
+      const group = world.groups.find((one) => one.id === here?.id);
       const { growth, stage, season, tree: kind, health } = tree();
       const planted = world.plantings.map((p) => p.tree);
       const you: ForestTree = { id: 1, name: world.name, you: true, tree: kind, season, stage, growth, health, planted, cheered: false };
-      const reply: Forest = { name: world.name, sharing: world.sharing, planted, cheers: world.sharing === "none" ? [] : world.cheers,
-        trees: world.sharing === "none" ? [] : [you, ...others(you).map((f) => ({ ...f, cheered: world.cheered.includes(f.id) }))] };
+      const everyone = inFamily ? others(you) : [];
+      const present = group ? FRIENDS.filter((f) => group.friends.includes(f.id)) : everyone;
+      const reply: Forest = {
+        id: here?.id ?? null, title: here?.name ?? null, mine: here !== undefined, forests, invitations: [],
+        known: group ? everyone.filter((f) => !group.friends.includes(f.id)).map(({ id, name }) => ({ id, name, invited: false })) : [],
+        name: world.name, sharing: group?.sharing ?? world.sharing, planted, cheers: here ? world.cheers : [],
+        trees: here ? [you, ...present.map((f) => ({ ...f, cheered: world.cheered.includes(f.id) }))] : [],
+      };
       return ok(reply);
     },
-    saveForest: (name, sharing) => ok(change({ name, sharing, ...(sharing === "none" && { friends: 0, lineup: false }) })),
+    saveForest: (id, name, sharing) => ok(change(id === FAMILY ? { name, sharing } : { name, groups: world.groups.map((g) => (g.id === id ? { ...g, sharing } : g)) })),
+    startForest: (name) => {
+      const id = Math.max(FAMILY, ...world.groups.map((g) => g.id)) + 1;
+      change({ groups: [...world.groups, { id, name, sharing: "growth", friends: [] }] });
+      return ok({ id });
+    },
+    renameForest: (id, name) => ok(change(id === FAMILY ? { family: name } : { groups: world.groups.map((g) => (g.id === id ? { ...g, name } : g)) })),
+    leaveForest: (id) => ok(change(id === FAMILY ? { sharing: "none", friends: 0, lineup: false } : { groups: world.groups.filter((g) => g.id !== id) })),
+    // Made-up friends accept at once.
+    inviteMember: (id, personId) => ok(change({ groups: world.groups.map((g) => (g.id === id ? { ...g, friends: [...g.friends, personId] } : g)) })),
+    removeMember: (id, person) => (id === FAMILY ? failed("Choose the number of friends below instead")
+      : ok(change({ groups: world.groups.map((g) => (g.id === id ? { ...g, friends: g.friends.filter((f) => f !== person.id) } : g)) }))),
+    useCode: () => failed("Invitations don't work in admin mode"),
     cheer: (id) => ok(change({ cheered: [...world.cheered, id] })),
     plant: (next) => {
       const days = replay(world.versions, world, Date.now());
@@ -213,7 +244,7 @@ export function createSandbox() {
       change({ friends, lineup: false, sharing: world.sharing === "none" ? "growth" : world.sharing, cheers: next ? [{ name: next.name, date: today() }, ...world.cheers] : world.cheers });
     },
     /** Someone who just joined, before first-run setup. */
-    newcomer: () => change({ versions: [], workouts: [], weights: [], calories: [], dailies: [], plantings: [], friends: 0, cheered: [], cheers: [], lineup: false, sharing: "none" }),
+    newcomer: () => change({ versions: [], workouts: [], weights: [], calories: [], dailies: [], plantings: [], friends: 0, cheered: [], cheers: [], lineup: false, sharing: "none", groups: [], family: "Family forest" }),
   };
   sandbox.grow(0);
   return sandbox;

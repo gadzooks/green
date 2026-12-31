@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { type Client, inviteLink, type Person } from "./api.ts";
+import { useCallback, useEffect, useState } from "react";
+import type { Client, Person } from "./api.ts";
+import { type Invite, SendInvitation } from "./SendInvitation.tsx";
 
-/** Owner only: invite people, and replace codes for those who lost access. */
+/** Owner only: everyone on this server, with a new code for those who lost access. Inviting is on the forest page. */
 export function People({ api }: { api: Client }) {
   const [people, setPeople] = useState<Person[]>([]);
-  const [invite, setInvite] = useState<{ code: string; name: string } | null>(null);
+  const [invite, setInvite] = useState<Invite | null>(null);
   const [removing, setRemoving] = useState<Person | null>(null);
-  const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -15,11 +15,10 @@ export function People({ api }: { api: Client }) {
   }, [api]);
   useEffect(() => void load(), [load]);
 
-  const create = async (who: Parameters<Client["invite"]>[0]) => {
-    const result = await api.invite(who);
-    setCopied(false);
+  const replace = async (personId: number) => {
+    const result = await api.invite({ personId });
     setInvite(result.kind === "ok" ? result.data : null);
-    setError(result.kind === "ok" ? null : result.kind === "failed" ? result.message : "Only the owner can invite people");
+    setError(result.kind === "ok" ? null : result.kind === "failed" ? result.message : "Only the owner can replace access");
   };
 
   const remove = async (person: Person) => {
@@ -29,44 +28,17 @@ export function People({ api }: { api: Client }) {
     load();
   };
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const form = event.currentTarget;
-    create({ name: String(new FormData(form).get("name")) });
-    form.reset();
-  };
-
-  const message = invite && `Grow a tree with me on FitGrove! Open this link to join: ${inviteLink(location.origin, invite.code)}`;
-
-  const send = async (text: string) => {
-    if (navigator.share) return navigator.share({ text }).catch(() => {}); // Closing the share sheet also rejects.
-    await navigator.clipboard.writeText(text);
-    setCopied(true);
-  };
-
   return (
     <>
-      <p>Everyone you invite grows their own tree in the family forest. To see them, join it yourself from the first screen.</p>
-      <form onSubmit={submit}>
-        <label>Name<input name="name" maxLength={40} autoComplete="off" required /></label>
-        <button className="secondary">Create invitation</button>
-      </form>
+      <p>Everyone who uses this FitGrove. To invite someone, open the forest they should join.</p>
       <p role="alert">{error}</p>
-      {invite && message && (
-        <div className="invite" role="status">
-          <p>Send {invite.name} this invitation. The link joins for them. It works once, within 2 days, and won't be shown again.</p>
-          <output>{invite.code}</output>
-          <button onClick={() => send(message)}>
-            {copied ? "Copied" : "Send invitation"}
-          </button>
-        </div>
-      )}
+      {invite && <SendInvitation key={invite.code} invite={invite} />}
       {people.length > 0 && (
         <ul>
           {people.map((person) => (
             <li className="entry" key={person.id}>
               <span>{person.name}</span>
-              <button className="quiet" onClick={() => create({ personId: person.id })}>Replace lost access</button>
+              <button className="quiet" onClick={() => replace(person.id)}>Replace lost access</button>
               <button className="quiet" aria-label={`Remove ${person.name}`} onClick={() => setRemoving(person)}>Remove</button>
             </li>
           ))}

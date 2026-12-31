@@ -53,8 +53,14 @@ it("asks the server for exactly the right thing", async () => {
     [() => api.setCalories("2026-01-01", 1900), "PUT /calories/2026-01-01", { kcal: 1900 }],
     [() => api.setWeight("2026-01-01", 80.5), "PUT /weight/2026-01-01", { kg: 80.5 }],
     [() => api.setDaily("water", "2026-01-01", 500), "PUT /daily/water/2026-01-01", { amount: 500 }],
-    [() => api.saveForest("Alex", "leaves"), "PUT /forest", { name: "Alex", sharing: "leaves" }],
+    [() => api.saveForest(3, "Alex", "leaves"), "PUT /forest", { id: 3, name: "Alex", sharing: "leaves" }],
     [() => api.cheer(2), "POST /cheers", { personId: 2 }],
+    [() => api.forest(3), "GET /forest?id=3"],
+    [() => api.startForest("Friends"), "POST /forests", { name: "Friends" }],
+    [() => api.renameForest(3, "Runners"), "PUT /forests/3", { name: "Runners" }],
+    [() => api.leaveForest(3), "DELETE /forests/3/me"],
+    [() => api.inviteMember(3, 2), "POST /forests/3/members", { personId: 2 }],
+    [() => api.removeMember(3, { id: 2, name: "Sam" }), "DELETE /forests/3/members/2", { name: "Sam" }],
     [() => api.plant("oak"), "POST /plantings", { tree: "oak" }],
     // The name goes too, because ids can be used again.
     [() => api.removePerson({ id: 2, name: "Sam" }), "DELETE /people/2", { name: "Sam" }],
@@ -277,7 +283,7 @@ describe("admin mode", () => {
   it("never contacts the server", async () => {
     const fetch = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("offline"));
     const { api } = createSandbox();
-    await Promise.all([api.tree(), api.me(), api.settings(), api.progress(), api.forest(), api.people(), api.history("2000-01-01", "2100-01-01"),
+    await Promise.all([api.tree(), api.me(), api.settings(), api.progress(), api.forest(null), api.people(), api.history("2000-01-01", "2100-01-01"),
       api.addWorkout({ start: new Date().toISOString(), minutes: 30, type: "Run" }), api.setWeight("2026-01-01", 80), api.setCalories("2026-01-01", 2000), api.deleteMe(), api.removePerson({ id: 2, name: "Maya" })]);
     expect(fetch).not.toHaveBeenCalled();
     fetch.mockRestore();
@@ -318,7 +324,7 @@ describe("admin mode", () => {
     await sandbox.api.cheer(2);
     sandbox.getCheered();
     sandbox.getCheered();
-    const forest = () => data(sandbox.api.forest());
+    const forest = () => data(sandbox.api.forest(null));
     expect((await forest()).trees.map((t) => t.cheered)).toEqual([false, true, false]);
     expect((await forest()).cheers.map((c) => c.name)).toEqual(["Theo", "Maya"]);
     sandbox.pass(1);
@@ -369,7 +375,7 @@ describe("admin mode", () => {
     await data(sandbox.api.plant("oak"));
     expect(await data(sandbox.api.tree())).toMatchObject({ tree: "oak", growth: 0, stage: 0 });
     sandbox.grow(9);
-    const { trees } = await data(sandbox.api.forest());
+    const { trees } = await data(sandbox.api.forest(null));
     expect(trees).toHaveLength(3);
     expect(trees[0]).toMatchObject({ you: true, growth: 9, planted: ["sequoia"] });
   });
@@ -379,7 +385,7 @@ describe("admin mode", () => {
     sandbox.setLook({ tree: "oak", season: "winter" });
     sandbox.setLineup(true);
     sandbox.grow(40);
-    const forest = async () => (await data(sandbox.api.forest())).trees;
+    const forest = async () => (await data(sandbox.api.forest(null))).trees;
     expect((await forest()).map((t) => t.tree).sort()).toEqual([...TREE_KINDS].sort());
     expect((await forest()).every((t) => t.growth === 40 && t.season === "winter")).toBe(true);
     expect((await forest()).filter((t) => t.you).map((t) => t.tree)).toEqual(["oak"]);

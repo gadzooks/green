@@ -6,6 +6,8 @@ import { fromKg, fromMl, waterUnit } from "./units.ts";
 import { ANIMAL_NAMES, GUEST_NAMES } from "./wildlife.ts";
 
 export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+/** "Sam", "Sam and Kim" or "Sam, Kim and Lee". */
+export const listed = (names: readonly string[]) => (names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0] ?? "");
 
 /** "a sapling", but names like General Sherman and "Ancient oak" read better on their own terms. */
 function toBecome(tree: TreeState): string {
@@ -58,11 +60,7 @@ export function newsFrom(before: TreeState, after: TreeState, welcomeBack = fals
 }
 
 /** "Maya, Theo and Sam cheered for you", once each even if they cheered on two days. */
-export function cheerSummary(cheers: readonly Cheer[]): string {
-  const names = [...new Set(cheers.map((cheer) => cheer.name))];
-  const listed = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
-  return `${listed} cheered for you`;
-}
+export const cheerSummary = (cheers: readonly Cheer[]) => `${listed([...new Set(cheers.map((cheer) => cheer.name))])} cheered for you`;
 /** Those that weren't there last time. */
 export const newCheers = (before: readonly Cheer[], after: readonly Cheer[]) =>
   after.filter((cheer) => !before.some((old) => old.name === cheer.name && old.date === cheer.date));

@@ -31,7 +31,7 @@ Use TestFlight. Testers don't need developer accounts.
 
 1. Done 2026-12-30: the FitGrove app record in App Store Connect, with the bundle ID `com.karwande.grow`.
 2. Run `pnpm release:ios --check` once, to see that the app builds and signs. Then run `pnpm release:ios` to upload it.
-3. In the TestFlight tab, fill in Test Information. The reviewer needs a sign-in that doesn't expire, so give them the write token of a separate person who has left the family forest, not an invite code.
+3. In the TestFlight tab, fill in Test Information. The reviewer needs a sign-in that doesn't expire, so give them the write token of a separate person who has left every forest, not an invite code.
 4. Create an internal group, which Apple requires first, then an external one. Add the build to the external group and submit it for review.
 5. Once approved, create the group's public link and put it in `TESTFLIGHT_URL` in `apps/web/src/api.ts`. Invitations then show how to install the app and join.
 

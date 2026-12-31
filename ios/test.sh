@@ -26,7 +26,9 @@ curl -fsS -o /dev/null -X PUT "$api/v1/settings" -H "Authorization: Bearer $toke
   "tree":"oak","season":"home","calorieTarget":null,"calorieTolerancePct":10,"weeklyWorkoutTarget":3,"minWorkoutMinutes":20,
   "leafGoal":"steps","goalWeightKg":null,"units":"lb","weekStartsOn":1,"timezone":"America/Los_Angeles"}'
 
-code=$(curl -fsS -X POST "$api/v1/invites" -H "Authorization: Bearer $token" -d '{"name":"Sam"}' | sed 's/.*"code":"\([^"]*\)".*/\1/')
+# The owner has to be in a forest to invite someone to it.
+curl -fsS -X PUT "$api/v1/forest" -H "Authorization: Bearer $token" -d '{"id":1,"name":"Alex","sharing":"growth"}'
+code=$(curl -fsS -X POST "$api/v1/invites" -H "Authorization: Bearer $token" -d '{"name":"Sam","forestId":1}' | sed 's/.*"code":"\([^"]*\)".*/\1/')
 
 # Build once, then run the tests side by side.
 xcodebuild build-for-testing -project Grow.xcodeproj -scheme Grow \

@@ -256,7 +256,7 @@ function WeighSheet({ api, settings, onClose }: DialogProps) {
           <label><span className="unseen">Weight in {units}</span><input type="number" inputMode="decimal" step="0.1" min={min} max={max} required value={weight} onChange={(event) => setWeight(event.target.value)} /></label>
           <button type="button" className="secondary" aria-label={`More, by 0.2 ${units}`} onClick={() => step(0.2)}>+</button>
         </div>
-        <p className="note">In {units}. Your tree follows your 7-day average, so one high day won't hurt it. The family forest never shows this number.</p>
+        <p className="note">In {units}. Your tree follows your 7-day average, so one high day won't hurt it. Your forests never show this number.</p>
         <p role="alert">{error}</p>
         <button className="water" disabled={busy}>Water your tree</button>
         <details>

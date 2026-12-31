@@ -55,8 +55,18 @@ export const client = (token: string) => ({
   setCalories: (date: string, kcal: number) => send<void>("PUT", `/calories/${date}`, token, { kcal }),
   setWeight: (date: string, kg: number) => send<void>("PUT", `/weight/${date}`, token, { kg }),
   setDaily: (kind: DailyKind, date: string, amount: number) => send<void>("PUT", `/daily/${kind}/${date}`, token, { amount }),
-  forest: () => send<Forest>("GET", "/forest", token),
-  saveForest: (name: string, sharing: Forest["sharing"]) => send<void>("PUT", "/forest", token, { name, sharing }),
+  /** One of your forests, or the first if you aren't in that one. */
+  forest: (id: number | null) => send<Forest>("GET", id === null ? "/forest" : `/forest?id=${id}`, token),
+  /** Your name everywhere, and what you share in this forest. Also accepts an invitation to it. */
+  saveForest: (id: number, name: string, sharing: "growth" | "leaves") => send<void>("PUT", "/forest", token, { id, name, sharing }),
+  startForest: (name: string) => send<{ id: number }>("POST", "/forests", token, { name }),
+  renameForest: (id: number, name: string) => send<void>("PUT", `/forests/${id}`, token, { name }),
+  /** Also turns down an invitation. */
+  leaveForest: (id: number) => send<void>("DELETE", `/forests/${id}/me`, token),
+  inviteMember: (id: number, personId: number) => send<void>("POST", `/forests/${id}/members`, token, { personId }),
+  removeMember: (id: number, person: Person) => send<void>("DELETE", `/forests/${id}/members/${person.id}`, token, { name: person.name }),
+  /** Turns an invitation link into an invitation for someone who already has a tree. */
+  useCode: (code: string) => send<void>("POST", "/forests/code", token, { code }),
   /** One tap, once a day for each friend. Only they see it. */
   cheer: (personId: number) => send<void>("POST", "/cheers", token, { personId }),
   /** Plants the finished tree for good and starts a seed of this kind. */
@@ -64,7 +74,7 @@ export const client = (token: string) => ({
   people: () => send<{ people: Person[] }>("GET", "/people", token),
   removePerson: ({ id, name }: Person) => send<void>("DELETE", `/people/${id}`, token, { name }),
   deleteMe: () => send<void>("DELETE", "/me", token),
-  invite: (who: { name: string } | { personId: number }) =>
+  invite: (who: { name: string; forestId: number } | { personId: number }) =>
     send<{ code: string; name: string }>("POST", "/invites", token, who),
 });
 export type Client = ReturnType<typeof client>;

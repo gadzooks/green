@@ -23,12 +23,12 @@ export function Menu({ api, editable, onOpen }: Props) {
   // Admin mode has no real account, phone or token to manage.
   const real = !isTesting();
   const planks: [Place, string, string, boolean][] = [
-    ["family", "Family forest", "Who is here, and what you share", editable],
+    ["family", "Your forests", "Who is here, invite people, and what you share", editable],
     ["look", "My tree", "Kind, season and a peek ahead", true],
     ["goals", "Goals", "Workouts, weight, units and timezone", editable],
     ["health", healthSource() ?? "Health", "Workouts, steps, water, food and weight", editable && real && healthSource() !== null],
     ["widget", "Widget and watch", "Copy the token they need", editable && real && loadReadToken() !== null],
-    ["people", "People", "Invite someone to grow their own", editable && owner],
+    ["people", "People", "Replace lost access, or remove someone", editable && owner],
     ["admin", "Admin mode", "Try everything with made-up data", editable && owner],
     ["device", "Privacy and data", "Disconnect this device or delete your data", real],
     ["about", "About FitGrove", "What it is, and how it works", real],

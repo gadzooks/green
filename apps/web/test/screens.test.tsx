@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { setStill } from "./browser.ts";
-import { addDays, type Cheer, CONFIG, DEFAULT_SETTINGS, dateIn, type Forest, type ForestTree } from "@grow/engine";
+import { addDays, CONFIG, DEFAULT_SETTINGS, dateIn, type Forest, type ForestTree } from "@grow/engine";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -58,7 +58,7 @@ function serve(replies: Record<string, (body: any) => Response | object | undefi
     if (reply) return Response.json(reply);
     const { api } = sandbox;
     const known: Record<string, () => Promise<Result<unknown>>> = {
-      "GET /tree": api.tree, "GET /settings": api.settings, "GET /progress": api.progress, "GET /forest": api.forest,
+      "GET /tree": api.tree, "GET /settings": api.settings, "GET /progress": api.progress, "GET /forest": () => api.forest(null),
       "GET /me": () => ok({ name: "Alex", owner: true }), "GET /people": () => ok({ people: [{ id: 2, name: "Sam" }] }),
       "GET /history": () => api.history("2000-01-01", "2100-01-01"),
     };
@@ -324,22 +324,19 @@ describe("the owner", () => {
     expect(document.body.className).toBe("");
   });
 
-  it("invites, replaces lost access, and removes someone only after asking", async () => {
+  it("replaces lost access, and removes someone only after asking", async () => {
     const api = {
       people: vi.fn(() => ok({ people: [{ id: 2, name: "Sam" }] })),
-      invite: vi.fn((who: object) => ok({ code: "ABCD-EFGH-JK23", name: "name" in who ? "Kim" : "Sam" })),
+      invite: vi.fn(() => ok({ code: "ABCD-EFGH-JK23", name: "Sam" })),
       removePerson: vi.fn(() => ok(undefined)),
     };
     const share = vi.fn(async () => {});
     vi.stubGlobal("navigator", { ...navigator, share });
     render(<People api={api as unknown as Client} />);
-    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Kim" } });
-    fireEvent.click(button("Create invitation"));
-    await waitFor(() => expect(api.invite).toHaveBeenCalledWith({ name: "Kim" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Replace lost access" }));
+    await waitFor(() => expect(api.invite).toHaveBeenCalledWith({ personId: 2 }));
     fireEvent.click(await screen.findByRole("button", { name: "Send invitation" }));
     expect(share).toHaveBeenCalledWith({ text: expect.stringContaining("/#join=ABCD-EFGH-JK23") });
-    fireEvent.click(button("Replace lost access"));
-    await waitFor(() => expect(api.invite).toHaveBeenLastCalledWith({ personId: 2 }));
     fireEvent.click(button("Remove Sam"));
     fireEvent.click(button("Keep them"));
     expect(api.removePerson).not.toHaveBeenCalled();
@@ -569,7 +566,7 @@ describe("the forest and your tree", () => {
     expect(screen.getByText(/34 workouts so far/)).toBeTruthy();
     await press("Cheer for Maya");
     await waitFor(() => expect((button("You cheered for Maya today") as HTMLButtonElement).disabled).toBe(true));
-    const { data } = await sandbox.api.forest() as { data: Forest };
+    const { data } = await sandbox.api.forest(null) as { data: Forest };
     expect(data.trees.filter((t) => t.cheered).map((t) => t.name)).toEqual(["Maya"]);
     await press("Back to the forest");
     expect(screen.getByRole("region", { name: "Forest" })).toBeTruthy();
@@ -700,46 +697,201 @@ describe("coming back", () => {
   });
 });
 
-describe("the family page", () => {
+describe("your forests", () => {
   const tree = (id: number, name: string, more: Partial<ForestTree> = {}): ForestTree =>
     ({ id, name, you: id === 1, tree: "oak", season: "home", stage: 2, growth: 7, health: null, planted: [], cheered: false, ...more });
-  function page(sharing: Forest["sharing"], saveForest: Client["saveForest"] = () => ok(undefined), cheers: Cheer[] = []) {
-    const trees = [tree(1, "Alex"), tree(2, "Sam", { health: 95, planted: ["cypress"] })];
-    const [save, onVisit, onCheer, onChanged] = [vi.fn(saveForest), vi.fn(), vi.fn(async () => {}), vi.fn()];
-    render(<FamilyPage api={{ saveForest: save } as unknown as Client} forest={{ name: "Alex", sharing, trees, planted: [], cheers }} trees={trees} problem={null} onCheer={onCheer} onVisit={onVisit} onChanged={onChanged} />);
-    return { save, onVisit, onCheer, onChanged };
+  const FAMILY: Forest = {
+    id: 1, title: "Family", mine: true, forests: [{ id: 1, name: "Family", people: [] }, { id: 2, name: "Friends", people: [] }], invitations: [], known: [{ id: 5, name: "Lee", invited: false }, { id: 6, name: "Max", invited: true }],
+    name: "Alex", sharing: "growth", planted: [], cheers: [], trees: [tree(1, "Alex"), tree(2, "Sam", { health: 95, planted: ["cypress"] })],
+  };
+  const NONE: Forest = { ...FAMILY, id: null, title: null, mine: false, forests: [], known: [], sharing: "none", trees: [] };
+  const invitation = { id: 9, name: "Runners", from: "Kim", people: ["Kim", "Lee"] };
+
+  function page(change: Partial<Forest> = {}, replies: Partial<Client> = {}) {
+    const forest = { ...FAMILY, ...change };
+    const done = () => vi.fn(() => ok(undefined));
+    const api = { saveForest: done(), startForest: vi.fn(() => ok({ id: 3 })), renameForest: done(), leaveForest: done(), inviteMember: done(), removeMember: done(), invite: vi.fn(() => ok({ code: "ABCD-EFGH-JK23", name: "Zoe" })), ...replies };
+    const [onVisit, onCheer, onSwitch, onChanged] = [vi.fn(), vi.fn(async () => {}), vi.fn(), vi.fn()];
+    render(<FamilyPage api={api as unknown as Client} forest={forest} trees={forest.trees} problem={null} onCheer={onCheer} onVisit={onVisit} onSwitch={onSwitch} onChanged={onChanged} />);
+    return { api, onVisit, onCheer, onSwitch, onChanged };
   }
 
-  it("joins without sharing leaves unless you choose to", async () => {
-    const { save, onChanged } = page("none");
-    await press("Join the family forest");
+  it("accepts an invitation without sharing leaves unless you choose to", async () => {
+    const { api, onSwitch } = page({ ...NONE, invitations: [invitation] });
+    expect(screen.getByText("Kim invited you. Already there: Kim and Lee.")).toBeTruthy();
     await press("Join");
-    expect(save).toHaveBeenCalledWith("Alex", "growth");
-    expect(onChanged).toHaveBeenCalled();
+    expect(api.saveForest).not.toHaveBeenCalled();
+    await press("Join");
+    expect(api.saveForest).toHaveBeenCalledWith(9, "Alex", "growth");
+    expect(onSwitch).toHaveBeenCalledWith(9);
   });
 
-  it("shares leaves, and leaves the forest", async () => {
-    const { save } = page("growth");
+  it("turns an invitation down, and says when joining fails", async () => {
+    const { api, onSwitch } = page({ invitations: [{ ...invitation, from: null, people: [] }] }, { saveForest: () => failed("Offline") });
+    expect(screen.getByRole("heading", { name: "You're invited to Runners" })).toBeTruthy();
+    await press("Join");
+    await press("Join");
+    expect(screen.getByText("Nothing changed. Offline.")).toBeTruthy();
+    expect(onSwitch).not.toHaveBeenCalled();
+    await press("Cancel");
+    await press("No thanks");
+    expect(api.leaveForest).toHaveBeenCalledWith(9);
+  });
+
+  it("switches between forests, and starts another", async () => {
+    const { api, onSwitch } = page();
+    expect(button("Family").getAttribute("aria-current")).toBe("true");
+    await press("Friends");
+    expect(onSwitch).toHaveBeenLastCalledWith(2);
+    await press("Start another forest");
+    await userEvent.type(screen.getByLabelText("Forest name"), "Runners");
+    await press("Start");
+    expect(api.startForest).toHaveBeenCalledWith("Runners");
+    expect(onSwitch).toHaveBeenLastCalledWith(3, true);
+  });
+
+  it("offers a first forest to someone in none, and explains a failure", async () => {
+    page(NONE, { startForest: () => failed("Offline") });
+    expect(screen.queryByRole("button", { name: "Invite someone" })).toBeNull();
+    await press("Start a forest");
+    await userEvent.type(screen.getByLabelText("Forest name"), "Friends");
+    await press("Start");
+    expect(await screen.findByText("Nothing changed. Offline.")).toBeTruthy();
+  });
+
+  it("invites people you know in the app, and anyone else with a link", async () => {
+    const share = vi.fn(async () => {});
+    vi.stubGlobal("navigator", { ...navigator, share });
+    const { api, onChanged } = page();
+    await press("Invite someone");
+    expect(button("Max is invited")).toHaveProperty("disabled", true);
+    await press("Invite Lee");
+    expect(api.inviteMember).toHaveBeenCalledWith(1, 5);
+    expect(onChanged).toHaveBeenCalled();
+    await userEvent.type(screen.getByLabelText("Or someone else's name"), "Zoe");
+    await press("Create invitation");
+    expect(api.invite).toHaveBeenCalledWith({ name: "Zoe", forestId: 1 });
+    await press("Send invitation");
+    expect(share).toHaveBeenCalledWith({ text: expect.stringContaining("/#join=ABCD-EFGH-JK23") });
+    await press("Done");
+    expect(button("Invite someone")).toBeTruthy();
+  });
+
+  it("says why nobody was invited", async () => {
+    page({ known: [] }, { invite: () => failed("FitGrove is full for now") });
+    await press("Invite someone");
+    await userEvent.type(screen.getByLabelText("Their name"), "Zoe");
+    await press("Create invitation");
+    expect(await screen.findByText("Not invited. FitGrove is full for now.")).toBeTruthy();
+  });
+
+  it("shares leaves in one forest, and leaves it", async () => {
+    const { api } = page();
     await press("What you share");
-    await userEvent.click(screen.getByLabelText("Show my real leaves too"));
+    await userEvent.click(screen.getByLabelText("Show my real leaves here"));
     await press("Save");
-    expect(save).toHaveBeenLastCalledWith("Alex", "leaves");
+    expect(api.saveForest).toHaveBeenCalledWith(1, "Alex", "leaves");
     await press("What you share");
-    await press("Leave the forest");
-    expect(save).toHaveBeenLastCalledWith("Alex", "none");
+    await press("Leave Family");
+    expect(api.leaveForest).toHaveBeenCalledWith(1);
+  });
+
+  it("lets whoever started a forest rename it, and remove someone only after asking", async () => {
+    const { api } = page();
+    await press("Rename this forest");
+    await userEvent.clear(screen.getByLabelText("Forest name"));
+    await userEvent.type(screen.getByLabelText("Forest name"), "Home");
+    await press("Save");
+    expect(api.renameForest).toHaveBeenCalledWith(1, "Home");
+    await press("Remove Sam");
+    await press("Keep them");
+    expect(api.removeMember).not.toHaveBeenCalled();
+    await press("Remove Sam");
+    await press("Remove");
+    expect(api.removeMember).toHaveBeenCalledWith(1, expect.objectContaining({ id: 2, name: "Sam" }));
+  });
+
+  it("shows neither to anyone else", () => {
+    page({ mine: false });
+    for (const name of ["Rename this forest", "Remove Sam"]) expect(screen.queryByRole("button", { name })).toBeNull();
   });
 
   it("explains a failure, and visits or cheers for a friend", async () => {
-    const { onVisit, onCheer, onChanged } = page("growth", () => failed("Offline"), [{ name: "Sam", date: today() }]);
+    const { onVisit, onCheer, onChanged } = page({ cheers: [{ name: "Sam", date: today() }] }, { saveForest: refused });
     expect(screen.getByText(/Sam cheered/)).toBeTruthy();
-    await press("What you share");
-    await press("Save");
-    expect(screen.getByRole("alert").textContent).toBe("Not saved. Offline.");
-    expect(onChanged).not.toHaveBeenCalled();
     await press("Visit Sam's tree");
     expect(onVisit.mock.calls[0]![0]).toMatchObject({ id: 2 });
     await press("Cheer for Sam");
     expect(onCheer).toHaveBeenCalledWith(2);
+    await press("What you share");
+    await press("Save");
+    expect(screen.getByText("Nothing changed. Your token no longer works.")).toBeTruthy();
+    expect(onChanged).not.toHaveBeenCalled();
+  });
+
+  it("works from the first screen, with different people in each forest", async () => {
+    await open((sandbox) => sandbox.setFriends(3));
+    await press(/^Family forest/);
+    await press("Start another forest");
+    await userEvent.type(screen.getByLabelText("Forest name"), "Friends");
+    await press("Start");
+    expect(await screen.findByRole("heading", { name: "Friends" })).toBeTruthy();
+    await press("Invite someone");
+    await press("Invite Theo");
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Invite Theo" })).toBeNull());
+    await press("Done");
+    await press("Friends");
+    expect(await screen.findByRole("button", { name: /^Theo's tree/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Maya's tree/ })).toBeNull();
+    await press(/^Friends/);
+    await press("Family forest");
+    expect(await screen.findByRole("button", { name: /^Maya's tree/ })).toBeTruthy();
+  });
+
+  it("invites someone from their tree, to a forest you have or a new one", async () => {
+    const { sandbox } = await open((s) => s.setFriends(2));
+    await sandbox.api.startForest("Friends");
+    await press("Maya's tree, see it up close");
+    await press("Invite to another forest");
+    await press("Invite to Friends");
+    expect(await screen.findByText("Already in")).toBeTruthy();
+    await userEvent.type(screen.getByLabelText("Or start a new forest"), "Runners");
+    await press("Start and invite Maya");
+    await waitFor(() => expect(screen.getAllByText("Already in")).toHaveLength(2));
+    const { data } = await sandbox.api.forest(null) as { data: Forest };
+    expect(data.forests.map((one) => [one.name, one.people.map((person) => person.id)])).toEqual([["Family forest", [2, 3]], ["Friends", [2]], ["Runners", [2]]]);
+    await press("Close");
+    expect(screen.getByRole("heading", { name: "Maya's tree" })).toBeTruthy();
+  });
+
+  it("says who is only invited, and why an invitation failed", async () => {
+    const trees = [tree(1, "Alex"), tree(2, "Sam")];
+    const reply = { ...FAMILY, trees, forests: [{ id: 1, name: "Family", people: [] }, { id: 2, name: "Friends", people: [{ id: 2, invited: true }] }] };
+    await open(() => {}, { forest: () => ok(reply), startForest: () => failed("You can be in 10 forests") });
+    await press("Sam's tree, see it up close");
+    await press("Invite to another forest");
+    expect(screen.getByText("Invited")).toBeTruthy();
+    await userEvent.type(screen.getByLabelText("Or start a new forest"), "More");
+    await press("Start and invite Sam");
+    expect(await screen.findByText("Not invited. You can be in 10 forests.")).toBeTruthy();
+  });
+
+  it("turns a link opened by someone with a tree into an invitation, and forgets the code", async () => {
+    saveTokens("secret");
+    history.replaceState(null, "", "/#join=ABCD-EFGH-JK23");
+    const { sent } = serve({ "GET /forest": () => ({ ...NONE, invitations: [invitation] }) });
+    render(<App />);
+    expect(await screen.findByText(/^Kim invited you/)).toBeTruthy();
+    expect(sent("POST /forests/code").map((one) => one.body)).toEqual([{ code: "ABCD-EFGH-JK23" }]);
+    expect(location.hash).toBe("");
+  });
+
+  it("says when that link no longer works", async () => {
+    saveTokens("secret");
+    history.replaceState(null, "", "/#join=ABCD-EFGH-JK23");
+    serve({ "POST /forests/code": () => Response.json({ error: "That invitation is expired" }, { status: 400 }) });
+    render(<App />);
+    expect(await screen.findByText(/That invitation is expired/)).toBeTruthy();
   });
 });
 

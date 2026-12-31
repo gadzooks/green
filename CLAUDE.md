@@ -1,6 +1,6 @@
 # FitGrove: a tree that tracks workouts and calories
 
-A small app: each person has a separate tree. Today people join only by the owner's invitation. Open sign-up is decided but not built (see Open sign-up). Family members show theirs in a shared forest, and can leave it. Workouts grow a tree from a seed, and a goal each person chooses (water, steps, weight loss or none) fills out its leaves. It can always recover. The same tree appears in a React PWA, an iPhone app, an iPhone Home Screen widget and a Garmin Forerunner 970 watch face.
+A small app: each person has a separate tree. People join by invitation from anyone already here. Starting alone is decided but not built (see Open sign-up). People stand together in forests, such as Family and Friends, and one person can be in several. Workouts grow a tree from a seed, and a goal each person chooses (water, steps, weight loss or none) fills out its leaves. It can always recover. The same tree appears in a React PWA, an iPhone app, an iPhone Home Screen widget and a Garmin Forerunner 970 watch face.
 
 Renamed from Grow on 2026-12-30. People see FitGrove. Internal names keep `grow`: the web address, bundle ID, `grow://`, packages and Xcode project, because changing them would break sign-ins and links.
 
@@ -25,14 +25,14 @@ When a choice is unclear, pick the one that makes someone more likely to want to
 4. **Targets are settings, not constants.**
 5. **How it looks in the iPhone app comes before the website** (owner, 2026-12-31). Design and check every screen at iPhone sizes first (375x667 and 390x844), with room for the notch, the Home bar and a thumb. When a choice suits one and not the other, the iPhone app wins. The website must still work, but it can be plainer.
 
-Not in v1: social features beyond the family forest and its cheers, App Store or Connect IQ store release, food database, barcode scanning.
+Not in v1: social features beyond forests and their cheers, App Store or Connect IQ store release, food database, barcode scanning.
 
 ## Open sign-up
 
-Decided by the owner on 2026-12-31, replacing the earlier rule against it. People can start on their own and invite others, or join by invitation. The plan is in `docs/open-sign-up.md`. Until it is built, only the owner can invite.
+Decided by the owner on 2026-12-31, replacing the earlier rule against it. People can start on their own and invite others, or join by invitation. The plan is in `docs/open-sign-up.md`. Until it is built, nobody can start without an invitation.
 
 - **Nobody should have to see or paste a token.** The app gets and keeps it by itself.
-- **Separate forests come first.** Everyone shares one forest today, so never let strangers sign up before each forest sees only its own members.
+- **Forests stay separate** (owner, 2026-12-31). Someone can be in several, but each shows only its own members, and nobody is added without accepting.
 - **Stay within the free plan.** Going over Cloudflare's daily database limit stops the app for everyone, so the number of people has a cap.
 
 ## Architecture
@@ -80,7 +80,7 @@ The details are in each folder's notes, below. These are the ones that must neve
 - **Growth is workouts only.** Missed days cost nothing and are never mentioned. Never build a count that resets.
 - **Rewards never leave a growing tree,** and what comes next stays a surprise. The app says when, and hints at what, but never names it.
 - **`/v1/tree` stays tiny, and holds no weights.** The watch, the widget and installed apps read it.
-- **Friends see only name, tree, season, stage, growth and planted trees,** and leaf health if someone shares it. Never weights, water, steps, goals, calories or workouts.
+- **People in the same forest see only name, tree, season, stage, growth and planted trees,** and leaf health if someone shares it. Never weights, water, steps, goals, calories or workouts.
 - **Every query is filtered by the person the token identifies.** Never put tokens in URLs, logs or git.
 - **What is stored or shared is in the privacy policy** (`apps/web/public/privacy.html`). Update both together.
 - **Two trees never share a landscape,** and the forest and tree screens never scroll at 375x667.

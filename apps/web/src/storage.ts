@@ -20,9 +20,9 @@ const TOKEN = "grow.token";
 /** Kept only so it can be copied into the widget. The server stores just its hash. */
 const READ_TOKEN = "grow.readToken";
 const SNAPSHOT = "grow.snapshot.2";
-const FOREST = "grow.forest.3";
-/** From before finished trees could be planted, and before cheers. */
-const OLD_FORESTS = ["grow.forest", "grow.forest.2"];
+const FOREST = "grow.forest.4";
+/** From before finished trees could be planted, before cheers, and before several forests. */
+const OLD_FORESTS = ["grow.forest", "grow.forest.2", "grow.forest.3"];
 const LAST_WORKOUT = "grow.lastWorkout";
 /** From before trees could be chosen. */
 const OLD_SNAPSHOT = "grow.snapshot";

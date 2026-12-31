@@ -26,7 +26,7 @@ The setup is in `apps/api/wrangler.jsonc`.
 |---|---|
 | **Workers** | One Worker, `grow`, runs the API (Hono) for `/v1/*` |
 | **Static assets** | The built web app and exported tree pictures. They are free and never run the Worker |
-| **D1** (SQLite) | One database: people, token hashes, invites, forests, settings, logs, plantings and cheers |
+| **D1** (SQLite) | One database: people, token hashes, invites, forests and who is in them, settings, logs, plantings and cheers |
 | **Worker secrets** | The owner's `READ_TOKEN` and `WRITE_TOKEN` |
 | **Staging** | A second Worker and database, `grow-staging`, with made-up data. Each release goes there first (`deploy.md`) |
 

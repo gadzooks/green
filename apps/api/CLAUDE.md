@@ -18,10 +18,17 @@ The root `CLAUDE.md` still applies. Settings and game rules are in `packages/eng
 | `POST /v1/ingest/health` | write | Shortcut sync |
 | `GET /v1/me` | read | Name, and whether this is the owner |
 | `POST /v1/join` | none | Trade an invite code for tokens |
-| `GET`, `PUT /v1/forest` | write | Members' trees, your forest name and sharing, and recent cheers for you |
+| `GET /v1/forest?id` | write | One of your forests, the list of them, invitations for you, and recent cheers |
+| `PUT /v1/forest` | write | Your name, and what you share in one forest. Also accepts an invitation |
+| `POST /v1/forests`, `PUT /v1/forests/:id` | write | Start a forest. Rename one you started |
+| `POST /v1/forests/:id/members` | write | Invite someone from another of your forests, `{"personId": 2}` |
+| `DELETE /v1/forests/:id/members/:personId` | write | Take someone out of a forest you started. The body repeats their name |
+| `DELETE /v1/forests/:id/me` | write | Leave a forest, or turn down an invitation |
+| `POST /v1/forests/code` | write | Someone who already has a tree opened an invitation link |
 | `POST /v1/cheers` | write | Cheer for another member, `{"personId": 2}` |
 | `DELETE /v1/me` | write | Delete everything about yourself. Not for the owner |
-| `GET /v1/people`, `POST /v1/invites` | owner's write | List people, create codes |
+| `POST /v1/invites` | write | A code for someone new, `{"name": "Sam", "forestId": 1}`. With `personId` it replaces lost tokens, for the owner only |
+| `GET /v1/people` | owner's write | List people |
 | `DELETE /v1/people/:id` | owner's write | Remove someone. The body repeats their name, because ids can be reused |
 
 `/v1/tree` must stay tiny, because the watch parses it in a memory-limited background process:
@@ -53,9 +60,18 @@ Ingest payload:
 
 **Deleting** someone removes their rows from every table, plus all spent invites, which hold names. A new table with a `person_id` must be added to `TABLES` in `people.ts`; a test fails if a table is missed. The privacy policy is `apps/web/public/privacy.html`, served at `/privacy`. Update it and its date whenever what is stored or shared changes.
 
-**Family forest** (added 2026-12-30): `people.sharing` is `none`, `growth` or `leaves`. Invited people start at `growth`, and first-run setup tells them so. The owner starts at `none`. Only members see members, and only those with the same `people.forest_id`. Everyone from before 2026-12-31 is in forest 1, and a new person goes to the forest their invite came from. Someone without a forest sees nobody. Any query that crosses people must filter by forest. `/v1/forest` is the one query that crosses people. It returns name, tree, season, stage, growth and planted trees, and leaf health only for `leaves`, because leaf health hints at someone's goal. Never add weights, water, steps, goals, calories or workout details. Its type is shared through `packages/engine/src/forest.ts`.
+**Forests** (several per person since 2026-12-31, owner): `members` says who is in which forest and what they share there: `none`, `growth` or `leaves`.
 
-**Cheers:** one tap, no text, at most once a day for each friend, and only between current members. Only the person cheered sees it, with the sender's name, for 2 days. It isn't tied to a workout, so it says nothing about who did or didn't exercise. Never show counts, rankings or who hasn't cheered. Rows are deleted after 7 days, when the next cheer is sent. The table has two people in it, so deleting someone clears both columns.
+- **`none` means invited but not in yet.** They see nobody there, and nobody sees them. Any query about members must exclude it. `isMember` and `together` do.
+- **Any query that crosses people must go through `members`.** People in Family and in Friends must never learn about each other through someone who is in both. Give the same answer for someone outside your forests and someone who doesn't exist.
+- Any member can invite. People you already share a forest with get an invitation in the app, which names the forest and who is in it. Anyone else gets a code. New people start at `growth`, and first-run setup tells them so.
+- Whoever started a forest can rename it and remove people. When they leave, it passes to whoever has been there longest. A forest nobody is in is deleted (`tidyForests`).
+- Leaving or being removed also cancels the codes that person sent for the forest.
+- Limits: 20 people in a forest and 10 forests for a person, because every look at a forest reads its members' logs.
+- `/v1/forest` returns name, tree, season, stage, growth and planted trees, and leaf health only for `leaves`, because leaf health hints at someone's goal. Never add weights, water, steps, goals, calories or workout details. Its type is shared through `packages/engine/src/forest.ts`.
+- `people.forest_id` and `people.sharing` are old and unread.
+
+**Cheers:** one tap, no text, at most once a day for each friend, and only between people who share a forest. Only the person cheered sees it, with the sender's name, for 2 days. It isn't tied to a workout, so it says nothing about who did or didn't exercise. Never show counts, rankings or who hasn't cheered. Rows are deleted after 7 days, when the next cheer is sent. The table has two people in it, so deleting someone clears both columns.
 
 **Auth:** each person has two random bearer tokens. The read token goes on the widget and watch, and the write token goes in the PWA and Shortcut. The write token can also read. Never put tokens in URLs, logs or git.
 

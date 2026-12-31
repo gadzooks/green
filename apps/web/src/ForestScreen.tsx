@@ -18,7 +18,7 @@ import type { Snapshot } from "./storage.ts";
 import { SWELL, useArrival } from "./TreeCanvas.tsx";
 import { companion, guestBeside } from "./wildlife.ts";
 import { Vine } from "./Vine.tsx";
-import { cheerSummary } from "./words.ts";
+import { cheerSummary, plural } from "./words.ts";
 
 const GROW_MS = 1600;
 /** How long an animal takes to walk in. */
@@ -49,17 +49,18 @@ interface Props {
   onVisit: (tree: ForestTree) => void;
 }
 
-/** The first screen: everyone's trees, or just yours until you join the family forest. It fits without scrolling. */
+/** The first screen: everyone's trees, or just yours until you are in a forest. It fits without scrolling. */
 export function ForestScreen({ api, snapshot, settings, forest, trees, progress, problem, news, burst, surprise, onUnwrap, since, onLogged, onOpen, onVisit }: Props) {
   const { tree, season } = settings ?? snapshot.tree;
-  const joined = forest !== null && forest.sharing !== "none";
+  const joined = forest !== null && forest.id !== null;
+  const invited = forest?.invitations.length ?? 0;
   const cheers = joined ? forest.cheers : [];
 
   return (
     <main className="home">
       <section className="stage" aria-label="Forest">
         <Grove trees={trees} scene={{ tree, season }} burst={burst} surprise={surprise} guest={progress?.guest ?? null} wrapped={onUnwrap !== undefined} welcome={progress?.welcomeBack ?? false} onVisit={onVisit} />
-        <Banner title={joined ? "Family forest" : "Your forest"} detail={!joined ? "Add your family" : trees.length > 1 ? `${trees.length} trees growing` : "First tree here"} onOpen={forest && (() => onOpen("family"))} />
+        <Banner title={joined ? forest.title! : "Your forest"} detail={invited > 0 ? plural(invited, "invitation") : !joined ? "Add family or friends" : trees.length > 1 ? `${trees.length} trees growing` : "First tree here"} onOpen={forest && (() => onOpen("family"))} />
         <Menu api={api} editable={settings !== null} onOpen={onOpen} />
         <p className="news" role="status">{news}</p>
         {!news && cheers.length > 0 && <button className="cheered" onClick={() => onOpen("family")}><Heart />{cheerSummary(cheers)}</button>}

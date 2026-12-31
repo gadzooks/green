@@ -14,7 +14,7 @@
 - **Goals that suit you.** Water, steps, weight loss, a mix of them, or none at all.
 - **Five kinds of tree,** each in its own landscape: giant sequoia, rainforest tree, oak, cypress and banyan.
 - **Surprises along the way.** Animals and gifts arrive as the tree grows.
-- **A shared family forest.** See each other's trees and send cheers. Weights, water, steps, goals, calories and workouts are never shown to others.
+- **Shared forests.** Start one for family and another for friends, and see each other's trees and send cheers. Weights, water, steps, goals, calories and workouts are never shown to others.
 - **One tree on every screen.** The web app, the iPhone app and its widget all read the same data. Garmin watch support is planned.
 
 ## Status

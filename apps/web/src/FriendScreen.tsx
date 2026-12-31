@@ -1,8 +1,10 @@
 import { leavesFor, sizeFor, stageName } from "@grow/art";
-import { CONFIG, conditionFor, type ForestTree } from "@grow/engine";
-import { useRef } from "react";
+import { CONFIG, conditionFor, type Forest, type ForestTree } from "@grow/engine";
+import { useRef, useState } from "react";
+import type { Client } from "./api.ts";
 import { CheerButton } from "./Cheer.tsx";
 import { type Burst } from "./effects.ts";
+import { InviteFriend } from "./InviteFriend.tsx";
 import { BackToForest } from "./Menu.tsx";
 import { usePinch } from "./pinch.ts";
 import { TreeCanvas } from "./TreeCanvas.tsx";
@@ -12,18 +14,23 @@ import { plural } from "./words.ts";
 export const PRIVATE_HEALTH = 100;
 
 interface Props {
+  api: Client;
   friend: ForestTree;
+  /** The forest you came from. */
+  forest: Forest;
   /** Your own workouts. Gifts you haven't had yet stay a surprise. */
   growth: number;
   burst: Burst | null;
   problem: string | null;
   onCheer: () => Promise<void>;
+  onChanged: () => void;
   onBack: () => void;
 }
 
 /** One friend's tree up close, with only what the forest already shows about them. */
-export function FriendScreen({ friend, growth, burst, problem, onCheer, onBack }: Props) {
+export function FriendScreen({ api, friend, forest, growth, burst, problem, onCheer, onChanged, onBack }: Props) {
   const { name, tree, season, stage, health, planted, cheered } = friend;
+  const [inviting, setInviting] = useState(false);
   const view = useRef<HTMLDivElement>(null);
   usePinch(view, { onIn: onBack });
   const kind = `${stageName(tree, stage)}${health === null ? "" : `, ${conditionFor(health)}`}`;
@@ -45,6 +52,8 @@ export function FriendScreen({ friend, growth, burst, problem, onCheer, onBack }
         {problem && <p className="problem" role="status">{problem}.</p>}
         <CheerButton full name={name} cheered={cheered} onCheer={onCheer} />
         <p className="note" role="status">{cheered ? `${name} will see your cheer. You can send another tomorrow.` : `One tap sends hearts. Only ${name} sees who they're from.`}</p>
+        <button className="secondary" onClick={() => setInviting(true)}>Invite to another forest</button>
+        {inviting && <InviteFriend api={api} friend={friend} forest={forest} onChanged={onChanged} onClose={() => setInviting(false)} />}
       </div>
     </main>
   );

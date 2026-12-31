@@ -1,6 +1,6 @@
 # Plan: open sign-up
 
-**Status:** step 1 is live since 2026-12-31. Step 2 is next. The owner decided on 2026-12-31 to allow open sign-up, and agreed to Apple as the only way to start alone for now, one forest per person, and a cap of about 50 people. The rest is Claude's proposal.
+**Status:** step 1 is live since 2026-12-31. Step 3 was built early and differently, because the owner decided the same day that people can be in several forests. Step 2 is next. The owner decided on 2026-12-31 to allow open sign-up, and agreed to Apple as the only way to start alone for now, and a cap of about 50 people. The rest is Claude's proposal.
 
 ## What people get
 
@@ -17,7 +17,7 @@ Everyone can invite others, not only the owner.
 |---|---|---|
 | How does someone start alone? | Sign in with Apple, in the iPhone app | One step gives an account, a way back after losing a phone, and some protection from fake sign-ups. No passwords or email to store |
 | What about the browser? | Invitations only, for now | Without Apple, a cleared browser would lose the tree. Apple's web sign-in can come later |
-| How many forests can someone be in? | One | Keeps the first screen simple. Opening an invitation later offers to move your tree there |
+| How many forests can someone be in? | Several, up to 10 (owner, 2026-12-31, replacing one) | Family and friends overlap, but not everyone should see everyone. The first screen still shows one at a time |
 | What do we keep from Apple? | Only a hash of Apple's id for the person | We ask for no email or name. People type the name they want in the forest |
 | How many people? | A cap, starting at 50 | The free database has a daily limit, see below |
 | Who runs the server? | The owner, as now | They can remove anyone, and the app keeps saying they could read what is stored |
@@ -26,9 +26,7 @@ Everyone can invite others, not only the owner.
 
 1. **One shared forest.** `loadMembers` returns everyone who shares, so strangers would see each other. This must change before anyone can sign up.
 2. **One sign-in per person.** `people` holds one read and one write hash. Signing in on a second phone would cut off the first, and its widget.
-3. **Only the owner can invite.**
-4. **An invitation is ignored when someone is already connected.** Two people who each started alone could never share a forest.
-5. **The owner's account hangs on a pasted `WRITE_TOKEN`.**
+3. **The owner's account hangs on a pasted `WRITE_TOKEN`.**
 
 ## Steps
 
@@ -52,15 +50,11 @@ No visible change for people already here: they all go into forest 1.
 - `WRITE_TOKEN` and `READ_TOKEN` keep working for the owner.
 - Tests: tokens from before the migration still work, and disconnecting one device leaves the others connected.
 
-### 3. Anyone can invite, and move
+### 3. Anyone can invite, into any of their forests
 
-- `POST /v1/invites` with a name works for everyone, with at most 10 open invites per person. Replacing lost access stays owner only.
-- `POST /v1/forest/move` with a code moves your tree to that forest. The app asks first, naming what changes: who will see you, and who no longer will. Planted trees go with you, and cheers between you and the old forest are deleted.
-- The person who started a forest can move someone out. That person keeps their tree and gets a forest of their own.
-- An invitation opened while connected offers the move instead of being ignored.
-- Move inviting from the owner's Settings to the family page. The owner keeps **People** for removing someone and replacing lost access.
-- Deleting someone also deletes the open invites they sent.
-- Add the new calls to `sandbox.ts`.
+Built 2026-12-31. The rules are under "Forests" in `apps/api/CLAUDE.md`. Because people can be in several forests, nobody has to move from one to another. A code opened by someone who already has a tree becomes an invitation they can accept.
+
+At most 10 open codes per person. Past 50 people, only the owner can invite someone new.
 
 ### 4. Start on your own
 

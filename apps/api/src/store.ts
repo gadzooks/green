@@ -84,10 +84,10 @@ export interface Member extends PersonData {
 
 /** Everyone who shares in one forest, in one round trip. Weigh-ins, water and steps are read only for those who share leaves. */
 export async function loadMembers(db: D1Database, forestId: number): Promise<Member[]> {
-  const members = "(SELECT id FROM people WHERE forest_id = ?1 AND sharing != 'none')";
-  const leafSharers = "(SELECT id FROM people WHERE forest_id = ?1 AND sharing = 'leaves')";
+  const members = "(SELECT person_id FROM members WHERE forest_id = ?1 AND sharing != 'none')";
+  const leafSharers = "(SELECT person_id FROM members WHERE forest_id = ?1 AND sharing = 'leaves')";
   const [people, versions, workouts, weights, plantings, dailies] = await db.batch([
-    db.prepare("SELECT id, name, sharing FROM people WHERE forest_id = ?1 AND sharing != 'none' ORDER BY id"),
+    db.prepare("SELECT id, name, members.sharing FROM members JOIN people ON id = person_id WHERE members.forest_id = ?1 AND members.sharing != 'none' ORDER BY id"),
     db.prepare(`SELECT person_id, effective_from, data FROM settings WHERE person_id IN ${members} ORDER BY effective_from`),
     db.prepare(`SELECT person_id, id, source, start, minutes, type FROM workouts WHERE person_id IN ${members} ORDER BY start`),
     db.prepare(`SELECT person_id, date, kg FROM weights WHERE person_id IN ${leafSharers} ORDER BY date`),

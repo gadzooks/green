@@ -8,7 +8,7 @@ Steps and details are in `docs/iphone.md`. In order:
 
 - [x] Sign in to Xcode, run `pnpm release:ios --check`, then `pnpm release:ios`. Uploaded 1.0 (261231.1704) with the widget on 2026-12-31.
 - [ ] **Owner:** in App Store Connect, look for agreements waiting under Business, and fill in Test Information. The privacy policy is https://grow.karwande.workers.dev/privacy.
-- [ ] **Owner:** create an invitation for a person called Reviewer. Use the code to get their write token, take them out of the family forest, and give Apple the token as the password. Invite codes expire, so they won't do.
+- [ ] **Owner:** create an invitation for a person called Reviewer. Use the code to get their write token, take them out of their forest, and give Apple the token as the password. Invite codes expire, so they won't do.
 - [ ] **Owner:** create the internal group, then the external one, add the build and choose Submit Review.
 - [ ] Once approved, create the public link, set `TESTFLIGHT_URL` in `apps/web/src/api.ts` and run `pnpm release`. Invitations then show how to install the app.
 - [ ] After the review, remove Reviewer under Settings, People.
@@ -54,12 +54,13 @@ The check runs on GitHub every morning and opens an issue before the database ne
 - [ ] Open sign-up (owner, 2026-12-31): start on your own or by invitation, without tokens. The steps are in `docs/open-sign-up.md`.
   - [x] 1. Separate forests, live since 2026-12-31
   - [ ] 2. A sign-in for each device
-  - [ ] 3. Anyone can invite, and move to another forest
+  - [x] 3. Anyone can invite, and people can be in several forests
   - [ ] 4. Start on your own with Apple, with the new privacy policy. Needs a new iPhone build.
 - [ ] Stop a synced workout from coming back after it is deleted in FitGrove.
 - [ ] Let someone undo a planting made by mistake.
 - [ ] Add database checks to the older tables (dates, sources). They need rebuilding, so take a backup first.
 - [ ] iPhone app: reminders, and a native Apple Health screen. Both also help against Apple's rule on repackaged websites (guideline 4.2) if the app ever goes public.
+- [ ] A later release: drop `people.forest_id` and `people.sharing`, which nothing reads since the `members` table.
 - [ ] Tell someone they were cheered while the app is closed. This needs push notifications.
 - [ ] Android app with Health Connect, after the iPhone app works on a real phone.
 - [ ] M3: history, weight trend, data export. The always-on watch view is already built.

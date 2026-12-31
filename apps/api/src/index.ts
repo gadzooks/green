@@ -4,6 +4,7 @@ import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
 import { type App, signedIn } from "./auth.ts";
 import { forest } from "./forest.ts";
+import { forests } from "./forests.ts";
 import { ingest } from "./ingest.ts";
 import { logs } from "./logs.ts";
 import { people } from "./people.ts";
@@ -36,6 +37,7 @@ app.route("/v1", people);
 app.route("/v1", logs);
 app.route("/v1", ingest);
 app.route("/v1", forest);
+app.route("/v1", forests);
 
 app.notFound((c) => c.json({ error: "Not found" }, 404));
 
