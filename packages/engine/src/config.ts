@@ -2,6 +2,17 @@
 export const CONFIG = {
   /** Workouts needed to reach each stage. The index is the stage number. */
   stages: [0, 2, 6, 14, 28, 50, 80],
+  /**
+   * Something new for the clearing with nearly every early workout, because stages alone leave long
+   * gaps in the first weeks. Workouts that reach a stage bring an animal instead.
+   */
+  gifts: [
+    { at: 1, name: "stones" }, { at: 3, name: "birdhouse" }, { at: 4, name: "sunflowers" }, { at: 5, name: "birdbath" },
+    { at: 7, name: "bench" }, { at: 8, name: "pond" }, { at: 9, name: "campfire" }, { at: 10, name: "picnic" },
+    { at: 11, name: "beehive" }, { at: 12, name: "tent" }, { at: 13, name: "lights" },
+  ],
+  /** Weeks shown on the vine. */
+  vineWeeks: 8,
   /** Lowest leaf health for each condition, best first. */
   conditions: [
     { name: "flourishing", minHealth: 90 },

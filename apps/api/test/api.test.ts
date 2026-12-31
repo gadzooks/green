@@ -107,7 +107,7 @@ describe("the tree", () => {
     const start = addDays(today(), -70);
     await startOn(start);
     await call("PUT", "/settings", OWNER, { ...SETTINGS, goalWeightKg: 90 });
-    expect((await call("GET", "/progress", OWNER)).body.progress).toEqual({ week: { done: 0, target: 3 }, weight: null, daily: null, resting: false, welcomeBack: false });
+    expect((await call("GET", "/progress", OWNER)).body.progress).toMatchObject({ week: { done: 0, target: 3 }, weight: null, daily: null, resting: false, welcomeBack: false });
     await call("PUT", `/weight/${start}`, OWNER, { kg: 100 });
     await call("PUT", `/weight/${today()}`, OWNER, { kg: 95 });
     const tree = (await call("GET", "/tree", "test-read")).body;

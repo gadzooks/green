@@ -5,6 +5,7 @@ export * from "./config.ts";
 export * from "./daily.ts";
 export * from "./dates.ts";
 export * from "./forest.ts";
+export * from "./gifts.ts";
 export * from "./replay.ts";
 export * from "./surprise.ts";
 export * from "./weight.ts";
