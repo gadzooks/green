@@ -40,6 +40,34 @@ describe("the API client", () => {
   });
 });
 
+it("asks the server for exactly the right thing", async () => {
+  const fetch = vi.fn(async (..._: unknown[]) => new Response(null, { status: 204 }));
+  vi.stubGlobal("fetch", fetch);
+  const api = client("t");
+  const settings = { units: "kg" } as never;
+  const calls: [() => Promise<unknown>, string, unknown?][] = [
+    [() => api.saveSettings(settings), "PUT /settings", settings],
+    [() => api.history("2026-01-01", "2026-01-31"), "GET /history?from=2026-01-01&to=2026-01-31"],
+    [() => api.addWorkout({ start: "s", minutes: 30, type: "Run" }), "POST /workouts", { start: "s", minutes: 30, type: "Run" }],
+    [() => api.deleteWorkout(7), "DELETE /workouts/7"],
+    [() => api.setCalories("2026-01-01", 1900), "PUT /calories/2026-01-01", { kcal: 1900 }],
+    [() => api.setWeight("2026-01-01", 80.5), "PUT /weight/2026-01-01", { kg: 80.5 }],
+    [() => api.setDaily("water", "2026-01-01", 500), "PUT /daily/water/2026-01-01", { amount: 500 }],
+    [() => api.saveForest("Alex", "leaves"), "PUT /forest", { name: "Alex", sharing: "leaves" }],
+    [() => api.cheer(2), "POST /cheers", { personId: 2 }],
+    [() => api.plant("oak"), "POST /plantings", { tree: "oak" }],
+    // The name goes too, because ids can be used again.
+    [() => api.removePerson({ id: 2, name: "Sam" }), "DELETE /people/2", { name: "Sam" }],
+    [() => api.invite({ personId: 2 }), "POST /invites", { personId: 2 }],
+  ];
+  for (const [ask, expected, body] of calls) {
+    await ask();
+    const [path, init] = fetch.mock.lastCall as [string, { method: string; body?: string }];
+    expect(`${init.method} ${path.replace("/v1", "")}`).toBe(expected);
+    expect(init.body && JSON.parse(init.body)).toEqual(body);
+  }
+});
+
 it.each([
   ["ABCD-EFGH-JK23", { code: "ABCDEFGHJK23" }],
   [" abcd efgh jk23 ", { code: "abcdefghjk23" }],

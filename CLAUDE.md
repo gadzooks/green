@@ -154,6 +154,7 @@ Stop and ask when you reach one of these:
 - Verify Connect IQ, Scriptable and Cloudflare APIs against current docs rather than memory.
 - Do not say something works on a device until the owner confirms it.
 - Run tests and type checks before calling a task done.
+- **Coverage targets** (owner, 2026-12-31) are in each package's `vitest.config.ts`: 95% of lines and 90% of branches for the API, engine and art, 90% and 80% for the web app. `pnpm test` fails below them, so CI and `pnpm release` do too. Never lower a target or exclude a file to get past one: write the test. `coverage/index.html` in each package shows the gaps.
 - For anything that changes how the app looks, use the `ui-change` skill. `pnpm art:check` lists which pictures changed, and `pnpm shots` puts phone-size screens on one sheet. Use them instead of writing a new script.
 - Commit in small steps. Keep this file current when a decision changes.
 - Always push finished changes to prod, without asking again (owner's instruction, 2026-12-30). Once tests and type checks pass: commit, then run `pnpm release` from the repo root. It tests, builds, deploys, pushes the current branch to GitHub and checks the live site without changing real data. It stops if migrations are pending; review them before using `--migrate`.

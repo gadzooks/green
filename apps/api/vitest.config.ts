@@ -14,4 +14,13 @@ export default defineConfig({
       },
     })),
   ],
+  test: {
+    coverage: {
+      // The only kind that works inside the Workers runtime.
+      provider: "istanbul",
+      include: ["src/**/*.ts"],
+      reporter: ["text-summary", "html"],
+      thresholds: { lines: 95, statements: 95, functions: 95, branches: 90 },
+    },
+  },
 });

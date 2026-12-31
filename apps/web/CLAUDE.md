@@ -14,6 +14,12 @@ The forest is the first screen, and shows only your own tree until you join. Tap
 
 `pnpm shots` runs on the same made-up data, through `shots.html` and `src/shots.tsx`. Neither is in the build.
 
+## Tests
+
+- `test/screens.test.tsx` opens the real screens on `sandbox.ts`, or on a pretend server for sign-in. Find things by the names people see.
+- `test/browser.ts` fills in what jsdom lacks, and draws on a real canvas. It asks for less motion unless a test calls `setStill(false)`.
+- `test/drawing.test.ts` checks that every animal, gift and effect draws something. Whether it looks right is for `pnpm art:check` and `pnpm shots`.
+
 ## Moving things and light
 
 - What moves on top (shared animals, light, surprises, rewards) is in `apps/web/src/effects.ts` and `wildlife.ts`, at 30 frames a second and only while visible. It stands still under reduced motion.
