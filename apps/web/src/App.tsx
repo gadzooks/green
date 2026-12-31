@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { AdminPanel } from "./AdminPanel.tsx";
 import { client } from "./api.ts";
 import { LOOK_MS, type Since, STEP_MS, stepsBetween } from "./comeback.ts";
-import { Connect } from "./Connect.tsx";
+import { Connect, installed, useInvited } from "./Connect.tsx";
 import { FamilyPage } from "./FamilyPage.tsx";
 import { ForestScreen } from "./ForestScreen.tsx";
 import type { Burst } from "./effects.ts";
@@ -11,6 +11,7 @@ import { FriendScreen } from "./FriendScreen.tsx";
 import { HealthPage } from "./HealthPage.tsx";
 import type { Logged } from "./LogButtons.tsx";
 import { calm } from "./Living.tsx";
+import { Landing } from "./Landing.tsx";
 import { LookScreen } from "./LookScreen.tsx";
 import type { Place } from "./Menu.tsx";
 import { healthSource, tellApp, useHealthStatus } from "./native.ts";
@@ -28,6 +29,9 @@ const RECHECK_MS = 2000;
 export function App() {
   const [token, setToken] = useState(loadToken);
   const [rejected, setRejected] = useState(false);
+  // Visitors see what this is first. Any other address, such as /join, asks them to connect. The installed app, an invitation, and signing out go straight to connecting.
+  const [visitor] = useState(() => token === null && location.pathname === "/" && !installed());
+  const invited = useInvited();
 
   const leave = useCallback((wasRejected: boolean) => {
     // A rejected token stays saved and is tried again next time, in case the server was wrong.
@@ -57,11 +61,13 @@ export function App() {
     );
   }
   if (token) return <Grow key={token} token={token} onLeave={leave} onAdmin={() => admin(true)} />;
+  if (visitor && !invited) return <Landing />;
   return (
     <Connect
       problem={rejected ? "The server rejected that token. Check it, or ask for a new invite code." : null}
       onConnect={(next, readToken) => {
         saveTokens(next, readToken);
+        history.replaceState(null, "", "/");
         setToken(next);
       }}
     />

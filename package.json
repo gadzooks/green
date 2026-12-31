@@ -13,6 +13,7 @@
     "dev": "pnpm --parallel --filter @grow/api --filter @grow/web dev",
     "release": "bash scripts/release.sh",
     "release:ios": "bash scripts/release-ios.sh",
+    "landing": "node apps/web/scripts/landing.ts",
     "shots": "node apps/web/scripts/shots.ts",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck"

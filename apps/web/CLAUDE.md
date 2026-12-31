@@ -4,6 +4,8 @@ The root `CLAUDE.md` still applies. For a change to how something looks, use the
 
 ## Screens
 
+**The landing page** (`Landing.tsx`, owner, 2026-12-31) greets visitors at `/`, and is always at `/about`. Signed-in people, invitation links, the iPhone app and the Home Screen app never see it at `/`. `/join` asks for a code or token. It is short on purpose and doesn't show everything: gifts and animals stay a surprise. Its pictures are real screens on made-up data. After changing how those look, run `pnpm landing` and commit `public/landing`.
+
 The forest is the first screen, and shows only your own tree until you join. Tapping any tree, or spreading two fingers over it, goes up close (`pinch.ts`). Closing them, or the Forest plank, goes back. Up close, your own tree has lanterns that hold each week's workouts, which only you see. A friend's (`FriendScreen.tsx`) shows only what `/v1/forest` returns, with a button to cheer. The list of members and what you share is a page behind the forest's banner (`FamilyPage.tsx`).
 
 **No scrolling** (owner, 2026-12-30): the forest and the tree screens fit one phone screen. The picture takes the space the panel leaves, and only one card shows at a time. Goals and calories are behind the acorn (`Acorn.tsx`), which fills toward the next stage. Check new things at 375x667.

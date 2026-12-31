@@ -12,7 +12,7 @@ pnpm --filter @grow/api dev        # everything at http://localhost:8797
 
 Use `pnpm dev` instead of the last command to get hot reload at http://localhost:5183.
 
-Connect with the `WRITE_TOKEN` from `apps/api/.dev.vars`, then log something to change the tree.
+Open `/join` and connect with the `WRITE_TOKEN` from `apps/api/.dev.vars`, then log something to change the tree.
 
 ## First deploy
 

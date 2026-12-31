@@ -7,7 +7,14 @@
     <link rel="icon" href="/icons/192.png" />
     <link rel="apple-touch-icon" href="/icons/180.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <title>FitGrove</title>
+    <!-- The name under the Home Screen icon. Invitations drop the manifest, and iOS would use the title. -->
+    <meta name="apple-mobile-web-app-title" content="FitGrove" />
+    <title>FitGrove: grow a tree with every workout</title>
+    <meta name="description" content="FitGrove turns your workouts into a living tree, and your family's into a forest." />
+    <meta property="og:title" content="FitGrove: grow a tree with every workout" />
+    <meta property="og:description" content="Your workouts grow a living tree. Your family's grow a forest." />
+    <meta property="og:image" content="https://grow.karwande.workers.dev/landing/forest.jpg" />
+    <meta property="og:url" content="https://grow.karwande.workers.dev/" />
     <script>
       // If the app's code doesn't load, the saved copy may be broken. Drop it and try once more.
       addEventListener("error", async ({ target }) => {

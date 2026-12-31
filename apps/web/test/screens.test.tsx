@@ -9,6 +9,7 @@ import { createSandbox, type Sandbox } from "../src/sandbox.ts";
 import { loadForestCopy, loadLastWorkout, loadReadToken, loadSnapshot, loadToken, saveSnapshot, saveTokens, setTesting } from "../src/storage.ts";
 
 const { App, Grow } = await import("../src/App.tsx");
+const { isAbout, Landing } = await import("../src/Landing.tsx");
 const { Demo, isDemo } = await import("../src/Demo.tsx");
 const { FamilyPage } = await import("../src/FamilyPage.tsx");
 const { LogButtons } = await import("../src/LogButtons.tsx");
@@ -67,11 +68,58 @@ function serve(replies: Record<string, (body: any) => Response | object | undefi
   return { calls, sandbox, sent: (call: string) => calls.filter((one) => one.call === call) };
 }
 
+describe("the landing page", () => {
+  it("greets a visitor, without contacting the server, and leads to the demo or an invitation", async () => {
+    const { calls } = serve();
+    render(<App />);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/^Grow a.tree with every workout$/);
+    expect(screen.getAllByRole("link", { name: "Try the demo" })[0]!.getAttribute("href")).toBe("/demo");
+    expect(screen.getAllByRole("link", { name: "I have an invitation" })[0]!.getAttribute("href")).toBe("/join");
+    fireEvent.change(screen.getByRole("slider", { name: /oak/i }), { target: { value: "2" } });
+    expect(screen.getByText("2 workouts")).toBeTruthy();
+    expect(screen.getByRole("slider", { name: "Sprout" })).toBeTruthy();
+    expect(calls).toEqual([]);
+  });
+
+  it("makes way for an invitation opened in the same tab", async () => {
+    serve({ "POST /join": () => ({ readToken: "r", writeToken: "w" }) });
+    render(<App />);
+    act(() => {
+      history.replaceState(null, "", "/#join=ABCD-EFGH-JK23");
+      dispatchEvent(new Event("hashchange"));
+    });
+    expect(await screen.findByRole("region", { name: "Forest" })).toBeTruthy();
+    expect(loadToken()).toBe("w");
+  });
+
+  it("never stands between someone and their tree", async () => {
+    // The iPhone app and the Home Screen app are already installed, so they ask for the invitation.
+    vi.stubGlobal("webkit", { messageHandlers: { grow: { postMessage: () => {} } } });
+    const { unmount } = render(<App />);
+    expect(screen.getByLabelText("Invite code or token")).toBeTruthy();
+    unmount();
+    vi.unstubAllGlobals();
+    saveTokens("w");
+    serve();
+    render(<App />);
+    expect(await screen.findByRole("region", { name: "Forest" })).toBeTruthy();
+  });
+
+  it("is always at /about, where someone signed in can open their forest", () => {
+    expect(["/about", "/about/", "/", "/aboutus"].map(isAbout)).toEqual([true, true, false, false]);
+    saveTokens("w");
+    render(<Landing />);
+    expect(screen.getAllByRole("link", { name: "Open your forest" })[0]!.getAttribute("href")).toBe("/");
+    expect(screen.queryByRole("link", { name: "I have an invitation" })).toBeNull();
+  });
+});
+
 describe("connecting", () => {
   it("joins with a typed code, then keeps both tokens and tells the phone app", async () => {
     const told: any[] = [];
     vi.stubGlobal("webkit", { messageHandlers: { grow: { postMessage: (message: any) => told.push(message) } } });
     const { sent } = serve({ "POST /join": () => ({ readToken: "r", writeToken: "w" }) });
+    history.replaceState(null, "", "/join");
     render(<App />);
     await userEvent.type(screen.getByLabelText("Invite code or token"), "abcd-efgh-jk23");
     await press("Connect");
@@ -104,6 +152,7 @@ describe("connecting", () => {
 
   it("explains a wrong code, and text that is neither a code nor a token", async () => {
     serve({ "POST /join": () => Response.json({ error: "That code is wrong" }, { status: 400 }) });
+    history.replaceState(null, "", "/join");
     render(<App />);
     const box = screen.getByLabelText("Invite code or token");
     await userEvent.type(box, "two words");

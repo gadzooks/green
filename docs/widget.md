@@ -4,7 +4,7 @@ You need the address, https://grow.karwande.workers.dev, and an invitation link.
 
 ## PWA
 
-1. Open the invitation link in Safari, then choose Share, Add to Home Screen. The owner opens the plain address.
+1. Open the invitation link in Safari, then choose Share, Add to Home Screen. The owner opens https://grow.karwande.workers.dev/join.
 2. Open FitGrove **from the Home Screen**. It joins by itself. If it asks for a code, enter the one shown in Safari. The owner enters the **write** token.
 3. Choose a tree and goals, and check the timezone.
 

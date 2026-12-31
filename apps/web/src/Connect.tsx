@@ -4,13 +4,17 @@ import { healthSource } from "./native.ts";
 
 /** iOS keeps Safari and Home Screen storage apart, so a code used in Safari would be wasted. */
 const inIosBrowser = () =>
-  !healthSource() && /iPhone|iPad/.test(navigator.userAgent) && !matchMedia("(display-mode: standalone)").matches;
+  !installed() && /iPhone|iPad/.test(navigator.userAgent);
 
 /** The iPhone app adds the code to the address of a page that is already open. */
 const onHashChange = (changed: () => void) => {
   addEventListener("hashchange", changed);
   return () => removeEventListener("hashchange", changed);
 };
+
+/** The code in an invitation link, or null. */
+export const useInvited = () => useSyncExternalStore(onHashChange, () => codeFromHash(location.hash));
+export const installed = () => healthSource() !== null || matchMedia("(display-mode: standalone)").matches;
 
 interface Props {
   problem: string | null;
@@ -22,7 +26,7 @@ export function Connect({ problem, onConnect }: Props) {
   const [busy, setBusy] = useState(false);
   const [visible, setVisible] = useState(false);
 
-  const invited = useSyncExternalStore(onHashChange, () => codeFromHash(location.hash));
+  const invited = useInvited();
   /** Whether to join on this page. On an iPhone, joining in the browser would waste the code. */
   const [here, setHere] = useState(() => !inIosBrowser());
   const tried = useRef<string | null>(null);
