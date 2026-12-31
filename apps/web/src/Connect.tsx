@@ -1,10 +1,16 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { codeFromHash, joinWithCode, readCredential } from "./api.ts";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { appInviteLink, codeFromHash, joinWithCode, readCredential, TESTFLIGHT_URL } from "./api.ts";
 import { healthSource } from "./native.ts";
 
 /** iOS keeps Safari and Home Screen storage apart, so a code used in Safari would be wasted. */
 const inIosBrowser = () =>
   !healthSource() && /iPhone|iPad/.test(navigator.userAgent) && !matchMedia("(display-mode: standalone)").matches;
+
+/** The iPhone app adds the code to the address of a page that is already open. */
+const onHashChange = (changed: () => void) => {
+  addEventListener("hashchange", changed);
+  return () => removeEventListener("hashchange", changed);
+};
 
 interface Props {
   problem: string | null;
@@ -16,13 +22,14 @@ export function Connect({ problem, onConnect }: Props) {
   const [busy, setBusy] = useState(false);
   const [visible, setVisible] = useState(false);
 
-  const [invited] = useState(() => codeFromHash(location.hash));
+  const invited = useSyncExternalStore(onHashChange, () => codeFromHash(location.hash));
   /** Whether to join on this page. On an iPhone, joining in the browser would waste the code. */
   const [here, setHere] = useState(() => !inIosBrowser());
-  const tried = useRef(false);
+  const tried = useRef<string | null>(null);
 
   const join = useCallback(async (code: string) => {
     setBusy(true);
+    setError(null);
     const result = await joinWithCode(code);
     setBusy(false);
     if (result.kind !== "ok") return setError(result.kind === "failed" ? result.message : "That code didn't work");
@@ -35,8 +42,8 @@ export function Connect({ problem, onConnect }: Props) {
     if (!here) {
       // Without a manifest, iOS makes the Home Screen icon open this exact address, code included.
       document.querySelector('link[rel="manifest"]')?.remove();
-    } else if (!tried.current) {
-      tried.current = true;
+    } else if (tried.current !== invited) {
+      tried.current = invited;
       join(invited);
     }
   }, [invited, here, join]);
@@ -54,12 +61,23 @@ export function Connect({ problem, onConnect }: Props) {
       <main className="message">
         <div className="invite">
           <h1>You're invited to grow a tree</h1>
-          <p>Add Grow to your Home Screen, then open it from there. It joins for you.</p>
-          <ol className="steps">
-            <li>Tap Share in Safari</li>
-            <li>Tap Add to Home Screen</li>
-            <li>Open Grow from your Home Screen</li>
-          </ol>
+          {TESTFLIGHT_URL ? (
+            <>
+              <p>Install the app first, then come back to this page to join.</p>
+              <a className="button" href={TESTFLIGHT_URL}>1. Install Grow</a>
+              <a className="button" href={appInviteLink(invited)}>2. Open Grow and join</a>
+              <details>
+                <summary>Use it without the app</summary>
+                <HomeScreenSteps />
+              </details>
+            </>
+          ) : (
+            <>
+              <p>Add Grow to your Home Screen, then open it from there. It joins for you.</p>
+              <HomeScreenSteps />
+              <p><a href={appInviteLink(invited)}>I already have the Grow app</a></p>
+            </>
+          )}
           <p className="note">If it asks for a code, enter {invited}</p>
           <button className="secondary" onClick={() => setHere(true)}>Use it in the browser instead</button>
         </div>
@@ -79,7 +97,7 @@ export function Connect({ problem, onConnect }: Props) {
         <input className="unseen" name="username" autoComplete="username" value="Grow" readOnly tabIndex={-1} aria-hidden="true" />
         <label>
           Invite code or token
-          <input name="credential" type={visible ? "text" : "password"} autoComplete="current-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} required />
+          <input key={invited} name="credential" defaultValue={invited ?? ""} type={visible ? "text" : "password"} autoComplete="current-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} required />
         </label>
         <label className="check">
           <input type="checkbox" checked={visible} onChange={(e) => setVisible(e.target.checked)} />
@@ -92,3 +110,11 @@ export function Connect({ problem, onConnect }: Props) {
     </main>
   );
 }
+
+const HomeScreenSteps = () => (
+  <ol className="steps">
+    <li>Tap Share in Safari</li>
+    <li>Tap Add to Home Screen</li>
+    <li>Open Grow from your Home Screen</li>
+  </ol>
+);

@@ -3,6 +3,8 @@ import WebKit
 
 /// The Grow web app, full screen. It hands over the token and shows how the Health sync went.
 struct WebScreen: UIViewRepresentable {
+  let invitation: URL?
+
   func makeCoordinator() -> Coordinator { Coordinator() }
 
   func makeUIView(context: Context) -> WKWebView {
@@ -22,11 +24,12 @@ struct WebScreen: UIViewRepresentable {
     return view
   }
 
-  func updateUIView(_: WKWebView, context _: Context) {}
+  func updateUIView(_: WKWebView, context: Context) { context.coordinator.open(invitation) }
 
   @MainActor
   final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
     private weak var view: WKWebView?
+    private var invitation: URL?
 
     func start(_ view: WKWebView) {
       self.view = view
@@ -34,7 +37,14 @@ struct WebScreen: UIViewRepresentable {
       load()
     }
 
-    private func load() { view?.load(URLRequest(url: Server.url)) }
+    /// If the page is already open, only the part after the # changes, and the page notices. It ignores the code when someone is connected.
+    func open(_ invitation: URL?) {
+      guard let invitation, invitation != self.invitation else { return }
+      self.invitation = invitation
+      load()
+    }
+
+    private func load() { view?.load(URLRequest(url: invitation ?? Server.url)) }
 
     private func showStatus() {
       guard let status = HealthSync.shared.status, let json = try? JSONEncoder().encode(status) else { return }

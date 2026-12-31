@@ -366,6 +366,11 @@ describe("people", () => {
     expect((await call("GET", "/people", OWNER)).body).toEqual({ people: [{ id: 2, name: "Sam" }] });
   });
 
+  it("makes codes that last two days", async () => {
+    const { body } = await call("POST", "/invites", OWNER, { name: "Sam" });
+    expect(Math.abs(body.expiresAt - (Date.now() / 1000 + 2 * 86_400))).toBeLessThan(60);
+  });
+
   it("accepts a code once, however it is typed", async () => {
     const { body } = await call("POST", "/invites", OWNER, { name: "Sam" });
     expect(body.code).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/);

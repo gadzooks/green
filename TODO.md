@@ -11,7 +11,8 @@ Saved 2026-12-30. Milestones are in `CLAUDE.md`. This is what's waiting, in sugg
 - [ ] Log a first workout and weigh-in on the live site.
 - [ ] Paste the current `widget/grow.js` into Scriptable, set up the widget, and confirm it shows the tree (`docs/widget.md`).
 - [ ] Build with the chosen key, copy the watch face to the Forerunner 970, and confirm it shows the tree (`docs/garmin.md`). Check whether macOS shows the watch as a drive.
-- [ ] **Put the iPhone app on the phone** and check Health sync, also in the background (`docs/iphone.md`).
+- [ ] Check Health sync on the iPhone, also in the background (`docs/iphone.md`). The app itself runs there (2026-12-30).
+- [ ] Put the app on TestFlight and set `TESTFLIGHT_URL` (`docs/iphone.md`).
 - [ ] Garmin is on hold (owner, 2026-12-30).
 - [ ] Only if the app falls short: on the iPhone, check how Shortcuts shows a workout's start and duration ("Check first" in `docs/shortcut.md`). This decides whether workouts can sync.
 - [ ] Check the forest on the iPhone: smooth animation, battery use, flicking a workout, and sharing the "Seed to today" clip.
@@ -19,11 +20,12 @@ Saved 2026-12-30. Milestones are in `CLAUDE.md`. This is what's waiting, in sugg
 
 ## To build
 
+- [ ] Add a privacy policy, before TestFlight review.
 - [ ] Let the owner remove a person, and let people delete their own data. Do this before inviting more than one or two people.
 - [ ] Stop a synced workout from coming back after it is deleted in Grow.
 - [ ] Let someone undo a planting made by mistake.
 - [ ] Add database checks to the older tables (dates, sources). They need rebuilding, so take a backup first.
-- [ ] iPhone app: a native widget, reminders, and invitation links that open the app.
+- [ ] iPhone app: a native widget and reminders.
 - [ ] Android app with Health Connect, after the iPhone app works on a real phone.
 - [ ] M3: history, weight trend, data export. The always-on watch view is already built.
 - [ ] After the beta: reset both owner tokens (the write token was shown in chat on 2026-12-30).

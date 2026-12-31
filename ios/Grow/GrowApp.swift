@@ -1,3 +1,4 @@
+import GrowKit
 import SwiftUI
 
 @main
@@ -5,9 +6,13 @@ struct GrowApp: App {
   @UIApplicationDelegateAdaptor private var delegate: AppDelegate
   @Environment(\.scenePhase) private var phase
 
+  /// The page that joins, after someone opens an invitation.
+  @State private var invitation: URL?
+
   var body: some Scene {
     WindowGroup {
-      WebScreen()
+      WebScreen(invitation: invitation)
+        .onOpenURL { if let page = InviteLink.page(for: $0, on: Server.url) { invitation = page } }
         .ignoresSafeArea()
         .background(Color("Night"))
         .preferredColorScheme(.dark)

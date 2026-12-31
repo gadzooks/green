@@ -192,6 +192,8 @@ ul, ol { list-style: none; padding: 0; }
 .days { display: grid; gap: 1.5rem; }
 .days li { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 0.125rem 1rem; }
 .days li > :not(h2, h2 + .note) { grid-column: 1 / -1; }
+.invite a:not(.button) { color: inherit; }
+a.button { display: block; text-align: center; text-decoration: none; font-weight: 600; line-height: 1.2; color: var(--night); background: var(--sun); border-radius: 0.875rem; padding: 0.875rem 1.125rem; }
 .steps { list-style: decimal; padding-left: 1.25rem; display: grid; gap: 0.375rem; }
 .message > .invite { width: min(23rem, 100vw - 3rem); }
 .invite { display: grid; gap: 0.875rem; }

@@ -67,6 +67,10 @@ export type Client = ReturnType<typeof client>;
 
 /** The code follows a #, which browsers never send, so it stays out of server logs. */
 export const inviteLink = (origin: string, code: string) => `${origin}/#join=${code}`;
+/** Opens the iPhone app, which joins with the code. `InviteLink` in ios/GrowKit reads it. */
+export const appInviteLink = (code: string) => `grow://join?code=${code}`;
+/** The TestFlight group's public link. While it is null, invitations offer the Home Screen instead. */
+export const TESTFLIGHT_URL: string | null = null;
 export const codeFromHash = (hash: string) => /^#join=([A-Za-z0-9-]{12,20})$/.exec(hash)?.[1] ?? null;
 
 /** What someone typed on the connect screen: a 12-character invite code or a token. */

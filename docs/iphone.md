@@ -2,7 +2,7 @@
 
 Grow in a full-screen app that also syncs Apple Health. Web changes reach it with `pnpm release`. Only changes in `ios/` need a new build.
 
-**Status:** tested in the simulator. Not yet confirmed on a real iPhone.
+**Status:** the owner has it running on a real iPhone (2026-12-30). Background sync there is not yet confirmed.
 
 ## Put it on your iPhone
 
@@ -19,7 +19,15 @@ Close the app, record a short workout or add one in the Health app, and unlock t
 
 ## Share it with family
 
-Use TestFlight: in Xcode choose Product, Archive, then Distribute App. Builds expire after 90 days. Each new build needs a higher `CURRENT_PROJECT_VERSION` in `ios/project.yml`, followed by `xcodegen`.
+Use TestFlight. Testers don't need developer accounts.
+
+1. In App Store Connect, add a new iOS app with the bundle ID `com.karwande.grow`.
+2. In Xcode, pick Any iOS Device, then Product, Archive, Distribute App. Don't choose TestFlight Internal Only.
+3. In the TestFlight tab, fill in Test Information. The reviewer needs a sign-in that doesn't expire, so give them the write token of a separate person who has left the family forest, not an invite code.
+4. Create an internal group, which Apple requires first, then an external one. Add the build to the external group and submit it for review.
+5. Once approved, create the group's public link and put it in `TESTFLIGHT_URL` in `apps/web/src/api.ts`. Invitations then show how to install the app and join.
+
+Builds expire after 90 days. Each new build needs a higher `CURRENT_PROJECT_VERSION` in `ios/project.yml`, followed by `xcodegen`.
 
 ## Develop
 

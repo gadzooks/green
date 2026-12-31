@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { type App, canWrite, hash, isOwner, newCode, newToken, normalizeCode, OWNER_ID, signedIn } from "./auth.ts";
 import { fail, number, readBody, text } from "./validate.ts";
 
-const INVITE_DAYS = 7;
+const INVITE_DAYS = 2;
 const seconds = () => Math.floor(Date.now() / 1000);
 
 export const people = new Hono<App>();

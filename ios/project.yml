@@ -24,6 +24,8 @@ targets:
       properties:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # Invitations open the app with grow://join?code=...
+        CFBundleURLTypes: [{ CFBundleURLName: com.karwande.grow, CFBundleURLSchemes: [grow] }]
         UILaunchScreen: { UIColorName: Night }
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         ITSAppUsesNonExemptEncryption: false

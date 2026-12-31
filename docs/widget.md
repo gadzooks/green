@@ -24,6 +24,6 @@ To change the address or token, run the script in Scriptable again.
 # Inviting people
 
 1. In Grow, open Settings, then People. Enter a name and create an invitation. Only the owner sees this section.
-2. Choose **Send invitation**. The link works once, within 7 days.
+2. Choose **Send invitation**. The link works once, within 2 days.
 
 If someone loses access, choose **Replace lost access** next to their name and send them the new link. Their tree is kept, and their old tokens stop working once they use it. They then need to give the widget their new read token.

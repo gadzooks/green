@@ -46,7 +46,7 @@ export function People({ api }: { api: Client }) {
       <p role="alert">{error}</p>
       {invite && message && (
         <div className="invite" role="status">
-          <p>Send {invite.name} this invitation. The link joins for them. It works once, within 7 days, and won't be shown again.</p>
+          <p>Send {invite.name} this invitation. The link joins for them. It works once, within 2 days, and won't be shown again.</p>
           <output>{invite.code}</output>
           <button onClick={() => send(message)}>
             {copied ? "Copied" : "Send invitation"}
