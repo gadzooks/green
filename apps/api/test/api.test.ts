@@ -7,7 +7,7 @@ const OWNER = "test-write";
 const SETTINGS = {
   tree: "sequoia", season: "home",
   calorieTarget: 2000, calorieTolerancePct: 10, weeklyWorkoutTarget: 3, minWorkoutMinutes: 20,
-  leafGoal: "weight", goalWeightKg: null, waterTargetMl: 2000, stepTarget: 8000, units: "lb", weekStartsOn: 1, timezone: "UTC",
+  leafGoals: ["weight"], goalWeightKg: null, waterTargetMl: 2000, stepTarget: 8000, units: "lb", weekStartsOn: 1, timezone: "UTC",
 };
 const today = () => dateIn("UTC", Date.now());
 
@@ -107,7 +107,7 @@ describe("the tree", () => {
     const start = addDays(today(), -70);
     await startOn(start);
     await call("PUT", "/settings", OWNER, { ...SETTINGS, goalWeightKg: 90 });
-    expect((await call("GET", "/progress", OWNER)).body.progress).toMatchObject({ week: { done: 0, target: 3 }, weight: null, daily: null, resting: false, welcomeBack: false });
+    expect((await call("GET", "/progress", OWNER)).body.progress).toMatchObject({ week: { done: 0, target: 3 }, weight: null, daily: [], resting: false, welcomeBack: false });
     await call("PUT", `/weight/${start}`, OWNER, { kg: 100 });
     await call("PUT", `/weight/${today()}`, OWNER, { kg: 95 });
     const tree = (await call("GET", "/tree", "test-read")).body;
@@ -262,9 +262,9 @@ describe("health ingest", () => {
 });
 
 describe("water and steps", () => {
-  const start = () => startOn(addDays(today(), -10)).then(() => call("PUT", "/settings", OWNER, { ...SETTINGS, leafGoal: "water" }));
+  const start = () => startOn(addDays(today(), -10)).then(() => call("PUT", "/settings", OWNER, { ...SETTINGS, leafGoals: ["water"] }));
   const drink = (amount: unknown, day = today()) => call("PUT", `/daily/water/${day}`, OWNER, { amount });
-  const daily = async () => (await call("GET", "/progress", OWNER)).body.progress.daily;
+  const daily = async () => (await call("GET", "/progress", OWNER)).body.progress.daily[0];
 
   it("keeps the day's total, replaces it, and clears it with zero", async () => {
     await start();
@@ -295,7 +295,7 @@ describe("water and steps", () => {
 
 describe("stored data", () => {
   it("gives back exactly the settings that were saved", async () => {
-    const all = { ...SETTINGS, tree: "oak", season: "winter", leafGoal: "steps", stepTarget: 12000, waterTargetMl: 1800, goalWeightKg: 81.4, calorieTarget: null, units: "kg", weekStartsOn: 0, timezone: "Europe/Paris" };
+    const all = { ...SETTINGS, tree: "oak", season: "winter", leafGoals: ["water", "steps"], stepTarget: 12000, waterTargetMl: 1800, goalWeightKg: 81.4, calorieTarget: null, units: "kg", weekStartsOn: 0, timezone: "Europe/Paris" };
     await call("PUT", "/settings", OWNER, all);
     const { settings } = (await call("GET", "/settings", OWNER)).body;
     const { effectiveFrom, ...saved } = settings;
@@ -304,12 +304,30 @@ describe("stored data", () => {
   });
 
   it("reads settings from before leaf goals, with weight as the goal only if one was set", async () => {
-    const { leafGoal: _, waterTargetMl: __, stepTarget: ___, ...old } = SETTINGS;
+    const { leafGoals: _, waterTargetMl: __, stepTarget: ___, ...old } = SETTINGS;
     const save = (day: number, data: unknown) => env.DB.prepare("INSERT INTO settings VALUES (1, ?, ?)").bind(addDays(today(), day), JSON.stringify(data)).run();
     await save(-2, old);
-    expect((await call("GET", "/settings", OWNER)).body.settings).toMatchObject({ leafGoal: "none", waterTargetMl: 2000, stepTarget: 8000 });
+    expect((await call("GET", "/settings", OWNER)).body.settings).toMatchObject({ leafGoals: [], waterTargetMl: 2000, stepTarget: 8000 });
     await save(-1, { ...old, goalWeightKg: 80 });
-    expect((await call("GET", "/settings", OWNER)).body.settings).toMatchObject({ leafGoal: "weight", goalWeightKg: 80 });
+    expect((await call("GET", "/settings", OWNER)).body.settings).toMatchObject({ leafGoals: ["weight"], goalWeightKg: 80 });
+  });
+
+  it("reads settings and requests with a single leaf goal", async () => {
+    const { leafGoals: _, ...rest } = SETTINGS;
+    for (const [leafGoal, goals] of [["steps", ["steps"]], ["none", []]] as const) {
+      expect((await call("PUT", "/settings", OWNER, { ...rest, goalWeightKg: 80, leafGoal })).body.settings.leafGoals).toEqual(goals);
+    }
+    await env.DB.prepare("UPDATE settings SET data = ?").bind(JSON.stringify({ ...rest, leafGoal: "water" })).run();
+    const { settings } = (await call("GET", "/settings", OWNER)).body;
+    expect(settings.leafGoals).toEqual(["water"]);
+    expect(settings).not.toHaveProperty("leafGoal");
+    expect((await call("PUT", "/settings", OWNER, { ...rest, leafGoal: "sleep" })).body.error).toContain("leafGoal");
+  });
+
+  it("keeps several leaf goals in order without repeats, and rejects others", async () => {
+    const save = (leafGoals: unknown) => call("PUT", "/settings", OWNER, { ...SETTINGS, leafGoals });
+    expect((await save(["steps", "weight", "steps"])).body.settings.leafGoals).toEqual(["weight", "steps"]);
+    for (const bad of [["sleep"], "water", null, [null]]) expect(await save(bad)).toMatchObject({ status: 400, body: { error: expect.stringContaining("leafGoals") } });
   });
 
   it("fails loudly on damaged settings instead of scoring with them", async () => {

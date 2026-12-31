@@ -69,7 +69,7 @@ export function ForestScreen({ api, snapshot, settings, forest, progress, proble
           <p>{progress?.resting ? RESTING : `${nextStep({ ...snapshot.tree, tree })}`}</p>
         </header>
         {problem && <p className="problem" role="status">{problem}. Showing your tree from {age(snapshot.fetchedAt, Date.now())}.</p>}
-        {settings && <LogButtons api={api} settings={settings} daily={progress?.daily ?? null} onSaved={onLogged} />}
+        {settings && <LogButtons api={api} settings={settings} daily={progress?.daily ?? []} onSaved={onLogged} />}
         {since && <SinceCard {...since} />}
         {onUnwrap ? <WelcomeGift onOpen={onUnwrap} /> : <NextUp growth={growth} />}
         {progress && <div className="measures"><Vine {...progress} /></div>}

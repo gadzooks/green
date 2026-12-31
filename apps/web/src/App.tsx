@@ -298,7 +298,7 @@ function Grow({ token, sandbox, onLeave, onAdmin }: {
   if (!snapshot || !shown) return <main className="message" role="status">{problem ?? "Loading your tree"}</main>;
   if (screen === "look") {
     const { tree, season } = editable ?? snapshot.tree;
-    return <LookScreen real={{ ...snapshot.tree, tree, season }} leafGoal={editable?.leafGoal ?? "none"} problem={problem} onPick={editable && pick} onBack={back} />;
+    return <LookScreen real={{ ...snapshot.tree, tree, season }} leafGoals={editable?.leafGoals ?? []} problem={problem} onPick={editable && pick} onBack={back} />;
   }
   const visible = { ...snapshot, tree: shown };
   const card = since && {

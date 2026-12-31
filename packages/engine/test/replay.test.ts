@@ -4,7 +4,7 @@ import { addDays, CONFIG, computeProgress, computeTree, DEFAULT_SETTINGS, giftsA
 const LA = "America/Los_Angeles";
 // 2026-06-01 is a Monday.
 const settings = (over: Partial<SettingsVersion> = {}): SettingsVersion => ({
-  ...DEFAULT_SETTINGS, calorieTarget: 2000, leafGoal: "weight", timezone: "UTC", effectiveFrom: "2026-06-01", ...over,
+  ...DEFAULT_SETTINGS, calorieTarget: 2000, leafGoals: ["weight"], timezone: "UTC", effectiveFrom: "2026-06-01", ...over,
 });
 const at = (iso: string) => Date.parse(iso);
 const workout = (date: string, minutes = 30) => ({ start: at(`${date}T12:00Z`), minutes });
@@ -28,7 +28,7 @@ describe("the required fixture", () => {
       v: 1, tree: "sequoia", season: "home", stage: 1, cond: "thriving", growth: 3, health: 80, next: 6, asOf: at("2026-06-15T12:00Z") / 1000,
     });
     expect(computeProgress(versions, fixture, at("2026-06-15T12:00Z"))).toEqual({
-      week: { done: 0, target: 3 }, weight: { startKg: 100, trendKg: 98, goalKg: 90 }, daily: null, resting: false, welcomeBack: false, guest: null, activeWeeks: 2, month: 3,
+      week: { done: 0, target: 3 }, weight: { startKg: 100, trendKg: 98, goalKg: 90 }, daily: [], resting: false, welcomeBack: false, guest: null, activeWeeks: 2, month: 3,
       weeks: [{ start: june(1), workouts: 2, met: false }, { start: june(8), workouts: 1, met: false }, { start: june(15), workouts: 0, met: false }],
     });
   });
@@ -196,7 +196,7 @@ describe("small guests", () => {
   const drank = (amount: number, day = 10) => ({ dailies: [{ kind: "water" as const, date: june(day), amount }] });
   it("come for half a day of water or steps, whatever the leaf goal", () => {
     expect(guest({}, drank(999))).toBeNull();
-    for (const leafGoal of ["none", "weight", "water", "steps"] as const) expect(GUESTS).toContain(guest({ leafGoal }, drank(1000)));
+    for (const leafGoals of [[], ["weight"], ["water"], ["steps"]] as const) expect(GUESTS).toContain(guest({ leafGoals }, drank(1000)));
     expect(GUESTS).toContain(guest({}, { dailies: [{ kind: "steps", date: june(10), amount: 4000 }] }));
   });
   it("stay when a workout is logged, and are only for today", () => {
@@ -228,11 +228,11 @@ describe("other leaf goals", () => {
   const water = (days: number[], amount = 2000) => days.map((d) => ({ kind: "water" as const, date: june(d), amount }));
   const health = (over: Partial<SettingsVersion>, dailies: Logs["dailies"] = []) => last([settings(over)], { dailies }, now).health;
   it("keeps full leaves without a goal", () => {
-    expect(health({ leafGoal: "none" })).toBe(100);
-    expect(last([settings({ leafGoal: "none", goalWeightKg: 90 })], { weights: [{ date: june(1), kg: 100 }, { date: june(9), kg: 110 }] }, now).health).toBe(100);
+    expect(health({ leafGoals: [] })).toBe(100);
+    expect(last([settings({ leafGoals: [], goalWeightKg: 90 })], { weights: [{ date: june(1), kg: 100 }, { date: june(9), kg: 110 }] }, now).health).toBe(100);
   });
   it("fills out with five good days in the last seven, and never drops below the start", () => {
-    const goal = { leafGoal: "water", waterTargetMl: 2000 } as const;
+    const goal = { leafGoals: ["water"], waterTargetMl: 2000 } as const;
     expect(health(goal)).toBe(75);
     expect(health(goal, water([4]))).toBe(80);
     expect(health(goal, water([3]))).toBe(75);
@@ -241,12 +241,25 @@ describe("other leaf goals", () => {
     expect(health(goal, water([4, 5], 1000))).toBe(80);
   });
   it("counts only the chosen kind", () => {
-    expect(health({ leafGoal: "steps", stepTarget: 1000 }, water([4, 5, 6]))).toBe(75);
-    expect(health({ leafGoal: "steps", stepTarget: 1000 }, [{ kind: "steps", date: june(10), amount: 1200 }])).toBe(80);
+    expect(health({ leafGoals: ["steps"], stepTarget: 1000 }, water([4, 5, 6]))).toBe(75);
+    expect(health({ leafGoals: ["steps"], stepTarget: 1000 }, [{ kind: "steps", date: june(10), amount: 1200 }])).toBe(80);
+  });
+  it("adds up several goals, so following more never costs a leaf", () => {
+    const both = { leafGoals: ["water", "steps"] } as const;
+    expect(health(both)).toBe(75);
+    expect(health(both, water([4, 5]))).toBe(health({ leafGoals: ["water"] }, water([4, 5])));
+    expect(health(both, [...water([4, 5]), { kind: "steps", date: june(6), amount: 8000 }])).toBe(90);
+    expect(health(both, [...water([4, 5, 6, 7, 8]), { kind: "steps", date: june(6), amount: 8000 }])).toBe(100);
+  });
+  it("lets good days make up for a heavier week, within the usual limits", () => {
+    const goal = { leafGoals: ["weight", "water"], goalWeightKg: 90 } as const;
+    const run = (kg: number, dailies: Logs["dailies"]) => last([settings(goal)], { dailies, weights: [{ date: june(1), kg: 100 }, { date: june(9), kg }] }, now).health;
+    expect([run(101, []), run(101, water([4, 5])), run(130, []), run(130, water([4, 5]))]).toEqual([65, 75, 25, 35]);
   });
   it("reports today's total, and weight only to those who chose it", () => {
-    const progress = computeProgress([settings({ leafGoal: "water", goalWeightKg: 90 })], logs({ dailies: water([10], 750), weights: [{ date: june(1), kg: 100 }] }), at(now));
-    expect(progress).toMatchObject({ weight: null, daily: { kind: "water", today: 750, target: 2000 } });
+    const progress = computeProgress([settings({ leafGoals: ["water"], goalWeightKg: 90 })], logs({ dailies: water([10], 750), weights: [{ date: june(1), kg: 100 }] }), at(now));
+    expect(progress).toMatchObject({ weight: null, daily: [{ kind: "water", today: 750, target: 2000 }] });
+    expect(computeProgress([settings({ leafGoals: ["steps", "water"] })], logs({ dailies: water([10], 750) }), at(now))!.daily.map((d) => [d.kind, d.today])).toEqual([["water", 750], ["steps", 0]]);
   });
 });
 

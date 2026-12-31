@@ -51,11 +51,11 @@ Four principles settle most questions:
 Growth and leaves are separate on purpose. A hard week for one shouldn't undo the other.
 
 - **Workouts grow the tree.** It never shrinks for missed workouts. The first idea was a tree that grows and shrinks, but losing months of progress to one bad week makes people quit.
-- **Each person chooses what fills out the leaves:** water, steps, weight loss or nothing. **(Owner)**
+- **Each person chooses what fills out the leaves:** water, steps, weight loss, several of them, or nothing. **(Owner)**
 - **Everyone starts lush,** even before any progress. **(Owner)** Extra progress shows as fuller leaves and more flowers.
 - Water and steps can only add leaves. Five good days in seven earn everything, so nobody has to be perfect.
 - Weight uses a 7-day average, and losing faster than a safe pace earns nothing extra.
-- The leaves follow one goal at a time. Following several at once is an open question.
+- With several goals, each adds its own leaves. An average would thin the tree of someone who takes on one more goal, which is the opposite of inviting. The cost is that full leaves come sooner with more goals, which is fine, because nobody is compared by leaves.
 
 ## Reasons to come back
 

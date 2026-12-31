@@ -66,8 +66,8 @@ export type Season = (typeof SEASONS)[number];
 export const DAILY_KINDS = ["water", "steps"] as const;
 export type DailyKind = (typeof DAILY_KINDS)[number];
 
-/** What fills out the leaves. With "none" they are always full. */
-export const LEAF_GOALS = ["none", "weight", ...DAILY_KINDS] as const;
+/** What can fill out the leaves. People follow any number of them, and with none the leaves are always full. */
+export const LEAF_GOALS = ["weight", ...DAILY_KINDS] as const;
 export type LeafGoal = (typeof LEAF_GOALS)[number];
 
 export const DEFAULT_SETTINGS = {
@@ -77,7 +77,7 @@ export const DEFAULT_SETTINGS = {
   calorieTolerancePct: 10,
   weeklyWorkoutTarget: 3,
   minWorkoutMinutes: 20,
-  leafGoal: "none",
+  leafGoals: [],
   goalWeightKg: null,
   waterTargetMl: 2000,
   stepTarget: 8000,

@@ -10,7 +10,7 @@ const GROW_UP_MS = 5000;
 
 interface Props {
   real: Pick<TreeState, "growth" | "health" | "stage"> & { tree: TreeKind; season: Season };
-  leafGoal: LeafGoal;
+  leafGoals: readonly LeafGoal[];
   problem: string | null;
   /** Saves the choice. Null when connected with a read token. */
   onPick: Parameters<typeof TreePicker>[0]["onPick"] | null;
@@ -18,8 +18,9 @@ interface Props {
 }
 
 /** Choose the tree, and try any size and leaf health. The sliders are never saved. */
-export function LookScreen({ real, leafGoal, problem, onPick, onBack }: Props) {
+export function LookScreen({ real, leafGoals, problem, onPick, onBack }: Props) {
   const { tree, season, stage } = real;
+  const weighs = leafGoals.includes("weight");
   const most = Math.max(CONFIG.stages.at(-1)!, real.growth);
   const [trial, setTrial] = useState<{ growth: number; health: number; duration: number } | null>(null);
   const [part, setPart] = useState<DayPart>();
@@ -56,7 +57,7 @@ export function LookScreen({ real, leafGoal, problem, onPick, onBack }: Props) {
           <h2>Peek ahead</h2>
           <div className="measures">
             <Slider label="Workouts" min={0} max={most} value={growth} detail={String(growth)} onChange={(value) => setTrial({ growth: value, health, duration: FOLLOW_MS })} />
-            {leafGoal !== "none" && <Slider label={leafGoal === "weight" ? LEAF_LABELS.weight : "Leaves"} kind="weight" min={leafGoal === "weight" ? CONFIG.weight.minHealth : CONFIG.weight.startHealth} max={CONFIG.weight.goalHealth} value={health} detail={leafSummary(health, leafGoal)} onChange={(value) => setTrial({ growth, health: value, duration: FOLLOW_MS })} />}
+            {leafGoals.length > 0 && <Slider label={leafGoals.length === 1 && weighs ? LEAF_LABELS.weight : "Leaves"} kind="weight" min={weighs ? CONFIG.weight.minHealth : CONFIG.weight.startHealth} max={CONFIG.weight.goalHealth} value={health} detail={leafSummary(health, leafGoals)} onChange={(value) => setTrial({ growth, health: value, duration: FOLLOW_MS })} />}
             <div className="trial">
               <p className="note">{trial ? "Just a peek at the tree. What else arrives is a surprise." : "Drag to see how your tree could look."}</p>
               {trial && <button className="quiet" onClick={() => setTrial(null)}>Back to today</button>}

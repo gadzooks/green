@@ -1,11 +1,11 @@
-import { DEFAULT_SETTINGS, LOW_CALORIE_WARNING, type LeafGoal, type Season, type Settings, type TreeKind } from "@grow/engine";
+import { DEFAULT_SETTINGS, LEAF_GOALS, LOW_CALORIE_WARNING, type LeafGoal, type Season, type Settings, type TreeKind } from "@grow/engine";
 import { useState, type FormEvent } from "react";
 import type { Client } from "./api.ts";
 import { TreePicker } from "./TreePicker.tsx";
 import { fromKg, fromMl, toKg, toMl, waterUnit } from "./units.ts";
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-const LEAF_CHOICES: [LeafGoal, string][] = [["none", "Nothing, keep them full"], ["water", "Drinking water"], ["steps", "Daily steps"], ["weight", "Weight loss"]];
+const LEAF_CHOICES: [LeafGoal, string][] = [["water", "Drinking water"], ["steps", "Daily steps"], ["weight", "Weight loss"]];
 const browserTimezone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 interface Props {
@@ -36,7 +36,6 @@ function SettingsForm({ api, settings, onSaved }: Pick<Props, "api" | "settings"
       weeklyWorkoutTarget: String(s.weeklyWorkoutTarget),
       minWorkoutMinutes: String(s.minWorkoutMinutes),
       goalWeight: s.goalWeightKg === null ? "" : String(fromKg(s.goalWeightKg, s.units)),
-      leafGoal: s.leafGoal as LeafGoal,
       water: String(fromMl(s.waterTargetMl, s.units)),
       steps: String(s.stepTarget),
       units: s.units as Settings["units"],
@@ -44,6 +43,7 @@ function SettingsForm({ api, settings, onSaved }: Pick<Props, "api" | "settings"
       timezone: s.timezone,
     };
   });
+  const [goals, setGoals] = useState<readonly LeafGoal[]>(settings?.leafGoals ?? []);
   const [look, setLook] = useState<{ tree: TreeKind; season: Season }>(settings ?? DEFAULT_SETTINGS);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -71,7 +71,7 @@ function SettingsForm({ api, settings, onSaved }: Pick<Props, "api" | "settings"
       calorieTolerancePct: Number(form.calorieTolerancePct),
       weeklyWorkoutTarget: Number(form.weeklyWorkoutTarget),
       minWorkoutMinutes: Number(form.minWorkoutMinutes),
-      leafGoal: form.leafGoal,
+      leafGoals: LEAF_GOALS.filter((goal) => goals.includes(goal)),
       waterTargetMl: Math.round(toMl(Number(form.water), form.units)),
       stepTarget: Number(form.steps),
       goalWeightKg: form.goalWeight === "" ? null : toKg(Number(form.goalWeight), form.units),
@@ -93,24 +93,25 @@ function SettingsForm({ api, settings, onSaved }: Pick<Props, "api" | "settings"
         <TreePicker {...look} growth={1} health={1} onPick={(choice) => setLook({ ...look, ...choice })} />
       )}
       <label>Workouts a week{number("weeklyWorkoutTarget", 0, 7)}</label>
-      <label>What fills out your leaves?
-        <select {...field("leafGoal")}>
-          {LEAF_CHOICES.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
-        </select>
-      </label>
-      {form.leafGoal === "water" && <label>Water a day ({waterUnit(form.units)}){form.units === "lb" ? number("water", 7, 338) : number("water", 200, 10000)}</label>}
-      {form.leafGoal === "steps" && <label>Steps a day{number("steps", 500, 100000)}</label>}
-      {form.leafGoal === "weight" && (
+      <fieldset className="choices">
+        <legend>What fills out your leaves?</legend>
+        {LEAF_CHOICES.map(([goal, name]) => (
+          <label className="check" key={goal}>
+            <input type="checkbox" checked={goals.includes(goal)} onChange={() => setGoals(goals.includes(goal) ? goals.filter((g) => g !== goal) : [...goals, goal])} />{name}
+          </label>
+        ))}
+        <p className="note">{goals.length === 0 ? "Choose any, or none to keep your tree always in full leaf. Workouts grow it either way."
+          : goals.length > 1 ? "Each one adds its own leaves, so following more never costs you any." : "You can follow more than one."}</p>
+      </fieldset>
+      {goals.includes("water") && <label>Water a day ({waterUnit(form.units)}){form.units === "lb" ? number("water", 7, 338) : number("water", 200, 10000)}</label>}
+      {goals.includes("steps") && <label>Steps a day{number("steps", 500, 100000)}</label>}
+      {goals.includes("weight") && (
         <label>Goal weight in {form.units}
           <input type="number" inputMode="decimal" step="0.1" min={form.units === "lb" ? 45 : 20} max={form.units === "lb" ? 1100 : 500} required {...field("goalWeight")} />
         </label>
       )}
-      <p className="note">{{
-        none: "Your tree is always in full leaf. Workouts grow it.",
-        water: "Five good days in a week bring out every leaf and flower. Missed days take nothing away.",
-        steps: "Five good days in a week bring out every leaf and flower. Missed days take nothing away.",
-        weight: "Leaves fill out as your 7-day average moves toward your goal. Losing more than about 1% a week earns nothing extra.",
-      }[form.leafGoal]}</p>
+      {(goals.includes("water") || goals.includes("steps")) && <p className="note">Five good days in a week bring out every leaf and flower. Missed days take nothing away.</p>}
+      {goals.includes("weight") && <p className="note">Leaves fill out as your 7-day average moves toward your goal weight. Losing more than about 1% a week earns nothing extra.</p>}
       <label>Units
         <select value={form.units} onChange={(e) => changeUnits(e.target.value as Settings["units"])}>
           <option value="lb">Pounds and ounces</option>

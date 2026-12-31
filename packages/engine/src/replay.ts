@@ -1,4 +1,4 @@
-import { CONFIG, type LeafGoal, type Season, type TreeKind } from "./config.ts";
+import { CONFIG, DAILY_KINDS, type LeafGoal, type Season, type TreeKind } from "./config.ts";
 import { dailyHealth, type DailyProgress, type DailyTotal } from "./daily.ts";
 import { addDays, dateIn, daysBetween, weekday } from "./dates.ts";
 import { type Guest, guestOn } from "./guests.ts";
@@ -12,7 +12,8 @@ export interface Settings {
   calorieTolerancePct: number;
   weeklyWorkoutTarget: number;
   minWorkoutMinutes: number;
-  leafGoal: LeafGoal;
+  /** In the order of `LEAF_GOALS`, without repeats. */
+  leafGoals: readonly LeafGoal[];
   goalWeightKg: number | null;
   waterTargetMl: number;
   stepTarget: number;
@@ -86,10 +87,13 @@ function calorieResult(kcal: number | undefined, s: Settings, settled: boolean):
 const targetOf = (s: Settings) => ({ water: s.waterTargetMl, steps: s.stepTarget });
 
 function healthOn(date: string, settings: Settings, weighIns: readonly WeighIn[], dailies: readonly DailyTotal[]): number {
-  const goal = settings.leafGoal;
-  if (goal === "none") return CONFIG.weight.goalHealth;
-  if (goal === "weight") return leafHealth(weighIns, settings.goalWeightKg, date);
-  return dailyHealth(dailies, goal, targetOf(settings)[goal], date);
+  const { startHealth, goalHealth, minHealth } = CONFIG.weight;
+  if (settings.leafGoals.length === 0) return goalHealth;
+  const healths = settings.leafGoals.map((goal) =>
+    goal === "weight" ? leafHealth(weighIns, settings.goalWeightKg, date) : dailyHealth(dailies, goal, targetOf(settings)[goal], date));
+  // Each goal adds its own leaves, so following another one never costs any.
+  const earned = healths.reduce((sum, health) => sum + health - startHealth, 0);
+  return Math.min(goalHealth, Math.max(minHealth, startHealth + earned));
 }
 
 const byDate = <T>(key: (item: T) => string) => (a: T, b: T) => (key(a) < key(b) ? -1 : 1);
@@ -154,10 +158,10 @@ export interface Progress {
   /** Workout days this calendar month. */
   month: number;
   week: { done: number; target: number };
-  /** Null unless weight fills out the leaves. */
+  /** Null unless weight is one of the leaf goals. */
   weight: WeightProgress | null;
-  /** Null unless water or steps do. */
-  daily: DailyProgress | null;
+  /** Water and steps, for those who follow them. */
+  daily: DailyProgress[];
   /** No workout for a while. Costs nothing. */
   resting: boolean;
   /** Today's workout ended a rest. */
@@ -186,7 +190,6 @@ export function computeProgress(settingsVersions: readonly SettingsVersion[], lo
   const versions = settingsVersions.toSorted(byDate((v) => v.effectiveFrom));
   const settings = versions.at(-1);
   if (!today || !settings) return null;
-  const goal = settings.leafGoal;
   const weeks = weeksOf(days, versions, settings.weekStartsOn);
   const [latest, previous] = days.filter((d) => d.workout).slice(-2).reverse();
   return {
@@ -197,9 +200,8 @@ export function computeProgress(settingsVersions: readonly SettingsVersion[], lo
     activeWeeks: weeks.filter((w) => w.workouts > 0).length,
     month: days.filter((d) => d.workout && d.date.slice(0, 7) === today.date.slice(0, 7)).length,
     week: { done: today.weekWorkouts, target: settings.weeklyWorkoutTarget },
-    weight: goal === "weight" ? weightProgress(logs.weights.toSorted(byDate((w) => w.date)), settings.goalWeightKg, today.date) : null,
-    daily: goal === "water" || goal === "steps"
-      ? { kind: goal, today: logs.dailies?.find((d) => d.kind === goal && d.date === today.date)?.amount ?? 0, target: targetOf(settings)[goal] }
-      : null,
+    weight: settings.leafGoals.includes("weight") ? weightProgress(logs.weights.toSorted(byDate((w) => w.date)), settings.goalWeightKg, today.date) : null,
+    daily: DAILY_KINDS.filter((kind) => settings.leafGoals.includes(kind))
+      .map((kind) => ({ kind, today: logs.dailies?.find((d) => d.kind === kind && d.date === today.date)?.amount ?? 0, target: targetOf(settings)[kind] })),
   };
 }
