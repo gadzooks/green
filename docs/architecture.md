@@ -1,6 +1,6 @@
 # Architecture
 
-How FitGrove is put together, and which file to open for a change. `design.md` says why it looks and behaves the way it does, and `CLAUDE.md` holds the exact rules.
+How FitGrove is put together, and which file to open for a change. `design.md` says why it looks and behaves the way it does, and the `CLAUDE.md` in each folder holds its exact rules.
 
 ## The main split: progress and pictures
 
@@ -98,13 +98,23 @@ There are two layers, so the slow part isn't repeated for every frame:
 
 The forest works the same way, with `drawForest` and `ForestScreen.tsx`.
 
+## Checking how it looks
+
+Both commands use made-up data, and need no server, account or token.
+
+- **`pnpm art:check`** draws 155 fixed pictures with master's code and with yours, and lists the ones that differ. Both are drawn on the same computer, because a Mac and Linux can smooth edges differently. It covers trees, landscapes, animals and gifts, not panels or styles.
+- **`pnpm shots`** opens the real screens at phone size and puts them on one labeled sheet in `shots/`, which git ignores. It reports errors, and screens that scroll. It needs Google Chrome.
+
+The `ui-change` skill in `.claude/skills` walks Claude through both.
+
 ## Common changes
 
 **Rework a landscape or an animal**
 
 1. Edit that habitat's file.
-2. Look at it in Admin mode: every season, by day and night, with 0, 14, 28 and 80 workouts, at 375x667.
-3. `pnpm release` exports the new pictures for the widget. The watch has its own copies, so its app needs a rebuild.
+2. `pnpm art:check` should list only that tree. Any other means a shared tool changed.
+3. `pnpm shots --tree oak --workouts 0,14,28,80` shows it at phone size on one sheet. Check seasons and night too, with `--season` and `--time`.
+4. `pnpm release` exports the new pictures for the widget. The watch has its own copies, so its app needs a rebuild.
 
 **Change when something arrives:** edit `config.ts` in the engine. Tests check that early workouts each bring something, that no gap is longer than 6 workouts, and that an animal and a gift never arrive together.
 
@@ -117,4 +127,4 @@ The forest works the same way, with `drawForest` and `ForestScreen.tsx`.
 3. Web: the animals' file, added to `habitats/index.ts`, and a short name in `AdminPanel.tsx`.
 4. Database: a migration, because `plantings` lists the allowed trees. `0007_banyan.sql` shows how.
 5. Watch: `Tree.mc` and `Tests.mc`.
-6. Docs: the tables here, in `design.md` and in `CLAUDE.md`.
+6. Docs: the tables here, in `design.md`, in `packages/engine/CLAUDE.md` and in `.claude/skills/ui-change/SKILL.md`.

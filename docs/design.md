@@ -1,6 +1,6 @@
 # Design
 
-Why FitGrove looks and behaves the way it does. Exact rules and numbers live in `CLAUDE.md` and `packages/engine/src/config.ts`. If they disagree with this file, they win. How the code is organized is in `architecture.md`.
+Why FitGrove looks and behaves the way it does. Exact rules and numbers live in the `CLAUDE.md` files and `packages/engine/src/config.ts`. If they disagree with this file, they win. How the code is organized is in `architecture.md`.
 
 Decided 2026-12-30. **Owner** marks a decision the owner asked for. The rest were proposed by Claude and merged in PR #1, so they are open to change.
 
@@ -29,6 +29,8 @@ Four principles settle most questions:
 - The phone comes first. The buttons people use most sit below the picture, within reach of a thumb. **(Owner: mobile first)**
 
 ## Trees
+
+![The five trees in their habitats, after 40 workouts](habitats.jpg)
 
 | Tree | Look | Scenery |
 |---|---|---|

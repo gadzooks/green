@@ -8,10 +8,12 @@
   },
   "scripts": {
     "art": "pnpm --filter @grow/art export",
+    "art:check": "node apps/web/scripts/art-check.ts",
     "build": "pnpm art && pnpm --filter @grow/web build",
     "dev": "pnpm --parallel --filter @grow/api --filter @grow/web dev",
     "release": "bash scripts/release.sh",
     "release:ios": "bash scripts/release-ios.sh",
+    "shots": "node apps/web/scripts/shots.ts",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck"
   },
