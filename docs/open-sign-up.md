@@ -1,6 +1,6 @@
 # Plan: open sign-up
 
-**Status:** step 1 is built and waits for its release. The owner decided on 2026-12-31 to allow open sign-up, and agreed to Apple as the only way to start alone for now, one forest per person, and a cap of about 50 people. The rest is Claude's proposal.
+**Status:** step 1 is live since 2026-12-31. Step 2 is next. The owner decided on 2026-12-31 to allow open sign-up, and agreed to Apple as the only way to start alone for now, one forest per person, and a cap of about 50 people. The rest is Claude's proposal.
 
 ## What people get
 
