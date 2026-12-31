@@ -232,38 +232,15 @@ The forest is the first screen, and shows only your own tree until you join. Tap
 
 ## Client notes
 
-**Scriptable widget** (the fallback for people without the app)
-- API docs are at `https://scriptable.app/docs/`. The old `docs.scriptable.app` page links are dead.
-- iOS cannot show a PWA as a widget. Scriptable runs JS that builds a native one.
-- It does not draw SVG directly, so load the picture.
-- iOS decides when widgets refresh. Set `refreshAfterDate`, but expect lag.
-- Cache the last state and image. On failure, show them with their age.
-- Keep the token in Scriptable's Keychain. Tapping the widget opens the PWA.
+Notes for each client are in its own folder, and load when you work there. Read the file first if you change something a client depends on from elsewhere, and put new notes there:
 
-**Garmin watch face**
-- Fetch through a background service with `makeWebRequest`. The minimum interval is 5 minutes, so use 15.
-- Background runs stop after 30 seconds and have very little memory. Keep that code minimal and annotate it `(:background)`.
-- Return data with `Background.exit`, save it to `Storage`, and draw from there. Never fetch while drawing.
-- Requests go through the paired phone, so offline is normal. Show the last state, with a small marker after 6 hours.
-- The `fr970` screen is 454x454. Memory limits are 128 KB for the watch face and 64 KB for its background service.
-- Load only the current tree image.
-- The display is AMOLED. Provide a low-power always-on view with few lit pixels to respect burn-in limits.
-- Editing settings on a sideloaded app is awkward. Put the API URL and read token in a gitignored resource file, with a committed example.
+- `garmin/CLAUDE.md`: watch face limits and background fetching
+- `ios/CLAUDE.md`: iPhone app, Health sync, its widget, and iPhone lessons learnt. Read it before `pnpm release:ios`
+- `widget/CLAUDE.md`: the Scriptable widget and the Health Shortcut, for people without the app
 
-**iPhone app**
-- The page passes the write token to the app with `tellApp` in `apps/web/src/native.ts`, and the app reports each sync with a `grow:health` event. Only the live site's main frame is trusted.
-- `HealthSync` sends the last 7 days when the app opens and when iOS wakes it for new data. It never writes to Health in release builds.
-- One value out of range makes the server refuse the whole request, so `GrowKit` skips those. Keep its limits the same as `validate.ts`.
-- iOS never says whether reading was refused. It looks like there is no data.
-- The widget (`ios/Widget`) reads the app's token from a shared Keychain group, so there is nothing to set up. It only calls `/v1/tree` and the pictures, and keeps the last tree for when it is offline. The app asks iOS to refresh it after a sync and when it closes.
-- `ios/test.sh` runs the whole path in a new simulator against a throwaway local server. CI only builds the app.
-
-**Apple Health sync with a Shortcut** (the fallback for people without the app)
-- A web app cannot read Apple Health.
-- Send the last 7 days each run. Idempotent ingest makes this safe.
-- Health data is unavailable while the phone is locked. Trigger the Shortcut when an app is opened or closed, such as the food logger, not at a fixed time.
-- Garmin Connect must have Apple Health sharing turned on.
-- Check early that Shortcuts exposes workout start and duration on the owner's iOS version. If not, use a free Health export app or keep manual workout logging.
+Two things to know when working outside `ios/`:
+- `GrowKit` repeats the limits in `validate.ts`. Change both together, because one value out of range makes the server refuse the whole request.
+- `tellApp` in `apps/web/src/native.ts` passes the write token to the iPhone app, which answers with `grow:health` events. Only the live site's main frame is trusted.
 
 ## Milestones
 
@@ -324,7 +301,7 @@ Stop and ask when you reach one of these:
 - GitHub Actions runs type checks, tests and the build on every pull request and push to `master`. A Dependabot PR that fixes a high or critical vulnerability merges itself when they pass. Merging never deploys: run `pnpm release` for that.
 - `pnpm release` never updates the iPhone app itself, only the website it shows. After changes in `ios/`, the owner runs `pnpm release:ios` on their Mac to upload to TestFlight. Ask before running it, because it reaches testers.
 - Still ask first before a deploy that would alter or delete live data, such as a destructive migration, or that changes tokens.
-- Capture lessons as part of the fix. When a bug reaches a device, a check misses something, or a tool behaves unexpectedly, add it to "Lessons learnt" in the same commit, without being asked.
+- Capture lessons as part of the fix. When a bug reaches a device, a check misses something, or a tool behaves unexpectedly, add it to "Lessons learnt" (here, or in the client's own `CLAUDE.md`) in the same commit, without being asked.
 
 ## Lessons learnt
 
@@ -339,9 +316,3 @@ One or two lines each: what happened, then what to do. Add only what the code do
 
 **Data**
 - SQLite reuses the id of a deleted person, so anything destructive must check more than the id.
-
-**iPhone**
-- XcodeGen gives each target its own defaults, which override project-wide settings. `TARGETED_DEVICE_FAMILY` must be set on the target, or the build claims iPad support. Check the built `Info.plist`, not `project.yml`.
-- `pnpm release:ios` needs Xcode signed in under Settings, Accounts. "No Accounts" means the owner must sign in at the Mac. An archive can succeed without it, so run `--check` first.
-- A simulator must be running before `simctl uninstall`, and deleting the app leaves its Keychain items. Use a new simulator for a clean start.
-- iOS hides a widget's text from UI tests while the Home Screen is being edited. Tap Done first.
