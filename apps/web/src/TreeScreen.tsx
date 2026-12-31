@@ -1,6 +1,5 @@
 import { sizeFor, stageName } from "@grow/art";
 import { conditionFor, type Progress, type SettingsVersion } from "@grow/engine";
-import { useEffect, useRef } from "react";
 import { age } from "./age.ts";
 import type { Client } from "./api.ts";
 import { LogButtons } from "./LogButtons.tsx";
@@ -20,30 +19,28 @@ interface Props {
   problem: string | null;
   news: string | null;
   onChanged: () => void;
-  onOpen: (screen: Place | "days" | "forest") => void;
+  onOpen: (screen: Place | "days") => void;
+  /** Null when there is no forest to go back to. */
+  onBack: (() => void) | null;
 }
 
-export function TreeScreen({ api, snapshot, settings, progress, problem, news, onChanged, onOpen }: Props) {
+export function TreeScreen({ api, snapshot, settings, progress, problem, news, onChanged, onOpen, onBack }: Props) {
   const { growth, health, stage, next } = snapshot.tree;
   // A new choice shows at once, without waiting for the server.
   const { tree, season } = settings ?? snapshot.tree;
-  const top = useRef<HTMLElement>(null);
   const name = `${stageName(tree, stage)}, ${conditionFor(health)}`;
   const weight = settings && progress?.weight ? weightSummary(progress.weight, settings.units) : null;
 
-  useEffect(() => {
-    if (news) top.current?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-  }, [news]);
-
   return (
     <main className="home">
-      <section className="stage" ref={top} aria-label="Your tree">
+      <section className="stage" aria-label="Your tree">
         <TreeCanvas tree={tree} season={season} growth={sizeFor(growth)} health={health / 100} duration={GROW_MS} label={name} />
         <Menu api={api} editable={settings !== null} onOpen={onOpen} />
         <p className="news" role="status">{news}</p>
       </section>
 
       <div className="panel">
+        {onBack && <button className="quiet back" onClick={onBack}>Back to the forest</button>}
         <header>
           <h1>{name}</h1>
           <p>{nextStep({ ...snapshot.tree, tree })}</p>
@@ -59,10 +56,7 @@ export function TreeScreen({ api, snapshot, settings, progress, problem, news, o
         </div>
 
         {settings && (
-          <div className="row">
-            <button className="secondary" onClick={() => onOpen("forest")}>Family forest</button>
-            <button className="secondary" onClick={() => onOpen("days")}>Recent days</button>
-          </div>
+          <button className="secondary" onClick={() => onOpen("days")}>Recent days</button>
         )}
       </div>
     </main>

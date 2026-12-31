@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TreeState } from "@grow/engine";
 import { age } from "../src/age.ts";
-import { client, readCredential } from "../src/api.ts";
+import { client, codeFromHash, inviteLink, readCredential } from "../src/api.ts";
 import { workoutStart } from "../src/LogButtons.tsx";
 import { fromKg, toKg } from "../src/units.ts";
 import { leafSummary, newsFrom, nextStep, weightSummary } from "../src/words.ts";
@@ -99,3 +99,11 @@ it.each([
 
 it.each([[25, "Above starting weight"], [75, "At starting weight"], [80, "20% of the way to goal"], [100, "At goal weight"]])(
   "explains leaf health %i as %s", (health, words) => expect(leafSummary(health)).toBe(words));
+
+it("carries an invite code in a link, where the server never sees it", () => {
+  const link = new URL(inviteLink("https://grow.test", "ABCD-EFGH-JK23"));
+  expect(codeFromHash(link.hash)).toBe("ABCD-EFGH-JK23");
+  expect(link.pathname + link.search).toBe("/");
+  expect(codeFromHash("")).toBeNull();
+  expect(codeFromHash("#join=no")).toBeNull();
+});

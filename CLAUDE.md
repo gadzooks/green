@@ -152,9 +152,11 @@ Ingest payload:
 - Treat missing or zero calories as not logged.
 - Shortcuts often sends numbers as strings, so coerce and validate them. Return a clear error naming the bad field.
 
-**People:** every log and setting belongs to one person, and every query is filtered by the person the token identifies. The owner is person 1, whose tokens are Worker secrets. Everyone else joins with a one-time invite code that expires after 7 days, and only SHA-256 hashes of their tokens and codes are stored. A replacement code for an existing person issues new tokens and stops the old ones when it is used. The app tells people that the owner runs the server and could read their data.
+**People:** every log and setting belongs to one person, and every query is filtered by the person the token identifies. The owner is person 1, whose tokens are Worker secrets. Everyone else joins with a one-time invite code that expires after 7 days, and only SHA-256 hashes of their tokens and codes are stored. Invitations are links ending in `#join=CODE` that join by themselves. The part after `#` never reaches the server. On an iPhone the link asks for Add to Home Screen first, because Safari's storage is separate. A replacement code for an existing person issues new tokens and stops the old ones when it is used. The app tells people that the owner runs the server and could read their data.
 
 **Family forest** (added 2026-12-30): `people.sharing` is `none` by default, `growth`, or `leaves`. Only members see members. `/v1/forest` is the one query that crosses people. It returns name, tree, season, stage and growth, and leaf health only for `leaves`, because leaf health hints at weight. Never add weights, goals, calories or workout details.
+
+The forest is the first screen, and shows only your own tree until you join. Tapping your tree opens its details.
 
 **Auth:** each person has two random bearer tokens. The read token goes on the widget and watch, and the write token goes in the PWA and Shortcut. The write token can also read. Never put tokens in URLs, logs or git.
 

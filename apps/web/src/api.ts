@@ -79,6 +79,10 @@ export const client = (token: string) => ({
 });
 export type Client = ReturnType<typeof client>;
 
+/** The code follows a #, which browsers never send, so it stays out of server logs. */
+export const inviteLink = (origin: string, code: string) => `${origin}/#join=${code}`;
+export const codeFromHash = (hash: string) => /^#join=([A-Za-z0-9-]{12,20})$/.exec(hash)?.[1] ?? null;
+
 /** What someone typed on the connect screen: a 12-character invite code or a token. */
 export function readCredential(input: string): { code: string } | { token: string } | null {
   const value = input.trim();

@@ -1,16 +1,16 @@
 # iPhone setup
 
-You need the address, https://grow.karwande.workers.dev, and an invite code. The owner uses the two tokens in `.dev.vars.production` instead (see `deploy.md`).
+You need the address, https://grow.karwande.workers.dev, and an invitation link. The owner uses the two tokens in `.dev.vars.production` instead (see `deploy.md`).
 
 ## PWA
 
-1. Open the address in Safari, then choose Share, Add to Home Screen.
-2. Open Grow **from the Home Screen** and enter the invite code there, not in Safari. iOS keeps their storage separate, and a code works only once. The owner enters the **write** token.
-3. Enter a daily calorie target and check the timezone.
+1. Open the invitation link in Safari, then choose Share, Add to Home Screen. The owner opens the plain address.
+2. Open Grow **from the Home Screen**. It joins by itself. If it asks for a code, enter the one shown in Safari. The owner enters the **write** token.
+3. Choose a tree and goals, and check the timezone.
 
 ## Widget
 
-Copy your read token first: in Grow, open Settings and choose **Copy read token**. The owner copies `READ_TOKEN` as shown in `deploy.md`.
+Copy your read token first: in Grow, open Settings, Widget and watch, then choose **Copy read token**. The owner copies `READ_TOKEN` as shown in `deploy.md`.
 
 1. Install Scriptable from the App Store.
 2. Create a script named `Grow` and paste in all of `widget/grow.js`.
@@ -23,7 +23,7 @@ To change the address or token, run the script in Scriptable again.
 
 # Inviting people
 
-1. In Grow, open Settings. Under People, enter a name and create an invite code. Only the owner sees this section.
-2. Choose **Copy invitation** and send it. The code works once, within 7 days.
+1. In Grow, open Settings, then People. Enter a name and create an invitation. Only the owner sees this section.
+2. Choose **Send invitation**. The link works once, within 7 days.
 
-If someone loses access, choose **Replace lost access** next to their name and send them the new code. Their tree is kept, and their old tokens stop working once they use it. They then need to give the widget their new read token.
+If someone loses access, choose **Replace lost access** next to their name and send them the new link. Their tree is kept, and their old tokens stop working once they use it. They then need to give the widget their new read token.

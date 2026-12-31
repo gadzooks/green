@@ -36,7 +36,7 @@ export function LookScreen({ real, problem, onPick, onBack }: Props) {
         <TreeCanvas tree={tree} season={season} {...size} duration={trial?.duration ?? FOLLOW_MS} label={name} />
       </section>
       <div className="panel">
-        <button className="quiet back" onClick={onBack}>Back to your tree</button>
+        <button className="quiet back" onClick={onBack}>Back</button>
         <header>
           <h1>{name}</h1>
           {problem && <p className="problem" role="status">{problem}.</p>}

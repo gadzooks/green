@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import type { Client, Person } from "./api.ts";
+import { type Client, inviteLink, type Person } from "./api.ts";
 
 /** Owner only: invite people, and replace codes for those who lost access. */
 export function People({ api }: { api: Client }) {
@@ -28,22 +28,28 @@ export function People({ api }: { api: Client }) {
     form.reset();
   };
 
-  const message = invite && `Join me on Grow: ${location.origin}\nAdd it to your Home Screen, open it from there, and enter this code: ${invite.code}`;
+  const message = invite && `Grow a tree with me! Open this link to join: ${inviteLink(location.origin, invite.code)}`;
+
+  const send = async (text: string) => {
+    if (navigator.share) return navigator.share({ text }).catch(() => {}); // Closing the share sheet also rejects.
+    await navigator.clipboard.writeText(text);
+    setCopied(true);
+  };
 
   return (
     <>
       <p>Everyone you invite grows their own tree. Nobody sees anyone else's unless they both join the family forest.</p>
       <form onSubmit={submit}>
         <label>Name<input name="name" maxLength={40} autoComplete="off" required /></label>
-        <button className="secondary">Create invite code</button>
+        <button className="secondary">Create invitation</button>
       </form>
       <p role="alert">{error}</p>
       {invite && message && (
         <div className="invite" role="status">
-          <p>Code for {invite.name}. It works once, within 7 days, and won't be shown again.</p>
+          <p>Send {invite.name} this invitation. The link joins for them. It works once, within 7 days, and won't be shown again.</p>
           <output>{invite.code}</output>
-          <button onClick={() => navigator.clipboard.writeText(message).then(() => setCopied(true))}>
-            {copied ? "Copied" : "Copy invitation"}
+          <button onClick={() => send(message)}>
+            {copied ? "Copied" : "Send invitation"}
           </button>
         </div>
       )}

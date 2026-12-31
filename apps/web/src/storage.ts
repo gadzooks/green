@@ -1,4 +1,5 @@
 import type { TreeState } from "@grow/engine";
+import type { Forest } from "./api.ts";
 
 export interface Snapshot {
   tree: TreeState;
@@ -10,6 +11,7 @@ const TOKEN = "grow.token";
 /** Kept only so it can be copied into the widget. The server stores just its hash. */
 const READ_TOKEN = "grow.readToken";
 const SNAPSHOT = "grow.snapshot.2";
+const FOREST = "grow.forest";
 /** From before trees could be chosen. */
 const OLD_SNAPSHOT = "grow.snapshot";
 
@@ -30,16 +32,25 @@ export function keepStorage() {
 
 /** Clears everything, so the next person on this device never sees the last one's tree. */
 export function signOut() {
-  for (const key of [TOKEN, READ_TOKEN, SNAPSHOT, OLD_SNAPSHOT]) localStorage.removeItem(key);
+  for (const key of [TOKEN, READ_TOKEN, SNAPSHOT, OLD_SNAPSHOT, FOREST]) localStorage.removeItem(key);
 }
 
 export const saveSnapshot = (s: Snapshot) => localStorage.setItem(SNAPSHOT, JSON.stringify(s));
 
-export function loadSnapshot(): Snapshot | null {
-  localStorage.removeItem(OLD_SNAPSHOT);
+export const saveForestCopy = (forest: Forest) => localStorage.setItem(FOREST, JSON.stringify(forest));
+
+function load<T>(key: string): T | null {
   try {
-    return JSON.parse(localStorage.getItem(SNAPSHOT) ?? "null");
+    return JSON.parse(localStorage.getItem(key) ?? "null");
   } catch {
     return null;
   }
 }
+
+export function loadSnapshot(): Snapshot | null {
+  localStorage.removeItem(OLD_SNAPSHOT);
+  return load(SNAPSHOT);
+}
+
+/** The forest as last seen, so it opens at once and works offline. */
+export const loadForestCopy = () => load<Forest>(FOREST);

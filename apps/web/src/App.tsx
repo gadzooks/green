@@ -1,6 +1,6 @@
 import type { Progress, SettingsVersion } from "@grow/engine";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { client } from "./api.ts";
+import { client, type Forest } from "./api.ts";
 import { Connect } from "./Connect.tsx";
 import { ForestScreen } from "./ForestScreen.tsx";
 import { LookScreen } from "./LookScreen.tsx";
@@ -9,7 +9,7 @@ import { People } from "./People.tsx";
 import { RecentDays } from "./RecentDays.tsx";
 import { SettingsScreen } from "./SettingsScreen.tsx";
 import { Disconnect, Page, ReadToken } from "./SmallScreens.tsx";
-import { keepStorage, loadSnapshot, loadToken, saveSnapshot, saveTokens, signOut } from "./storage.ts";
+import { keepStorage, loadForestCopy, loadSnapshot, loadToken, saveForestCopy, saveSnapshot, saveTokens, signOut } from "./storage.ts";
 import { TreeScreen } from "./TreeScreen.tsx";
 import { newsFrom } from "./words.ts";
 
@@ -47,7 +47,10 @@ type SettingsState = SettingsVersion | null | undefined | "view only";
 
 function Grow({ token, onLeave }: { token: string; onLeave: (rejected: boolean) => void }) {
   const api = useMemo(() => client(token), [token]);
-  const [screen, setScreen] = useState<"tree" | "days" | "forest" | Place>("tree");
+  const [screen, setScreen] = useState<"tree" | "days" | "forest" | Place>("forest");
+  /** Where Back goes: the last screen that shows trees. */
+  const [home, setHome] = useState<"forest" | "tree">("forest");
+  const [forest, setForest] = useState(loadForestCopy);
   const [snapshot, setSnapshot] = useState(loadSnapshot);
   const [settings, setSettings] = useState<SettingsState>();
   const [progress, setProgress] = useState<Progress | null>(null);
@@ -57,7 +60,7 @@ function Grow({ token, onLeave }: { token: string; onLeave: (rejected: boolean) 
 
   const refresh = useCallback(async () => {
     if (document.visibilityState !== "visible") return;
-    const [tree, saved, current] = await Promise.all([api.tree(), api.settings(), api.progress()]);
+    const [tree, saved, current, family] = await Promise.all([api.tree(), api.settings(), api.progress(), api.forest()]);
     // A slow reply must not bring back a token that has since been removed.
     if (loadToken() !== token) return;
     if (tree.kind === "unauthorized") {
@@ -71,6 +74,10 @@ function Grow({ token, onLeave }: { token: string; onLeave: (rejected: boolean) 
     if (saved.kind === "ok") setSettings(saved.data.settings);
     if (saved.kind === "forbidden") setSettings("view only");
     if (current.kind === "ok") setProgress(current.data.progress);
+    if (family.kind === "ok") {
+      setForest(family.data);
+      saveForestCopy(family.data);
+    }
     if (tree.kind !== "ok") return setProblem(tree.kind === "failed" ? tree.message : "No access");
     const next = { tree: tree.data, fetchedAt: Date.now() };
     setNews(latest.current && newsFrom(latest.current.tree, next.tree));
@@ -78,7 +85,7 @@ function Grow({ token, onLeave }: { token: string; onLeave: (rejected: boolean) 
     saveSnapshot(next);
     setSnapshot(next);
     // Without settings there is nothing to log with, so say why the buttons are missing.
-    setProblem(saved.kind === "failed" ? `Can't load your settings. ${saved.message}` : null);
+    setProblem(saved.kind === "failed" ? `Can't load your settings. ${saved.message}` : family.kind === "failed" ? `Can't load the family forest. ${family.message}` : null);
   }, [api, token, onLeave]);
 
   useEffect(() => {
@@ -97,6 +104,7 @@ function Grow({ token, onLeave }: { token: string; onLeave: (rejected: boolean) 
   }, [screen]);
   useEffect(() => {
     if (!news) return;
+    scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     const timer = setTimeout(() => setNews(null), 7000);
     return () => clearTimeout(timer);
   }, [news]);
@@ -104,6 +112,7 @@ function Grow({ token, onLeave }: { token: string; onLeave: (rejected: boolean) 
   const editable = settings && settings !== "view only" ? settings : null;
   const open = (next: typeof screen) => {
     setNews(null);
+    if (next === "forest" || next === "tree") setHome(next);
     setScreen(next);
   };
 
@@ -117,7 +126,7 @@ function Grow({ token, onLeave }: { token: string; onLeave: (rejected: boolean) 
     setProblem(`Couldn't change your tree. ${result.kind === "failed" ? result.message : "Your token no longer works"}`);
   };
 
-  const back = () => open("tree");
+  const back = () => open(home);
   if (settings === null || (screen === "goals" && editable)) {
     return (
       <SettingsScreen
@@ -132,7 +141,6 @@ function Grow({ token, onLeave }: { token: string; onLeave: (rejected: boolean) 
     );
   }
   if (screen === "days" && editable) return <RecentDays api={api} settings={editable} onChanged={refresh} onBack={back} />;
-  if (screen === "forest" && editable) return <ForestScreen api={api} scene={editable} onBack={back} />;
   if (screen === "widget") return <Page title="Widget and watch" onBack={back}><ReadToken /></Page>;
   if (screen === "people") return <Page title="People" onBack={back}><People api={api} /></Page>;
   if (screen === "device") return <Page title="This device" onBack={back}><Disconnect onLeave={() => onLeave(false)} /></Page>;
@@ -140,6 +148,9 @@ function Grow({ token, onLeave }: { token: string; onLeave: (rejected: boolean) 
   if (screen === "look") {
     const { tree, season } = editable ?? snapshot.tree;
     return <LookScreen real={{ ...snapshot.tree, tree, season }} problem={problem} onPick={editable && pick} onBack={back} />;
+  }
+  if (home === "forest" && settings !== "view only") {
+    return <ForestScreen api={api} snapshot={snapshot} settings={editable} forest={forest} problem={problem} news={news} onChanged={refresh} onOpen={open} />;
   }
   return (
     <TreeScreen
@@ -151,6 +162,7 @@ function Grow({ token, onLeave }: { token: string; onLeave: (rejected: boolean) 
       news={news}
       onChanged={refresh}
       onOpen={open}
+      onBack={settings === "view only" ? null : () => open("forest")}
     />
   );
 }

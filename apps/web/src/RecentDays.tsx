@@ -40,7 +40,7 @@ export function RecentDays({ api, settings, onChanged, onBack }: Props) {
 
   return (
     <main className="page">
-      <button className="quiet" onClick={onBack}>Back to your tree</button>
+      <button className="quiet" onClick={onBack}>Back</button>
       <h1>Recent days</h1>
       <p role="status">{problem ?? (history ? null : "Loading")}</p>
       <ol className="days">

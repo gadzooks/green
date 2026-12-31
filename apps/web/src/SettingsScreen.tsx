@@ -18,7 +18,7 @@ interface Props {
 export function SettingsScreen({ api, settings, onSaved, onBack }: Props) {
   return (
     <main className="page">
-      {settings && <button className="quiet" onClick={onBack}>Back to your tree</button>}
+      {settings && <button className="quiet" onClick={onBack}>Back</button>}
       <h1>{settings ? "Goals" : "Choose your tree"}</h1>
       <SettingsForm api={api} settings={settings} onSaved={onSaved} />
     </main>

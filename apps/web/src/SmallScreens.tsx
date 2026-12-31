@@ -4,7 +4,7 @@ import { loadReadToken } from "./storage.ts";
 export function Page({ title, onBack, children }: { title: string; onBack: () => void; children: ReactNode }) {
   return (
     <main className="page">
-      <button className="quiet" onClick={onBack}>Back to your tree</button>
+      <button className="quiet" onClick={onBack}>Back</button>
       <h1>{title}</h1>
       {children}
     </main>
