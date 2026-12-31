@@ -2,7 +2,7 @@
 
 The iPhone app does this by itself (`iphone.md`). Use a Shortcut only without the app.
 
-An iOS Shortcut sends the last 7 days of calories and workouts to Grow. Sending the same days again is safe.
+An iOS Shortcut sends the last 7 days of calories and workouts to FitGrove. Sending the same days again is safe.
 
 **Status:** the server side is tested. The steps on the iPhone are not confirmed yet, and action names can differ between iOS versions.
 
@@ -20,7 +20,7 @@ What Shortcuts reveals about a workout depends on the iOS version, so check befo
 2. Add **Show Result** with each workout's start date and duration, then run it.
 3. Note whether both appear, and how the duration is written: `42`, `42:10` or `42 min`.
 
-If either is missing, sync calories only and log workouts in Grow.
+If either is missing, sync calories only and log workouts in FitGrove.
 
 ## Calories
 
@@ -43,7 +43,7 @@ Only useful to people who chose water or steps as their leaf goal. Build each li
 - `date`: `yyyy-MM-dd`
 - `amount`: water in milliliters, or the number of steps. Always the day's total.
 
-Send them as `water` and `steps`. A total typed into Grow wins over a synced one.
+Send them as `water` and `steps`. A total typed into FitGrove wins over a synced one.
 
 ## Send
 
@@ -62,5 +62,5 @@ Health data can't be read while the phone is locked, so don't use a fixed time. 
 ## Good to know
 
 - Calories are records only. Workouts are what grow the tree.
-- Calories you type into Grow override synced ones for that day.
-- A synced workout deleted in Grow comes back at the next sync if it is less than 7 days old.
+- Calories you type into FitGrove override synced ones for that day.
+- A synced workout deleted in FitGrove comes back at the next sync if it is less than 7 days old.

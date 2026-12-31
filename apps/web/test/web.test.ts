@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { addDays, dateIn, type Day, type TreeState } from "@grow/engine";
 import { age } from "../src/age.ts";
-import { client, codeFromHash, inviteLink, readCredential, type Result } from "../src/api.ts";
+import { appInviteLink, client, codeFromHash, inviteLink, readCredential, type Result } from "../src/api.ts";
 import { workoutStart } from "../src/LogButtons.tsx";
 import { hang, memoriesOf } from "../src/memories.ts";
 import { createSandbox, type Sandbox } from "../src/sandbox.ts";
@@ -114,6 +114,7 @@ it("carries an invite code in a link, where the server never sees it", () => {
   expect(link.pathname + link.search).toBe("/");
   expect(codeFromHash("")).toBeNull();
   expect(codeFromHash("#join=no")).toBeNull();
+  expect(appInviteLink("ABCD-EFGH-JK23")).toBe("grow://join?code=ABCD-EFGH-JK23");
 });
 
 it("shows water in the person's units", () => {

@@ -6,7 +6,6 @@ options:
 configFiles: { Debug: Config/App.xcconfig, Release: Config/App.xcconfig }
 settings:
   SWIFT_VERSION: "6.0"
-  TARGETED_DEVICE_FAMILY: "1"
   MARKETING_VERSION: "1.0"
   CURRENT_PROJECT_VERSION: "1"
 packages:
@@ -19,17 +18,22 @@ targets:
     dependencies: [{ package: GrowKit }]
     settings:
       ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+      # Set here, because XcodeGen gives each target its own default, which includes iPad.
+      TARGETED_DEVICE_FAMILY: "1"
     info:
       path: Grow/Info.plist
       properties:
+        CFBundleDisplayName: FitGrove
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # Invitations open the app with grow://join?code=...
+        CFBundleURLTypes: [{ CFBundleURLName: com.karwande.grow, CFBundleURLSchemes: [grow] }]
         UILaunchScreen: { UIColorName: Night }
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         ITSAppUsesNonExemptEncryption: false
         NSHealthShareUsageDescription: Workouts grow your tree. Steps, water or weight can fill out its leaves, if you choose that goal.
         # iOS requires this for the sample data that debug builds can add. The released app only reads.
-        NSHealthUpdateUsageDescription: Adds sample data for testing. Grow never changes your Health data otherwise.
+        NSHealthUpdateUsageDescription: Adds sample data for testing. FitGrove never changes your Health data otherwise.
         # Needed for the service worker, which opens the app offline.
         WKAppBoundDomains: [grow.karwande.workers.dev]
         # Only used by debug builds that point at a server on this computer.

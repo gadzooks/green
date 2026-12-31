@@ -4,6 +4,8 @@
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>CFBundleDisplayName</key>
+	<string>FitGrove</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -16,6 +18,17 @@
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
 	<string>$(MARKETING_VERSION)</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.karwande.grow</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>grow</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
@@ -28,7 +41,7 @@
 	<key>NSHealthShareUsageDescription</key>
 	<string>Workouts grow your tree. Steps, water or weight can fill out its leaves, if you choose that goal.</string>
 	<key>NSHealthUpdateUsageDescription</key>
-	<string>Adds sample data for testing. Grow never changes your Health data otherwise.</string>
+	<string>Adds sample data for testing. FitGrove never changes your Health data otherwise.</string>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>

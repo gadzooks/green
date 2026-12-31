@@ -1,8 +1,8 @@
 # iPhone app
 
-Grow in a full-screen app that also syncs Apple Health. Web changes reach it with `pnpm release`. Only changes in `ios/` need a new build.
+FitGrove in a full-screen app that also syncs Apple Health. Web changes reach it with `pnpm release`. Only changes in `ios/` need a new build.
 
-**Status:** tested in the simulator. Not yet confirmed on a real iPhone.
+**Status:** the owner has it running on a real iPhone (2026-12-30). Background sync there is not yet confirmed.
 
 ## Put it on your iPhone
 
@@ -10,8 +10,8 @@ Grow in a full-screen app that also syncs Apple Health. Web changes reach it wit
 2. Copy `ios/Config/Local.example.xcconfig` to `ios/Config/Local.xcconfig` and put in your team ID, from https://developer.apple.com/account under Membership details.
 3. Open `ios/Grow.xcodeproj`. Connect the iPhone by cable, unlock it and trust the computer.
 4. Pick the iPhone at the top of the window and press Run. If iOS asks, turn on Developer Mode in Settings, Privacy & Security, then run again.
-5. In Grow, enter your **write** token. Allow Health access when asked.
-6. Open Settings, Apple Health in Grow. It says what the last sync found.
+5. In FitGrove, enter your **write** token. Allow Health access when asked.
+6. Open Settings, Apple Health in FitGrove. It says what the last sync found.
 
 ## See everything without waiting
 
@@ -19,11 +19,19 @@ As the owner, open Settings, Admin mode. It is the real app on made-up data: jum
 
 ## Check background sync
 
-Close the app, record a short workout or add one in the Health app, and unlock the phone. Without opening Grow, check the live site on another device. iOS decides when to wake the app, so allow an hour or so. Swiping the app away in the app switcher can stop it from being woken.
+Close the app, record a short workout or add one in the Health app, and unlock the phone. Without opening FitGrove, check the live site on another device. iOS decides when to wake the app, so allow an hour or so. Swiping the app away in the app switcher can stop it from being woken.
 
 ## Share it with family
 
-Use TestFlight: in Xcode choose Product, Archive, then Distribute App. Builds expire after 90 days. Each new build needs a higher `CURRENT_PROJECT_VERSION` in `ios/project.yml`, followed by `xcodegen`.
+Use TestFlight. Testers don't need developer accounts.
+
+1. Done 2026-12-30: the FitGrove app record in App Store Connect, with the bundle ID `com.karwande.grow`.
+2. In Xcode, choose Product, Destination, Any iOS Device, then Product, Archive, Distribute App. Don't choose TestFlight Internal Only.
+3. In the TestFlight tab, fill in Test Information. The reviewer needs a sign-in that doesn't expire, so give them the write token of a separate person who has left the family forest, not an invite code.
+4. Create an internal group, which Apple requires first, then an external one. Add the build to the external group and submit it for review.
+5. Once approved, create the group's public link and put it in `TESTFLIGHT_URL` in `apps/web/src/api.ts`. Invitations then show how to install the app and join.
+
+Builds expire after 90 days. Each new build needs a higher `CURRENT_PROJECT_VERSION` in `ios/project.yml`, followed by `xcodegen`.
 
 ## Develop
 

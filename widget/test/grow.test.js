@@ -111,7 +111,7 @@ describe("on the Home Screen", () => {
   it("says so when offline with nothing cached", async () => {
     const p = phone({ keychain: CONNECTED });
     p.server.offline = true;
-    expect((await p.run()).texts).toEqual(["Can't reach Grow yet"]);
+    expect((await p.run()).texts).toEqual(["Can't reach FitGrove yet"]);
   });
 
   it("reports a rejected token, with or without a cache", async () => {

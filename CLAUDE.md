@@ -1,6 +1,8 @@
-# Grow: a tree that tracks workouts and calories
+# FitGrove: a tree that tracks workouts and calories
 
 A small private app: the owner and people they invite, each with a separate tree. Family members show theirs in a shared forest, and can leave it. Workouts grow a tree from a seed, and a goal each person chooses (water, steps, weight loss or none) fills out its leaves. It can always recover. The same tree appears in a React PWA, an iPhone app, an iPhone Home Screen widget and a Garmin Forerunner 970 watch face.
+
+Renamed from Grow on 2026-12-30. People see FitGrove. Internal names keep `grow`: the web address, bundle ID, `grow://`, packages and Xcode project, because changing them would break sign-ins and links.
 
 The owner is a senior software engineer. Be direct, and skip the basics except for Monkey C and iOS Shortcuts.
 
@@ -184,7 +186,7 @@ Ingest payload:
 - Treat missing or zero calories as not logged.
 - Shortcuts often sends numbers as strings, so coerce and validate them. Return a clear error naming the bad field.
 
-**People:** every log and setting belongs to one person, and every query is filtered by the person the token identifies. The owner is person 1, whose tokens are Worker secrets. Everyone else joins with a one-time invite code that expires after 7 days, and only SHA-256 hashes of their tokens and codes are stored. Invitations are links ending in `#join=CODE` that join by themselves. The part after `#` never reaches the server. On an iPhone the link asks for Add to Home Screen first, because Safari's storage is separate. A replacement code for an existing person issues new tokens and stops the old ones when it is used. The app tells people that the owner runs the server and could read their data.
+**People:** every log and setting belongs to one person, and every query is filtered by the person the token identifies. The owner is person 1, whose tokens are Worker secrets. Everyone else joins with a one-time invite code that expires after 2 days, and only SHA-256 hashes of their tokens and codes are stored. Invitations are links ending in `#join=CODE` that join by themselves. The part after `#` never reaches the server. On an iPhone the link doesn't join in Safari, whose storage is separate. It offers the app through `grow://join?code=`, or Add to Home Screen. Once `TESTFLIGHT_URL` in `apps/web/src/api.ts` is set, it leads with installing the app. A replacement code for an existing person issues new tokens and stops the old ones when it is used. The app tells people that the owner runs the server and could read their data.
 
 **Family forest** (added 2026-12-30): `people.sharing` is `none`, `growth` or `leaves`. Invited people start at `growth`, and first-run setup tells them so. The owner starts at `none`. Only members see members. `/v1/forest` is the one query that crosses people. It returns name, tree, season, stage, growth and planted trees, and leaf health only for `leaves`, because leaf health hints at someone's goal. Never add weights, water, steps, goals, calories or workout details. Its type is shared through `packages/engine/src/forest.ts`.
 

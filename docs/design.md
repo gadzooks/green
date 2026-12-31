@@ -1,6 +1,6 @@
 # Design
 
-Why Grow looks and behaves the way it does. Exact rules and numbers live in `CLAUDE.md` and `packages/engine/src/config.ts`. If they disagree with this file, they win.
+Why FitGrove looks and behaves the way it does. Exact rules and numbers live in `CLAUDE.md` and `packages/engine/src/config.ts`. If they disagree with this file, they win.
 
 Decided 2026-12-30. **Owner** marks a decision the owner asked for. The rest were proposed by Claude and merged in PR #1, so they are open to change.
 

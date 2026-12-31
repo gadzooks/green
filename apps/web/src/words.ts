@@ -97,5 +97,5 @@ export function healthSummary(status: HealthStatus | null): string {
   const days = (count: number, what: string) => count > 0 && `${count} ${count === 1 ? "day" : "days"} of ${what}`;
   const found = [workouts > 0 && `${workouts} ${workouts === 1 ? "workout" : "workouts"}`, days(steps, "steps"), days(water, "water"), days(calories, "calories"), days(weights, "weight")].filter(Boolean);
   const time = new Date(status.at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-  return found.length > 0 ? `Synced at ${time}: ${found.join(", ")}.` : `Checked at ${time}, but found nothing from the last 7 days. Grow may not have permission to read it.`;
+  return found.length > 0 ? `Synced at ${time}: ${found.join(", ")}.` : `Checked at ${time}, but found nothing from the last 7 days. FitGrove may not have permission to read it.`;
 }

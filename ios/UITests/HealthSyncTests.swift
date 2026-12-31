@@ -41,4 +41,22 @@ final class HealthSyncTests: XCTestCase {
     if !found { print(app.debugDescription) }
     XCTAssertTrue(found)
   }
+
+  /// Needs a new install, so `ios/test.sh` runs it on its own.
+  func testAnInvitationJoins() throws {
+    let code = try XCTUnwrap(ProcessInfo.processInfo.environment["GROW_CODE"])
+    let app = XCUIApplication()
+    app.launchArguments = ["-server", "http://localhost:8798"]
+    app.launch()
+    XCTAssertTrue(app.buttons["Connect"].waitForExistence(timeout: 30))
+    app.open(URL(string: "grow://join?code=\(code)")!)
+    // Only someone who has just joined sees this.
+    let setup = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'If you were invited'")).firstMatch
+    let joined = setup.waitForExistence(timeout: 20)
+    let shot = XCTAttachment(screenshot: app.screenshot())
+    shot.lifetime = .keepAlways
+    add(shot)
+    if !joined { print(app.debugDescription) }
+    XCTAssertTrue(joined)
+  }
 }
