@@ -61,8 +61,21 @@ export function oneOf<T extends string>(body: Body, field: string, choices: read
   return choices.find((c) => c === value) ?? fail(400, `${field} must be one of: ${choices.join(", ")}`);
 }
 
-/** Before leaf goals could be chosen, a goal weight was the only one. */
-const oldLeafGoal = (goalWeightKg: unknown): LeafGoal => (goalWeightKg == null ? "none" : "weight");
+/** Any of the leaf goals, in their usual order and without repeats. */
+function leafGoals(body: Body): LeafGoal[] {
+  const { leafGoals: list } = body;
+  if (list === undefined) return oldLeafGoals(body);
+  if (!Array.isArray(list) || !list.every((goal) => LEAF_GOALS.includes(goal))) {
+    return fail(400, `leafGoals must be a list of any of: ${LEAF_GOALS.join(", ")}`);
+  }
+  return LEAF_GOALS.filter((goal) => list.includes(goal));
+}
+
+/** Settings from before several goals have one `leafGoal`. Those from before that only have a goal weight, or none. */
+function oldLeafGoals(body: Body): LeafGoal[] {
+  const goal = oneOf(body, "leafGoal", ["none", ...LEAF_GOALS], body.goalWeightKg == null ? "none" : "weight");
+  return goal === "none" ? [] : [goal];
+}
 
 /** Checks settings from the app and from the database. */
 export function settings(body: Body): Settings {
@@ -78,7 +91,7 @@ export function settings(body: Body): Settings {
     weeklyWorkoutTarget: number(body, "weeklyWorkoutTarget", 0, 7, { whole: true }),
     minWorkoutMinutes: number(body, "minWorkoutMinutes", 1, 600, { whole: true }),
     // Apps from before leaf goals don't send these.
-    leafGoal: oneOf(body, "leafGoal", LEAF_GOALS, oldLeafGoal(body.goalWeightKg)),
+    leafGoals: leafGoals(body),
     waterTargetMl: body.waterTargetMl === undefined ? DEFAULT_SETTINGS.waterTargetMl : number(body, "waterTargetMl", 200, 10000),
     stepTarget: body.stepTarget === undefined ? DEFAULT_SETTINGS.stepTarget : number(body, "stepTarget", 500, 100000, { whole: true }),
     goalWeightKg: body.goalWeightKg == null ? null : number(body, "goalWeightKg", 20, 500),

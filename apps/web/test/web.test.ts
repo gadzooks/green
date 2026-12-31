@@ -132,7 +132,13 @@ it.each([
 });
 
 it.each([[25, "Above starting weight"], [75, "At starting weight"], [80, "20% of the way to goal"], [100, "At goal weight"]])(
-  "explains leaf health %i as %s", (health, words) => expect(leafSummary(health, "weight")).toBe(words));
+  "explains leaf health %i as %s", (health, words) => expect(leafSummary(health, ["weight"])).toBe(words));
+
+it("explains leaf health for other goals, and for several", () => {
+  expect(leafSummary(80, ["water", "steps"])).toBe("20% of a great week");
+  expect(leafSummary(80, ["weight", "water"])).toBe("20% of the way to full");
+  expect(leafSummary(60, ["weight", "water"])).toBe("Fewer than at the start");
+});
 
 it("carries an invite code in a link, where the server never sees it", () => {
   const link = new URL(inviteLink("https://grow.test", "ABCD-EFGH-JK23"));

@@ -1,6 +1,6 @@
 import type { HealthStatus } from "./native.ts";
 import { stageName } from "@grow/art";
-import { CONFIG, type Gift, giftsAt, type Guest, type LeafGoal, type Progress, type TreeState } from "@grow/engine";
+import { CONFIG, type DailyProgress, type Gift, giftsAt, type Guest, type LeafGoal, type Progress, type TreeState } from "@grow/engine";
 import { GIFT_NAMES } from "./gifts.ts";
 import { fromKg, fromMl, waterUnit } from "./units.ts";
 import { GUEST_NAMES, VISITOR_NAMES, VISITORS } from "./wildlife.ts";
@@ -59,14 +59,16 @@ export function newsFrom(before: TreeState, after: TreeState, welcomeBack = fals
 /** Who dropped by because of some water or steps. */
 export const guestNews = (guest: Guest) => `${capital(GUEST_NAMES[guest])} came to visit.`;
 
-/** What a leaf health value means for someone's leaf goal. */
-export function leafSummary(health: number, goal: LeafGoal): string {
+/** What a leaf health value means for the goals someone follows. */
+export function leafSummary(health: number, goals: readonly LeafGoal[]): string {
   const { startHealth, goalHealth } = CONFIG.weight;
-  if (goal !== "weight") return health >= goalHealth ? "A great week" : `${Math.round(((health - startHealth) / (goalHealth - startHealth)) * 100)}% of a great week`;
+  const share = `${Math.round(((health - startHealth) / (goalHealth - startHealth)) * 100)}%`;
+  if (!goals.includes("weight")) return health >= goalHealth ? "A great week" : `${share} of a great week`;
+  if (goals.length > 1) return health >= goalHealth ? "In full leaf" : health < startHealth ? "Fewer than at the start" : `${share} of the way to full`;
   if (health < startHealth) return "Above starting weight";
   if (health === startHealth) return "At starting weight";
   if (health >= goalHealth) return "At goal weight";
-  return `${Math.round(((health - startHealth) / (goalHealth - startHealth)) * 100)}% of the way to goal`;
+  return `${share} of the way to goal`;
 }
 
 export interface WeightSummary {
@@ -75,9 +77,9 @@ export interface WeightSummary {
   max: number;
 }
 
-export const LEAF_LABELS: Record<LeafGoal, string> = { none: "Leaves", weight: "Weight loss", water: "Water today", steps: "Steps today" };
+export const LEAF_LABELS: Record<LeafGoal, string> = { weight: "Weight loss", water: "Water today", steps: "Steps today" };
 
-export function dailySummary({ kind, today, target }: NonNullable<Progress["daily"]>, units: "lb" | "kg"): WeightSummary {
+export function dailySummary({ kind, today, target }: DailyProgress, units: "lb" | "kg"): WeightSummary {
   const show = (n: number) => (kind === "water" ? fromMl(n, units) : n).toLocaleString();
   const unit = kind === "water" ? ` ${waterUnit(units)}` : "";
   return { detail: today >= target ? `${show(today)}${unit}, goal met` : `${show(today)} of ${show(target)}${unit}`, value: Math.min(today, target), max: target };

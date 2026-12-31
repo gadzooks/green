@@ -45,8 +45,10 @@ export function TreeScreen({ api, snapshot, settings, progress, problem, news, b
   // A new choice shows at once, without waiting for the server.
   const { tree, season } = settings ?? snapshot.tree;
   const name = `${stageName(tree, stage)}, ${conditionFor(health)}`;
-  const leaves = settings && progress?.weight ? weightSummary(progress.weight, settings.units)
-    : settings && progress?.daily ? dailySummary(progress.daily, settings.units) : null;
+  const leaves = settings && progress ? [
+    ...(progress.weight ? [{ goal: "weight" as const, ...weightSummary(progress.weight, settings.units) }] : []),
+    ...progress.daily.map((daily) => ({ goal: daily.kind, ...dailySummary(daily, settings.units) })),
+  ] : [];
 
   const stageBox = useRef<HTMLElement>(null);
   const [memories, setMemories] = useState<Memory[]>([]);
@@ -95,7 +97,7 @@ export function TreeScreen({ api, snapshot, settings, progress, problem, news, b
         </header>
         {problem && <p className="problem" role="status">{problem}. Showing your tree from {age(snapshot.fetchedAt, Date.now())}.</p>}
 
-        {settings && <LogButtons api={api} settings={settings} daily={progress?.daily ?? null} onSaved={onLogged} />}
+        {settings && <LogButtons api={api} settings={settings} daily={progress?.daily ?? []} onSaved={onLogged} />}
         {since && <SinceCard {...since} />}
         {onUnwrap ? <WelcomeGift onOpen={onUnwrap} /> : <NextUp growth={growth} />}
         {settings && next === null && (
@@ -107,7 +109,7 @@ export function TreeScreen({ api, snapshot, settings, progress, problem, news, b
 
         <div className="measures">
           <Measure label="Workouts" detail={next === null ? `${growth}` : `${growth} of ${next}`} value={growth} max={next ?? growth} />
-          {leaves && <Measure label={LEAF_LABELS[settings!.leafGoal]} kind="weight" {...leaves} />}
+          {leaves.map(({ goal, ...measure }) => <Measure key={goal} label={LEAF_LABELS[goal]} kind="weight" {...measure} />)}
           {progress && <Week {...progress.week} />}
           {progress && <Vine {...progress} />}
         </div>

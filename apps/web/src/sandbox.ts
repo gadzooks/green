@@ -181,7 +181,7 @@ export function createSandbox() {
       change({
         dailies: [],
         weights: how === "thin" ? [{ date: addDays(day, -8), kg: 90 }, { date: day, kg: 96 }] : [],
-        versions: world.versions.map((v) => ({ ...v, leafGoal: how === "full" ? "none" : how === "thin" ? "weight" : "water", goalWeightKg: how === "thin" ? 80 : null })),
+        versions: world.versions.map((v) => ({ ...v, leafGoals: how === "full" ? [] : how === "thin" ? ["weight"] : ["water"], goalWeightKg: how === "thin" ? 80 : null })),
       });
     },
     setFriends: (friends: number) => change({ friends, sharing: friends > 0 ? "growth" : "none" }),

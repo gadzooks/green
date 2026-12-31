@@ -74,7 +74,7 @@ All editable in the PWA. First run asks for the ones marked required.
 | `calorieTolerancePct` | 10 |
 | `weeklyWorkoutTarget` | 3 |
 | `minWorkoutMinutes` | 20 |
-| `leafGoal` (`none`, `weight`, `water`, `steps`) | `none` |
+| `leafGoals` (any of `weight`, `water`, `steps`) | none |
 | `goalWeight` | none, only for `weight` |
 | `waterTargetMl` | 2000 |
 | `stepTarget` | 8000 |
@@ -82,7 +82,7 @@ All editable in the PWA. First run asks for the ones marked required.
 | `weekStartsOn` | Monday |
 | `timezone` (IANA) | from browser, required |
 
-- Settings saved before `leafGoal` existed get `weight` if they have a goal weight, otherwise `none`.
+- `leafGoals` replaced a single `leafGoal`, which `validate.ts` still reads from old settings and old apps. Settings from before both get `weight` if they have a goal weight, otherwise no goal.
 - Stored settings are JSON, so `store.ts` runs the same checks on the way out as `validate.ts` does on the way in. Damaged settings fail loudly.
 - `goalWeight` is stored in kg as `goalWeightKg`. `weekStartsOn` is stored as 0 (Sunday) to 6.
 - Settings are versioned by `effectiveFrom` date. Changing a target today must not rescore past days.
@@ -91,7 +91,7 @@ All editable in the PWA. First run asks for the ones marked required.
 
 ## Game rules
 
-Changed 2026-12-30 at the owner's request: growth is workouts only. Changed again the same day: leaf health follows the person's `leafGoal`, because not everyone is losing weight.
+Changed 2026-12-30 at the owner's request: growth is workouts only. Changed again the same day: leaf health follows the person's `leafGoals`, because not everyone is losing weight.
 
 `packages/engine` exports pure functions: `computeTree(settingsVersions, logs, now)` for clients, and `computeProgress` for the PWA. Recompute from the logs every time and do not store running totals. This makes late syncs and corrections safe.
 
@@ -100,8 +100,9 @@ Changed 2026-12-30 at the owner's request: growth is workouts only. Changed agai
 - Beyond `weeklyWorkoutTarget + 2` days in a week they don't count, so overtraining earns nothing.
 - It falls only if a log is corrected or deleted. Missed workouts cost nothing.
 
-**Leaf health** (25 to 100) depends on `leafGoal`. Everyone starts at 75 or above, and `leavesFor` in `packages/art` draws 75 as a lush tree.
-- `none`: always 100.
+**Leaf health** (25 to 100) depends on `leafGoals`. Everyone starts at 75 or above, and `leavesFor` in `packages/art` draws 75 as a lush tree.
+- No goal: always 100.
+- Several goals: each adds or removes its own points from 75, and the sum stays within 25 to 100. Never average them, because then following another goal would thin the leaves.
 - `water` and `steps`: 75, plus up to 25 for the last 7 days. Five full days earn all of it, and part of a day earns part. Missed days take nothing away.
 - `weight`: as below.
 

@@ -28,7 +28,7 @@ export function LogButtons({ api, settings, daily, onSaved }: Props) {
   const poured = useRef({ date: "", ml: 0 });
   const drink = async () => {
     const date = dateIn(settings.timezone, Date.now());
-    const before = Math.max(daily?.today ?? 0, poured.current.date === date ? poured.current.ml : 0);
+    const before = Math.max(daily.find((d) => d.kind === "water")?.today ?? 0, poured.current.date === date ? poured.current.ml : 0);
     poured.current = { date, ml: before + GLASS_ML };
     scrollTo(0, 0);
     const result = await api.setDaily("water", date, before + GLASS_ML);
@@ -36,15 +36,15 @@ export function LogButtons({ api, settings, daily, onSaved }: Props) {
     if (result.kind === "ok") onSaved("water");
     else poured.current = { date: "", ml: 0 };
   };
-  const { leafGoal, units } = settings;
+  const { leafGoals, units } = settings;
   return (
     <>
       <div className="actions">
-        <button className={leafGoal === "none" ? "wide" : undefined} onClick={() => start("workout")}>Log a workout<small>Grows your tree</small></button>
-        {leafGoal === "weight" && <button className="leafy" onClick={() => start("weight")}>Weigh in<small>Waters its leaves</small></button>}
-        {leafGoal === "steps" && <button className="leafy" onClick={() => start("steps")}>Log steps<small>Fills out its leaves</small></button>}
+        <button className={leafGoals.length % 2 === 0 ? "wide" : undefined} onClick={() => start("workout")}>Log a workout<small>Grows your tree</small></button>
+        {leafGoals.includes("weight") && <button className="leafy" onClick={() => start("weight")}>Weigh in<small>Waters its leaves</small></button>}
+        {leafGoals.includes("steps") && <button className="leafy" onClick={() => start("steps")}>Log steps<small>Fills out its leaves</small></button>}
         {/* One tap, no form: the easiest habit gets the easiest button. */}
-        {leafGoal === "water" && <button className="water" onClick={drink}>Drink a glass<small>{fromMl(GLASS_ML, units)} {waterUnit(units)}, waters its leaves</small></button>}
+        {leafGoals.includes("water") && <button className="water" onClick={drink}>Drink a glass<small>{fromMl(GLASS_ML, units)} {waterUnit(units)}, waters its leaves</small></button>}
         <button className="quiet" onClick={() => setOpen("calories")}>Log calories</button>
       </div>
       <p role="alert">{error}</p>
