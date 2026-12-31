@@ -178,7 +178,7 @@ describe("the first weeks", () => {
     for (let growth = 0; growth < sapling; growth++) expect(untilReward(growth)).toBe(1);
     expect(untilReward(20)).toBe(8);
     expect(untilReward(80)).toBeNull();
-    expect(giftsAt(5)).toEqual(["stones", "birdhouse", "sunflowers", "birdbath"]);
+    expect(giftsAt(5)).toEqual(["stones", "campfire", "birdhouse", "lights"]);
   });
 });
 

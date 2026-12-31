@@ -4,12 +4,12 @@ export const CONFIG = {
   stages: [0, 2, 6, 14, 28, 50, 80],
   /**
    * Something new for the clearing with nearly every early workout, because stages alone leave long
-   * gaps in the first weeks. Workouts that reach a stage bring an animal instead.
+   * gaps in the first weeks. The ones that glow come early. Workouts that reach a stage bring an animal instead.
    */
   gifts: [
-    { at: 1, name: "stones" }, { at: 3, name: "birdhouse" }, { at: 4, name: "sunflowers" }, { at: 5, name: "birdbath" },
-    { at: 7, name: "bench" }, { at: 8, name: "pond" }, { at: 9, name: "campfire" }, { at: 10, name: "picnic" },
-    { at: 11, name: "beehive" }, { at: 12, name: "tent" }, { at: 13, name: "lights" },
+    { at: 1, name: "stones" }, { at: 3, name: "campfire" }, { at: 4, name: "birdhouse" }, { at: 5, name: "lights" },
+    { at: 7, name: "sunflowers" }, { at: 8, name: "pond" }, { at: 9, name: "bench" }, { at: 10, name: "birdbath" },
+    { at: 11, name: "picnic" }, { at: 12, name: "beehive" }, { at: 13, name: "tent" },
   ],
   /** Weeks shown on the vine. */
   vineWeeks: 8,
