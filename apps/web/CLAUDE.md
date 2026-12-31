@@ -1,0 +1,30 @@
+# Web app
+
+The root `CLAUDE.md` still applies. For a change to how something looks, use the `ui-change` skill. What `/v1/forest` may return is in `apps/api/CLAUDE.md`, and what earns which reward is in `packages/engine/CLAUDE.md`.
+
+## Screens
+
+The forest is the first screen, and shows only your own tree until you join. Tapping any tree, or spreading two fingers over it, goes up close (`pinch.ts`). Closing them, or the Forest plank, goes back. Up close, your own tree has lanterns that hold each week's workouts, which only you see. A friend's (`FriendScreen.tsx`) shows only what `/v1/forest` returns, with a button to cheer. The list of members and what you share is a page behind the forest's banner (`FamilyPage.tsx`).
+
+**No scrolling** (owner, 2026-12-30): the forest and the tree screens fit one phone screen. The picture takes the space the panel leaves, and only one card shows at a time. Goals and calories are behind the acorn (`Acorn.tsx`), which fills toward the next stage. Check new things at 375x667.
+
+**Showing progress:** the app keeps the last tree each person saw on their device. When several workouts arrive at once, or any since another day, it replays them one at a time from that tree to the real one (`comeback.ts`), at most 6 steps, then sums them up with a way to watch again. One workout logged live makes the tree swell and settle, because its real growth is too small to see on a big tree. Every workout also adds a flower that never goes away, and the newest one glows. The summary never mentions days missed.
+
+**Admin mode** (Settings, owner only) runs the whole app on made-up data, to see every gift, animal, kind of tree, season, hour and forest size. "All five trees side by side" grows every kind at once. `sandbox.ts` answers like the API and scores with the real engine, in memory. It must never contact the server, the phone app or saved storage. When you add an API call, add it there too; the types enforce it.
+
+`pnpm shots` runs on the same made-up data, through `shots.html` and `src/shots.tsx`. Neither is in the build.
+
+## Moving things and light
+
+- What moves on top (shared animals, light, surprises, rewards) is in `apps/web/src/effects.ts` and `wildlife.ts`, at 30 frames a second and only while visible. It stands still under reduced motion.
+- The light follows the device's clock (`lightAt`): morning, midday, afternoon, evening and night, with the sun rising on the left and setting on the right. My tree can preview each. Gifts are in `gifts.ts`. Exported pictures are always in daylight.
+
+## Lessons learnt
+
+The rules for adding one are in the root file.
+
+- The app went blank after a deploy while Safari was fine (2026-12-30). The live site answers a missing file with the home page and "200 OK", so a phone that updates mid-deploy can save the wrong file offline for good. `vite.config.ts` gives every offline file a fingerprint, and `index.html` repairs a broken copy. Keep both.
+- Safari, the Home Screen app and the iPhone app each keep their own offline copy and sign-in. "Works in Safari" says nothing about the app.
+- A new install hides update bugs. For changes to saved data or the service worker, also test opening the new version over the old one.
+- If saved data changes shape, change its key in `storage.ts`.
+- Chrome sometimes tiles or half-fades a picture when several pages are photographed at once. `scripts/shots.ts` takes them one at a time and waits for fades. Look at the sheet before trusting it.
