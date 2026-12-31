@@ -1,6 +1,7 @@
 import { CONFIG, DEFAULT_SETTINGS, type Season, type TreeKind } from "./config.ts";
 import { replay, type Logs, type SettingsVersion } from "./replay.ts";
 
+export * from "./animals.ts";
 export * from "./config.ts";
 export * from "./daily.ts";
 export * from "./dates.ts";

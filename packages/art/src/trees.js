@@ -3,16 +3,14 @@
    A banyan goes on from 1 to 2, sending down new trunks without ever quite arriving.
    Adapted from the owner's "Pick your tree" prototype. */
 import { canvas, clamp, css, ease, leaf, lerp, mix, path, ramp, ribbon, rng, TAU } from "./brush.js";
-import { scenery, broad } from "./scenery.js";
+import { HABITATS } from "./habitats/index.js";
+import { fern, tuft } from "./habitats/plants.js";
 import { seed as drawSeed } from "./seeds.js";
 export { useCanvas } from "./brush.js";
 
+/* Each habitat's own colors, and two seasons that recolor any of them. */
 export const SCENES = {
-  rainforest: { name: 'Rainforest dawn', sky: ['#1d5a58', '#6fae93', '#f3e3ab'], glow: '#fff3c0', far: '#8fbd9c', near: '#0c2f2b', ground: ['#5f8a35', '#1d3a1c', '#0a1a12'], tuft: ['#1f4a22', '#a9c955'], leaf: ['#0b2f20', '#1c5a2c', '#4b8f35', '#9cc548', '#e6ec86'], bark: ['#2b1d17', '#6a4a34', '#b98d62'], fern: ['#0a2a20', '#3f7f3a'], mote: '#fff2b0', snow: 0 },
-  sierra: { name: 'Sierra grove', sky: ['#3d7f9c', '#a9cfc4', '#fdeec2'], glow: '#fff4cf', far: '#d3b795', near: '#4b2116', canopy: ['#a9c0a0', '#12342c'], ground: ['#8b7a3c', '#4d3a20', '#1c140e'], tuft: ['#5a4a22', '#c9b65e'], fern: ['#1c3a22', '#6a9440'], mote: '#fff2c0', snow: 0 },
-  meadow: { name: 'Bluebell parkland', sky: ['#3f93c8', '#a5d6e2', '#fdf2cf'], glow: '#fffbe0', far: '#a9cdb6', near: '#3f7434', ground: ['#86ad3e', '#3b6a28', '#15301a'], tuft: ['#3c6b26', '#d3dd6a'], fern: ['#1d4a22', '#77a83c'], flower: ['#ffe27a', '#6f7fe0'], mote: '#fffbd6', snow: 0 },
-  aegean: { name: 'Aegean coast', sky: ['#2f86c9', '#9fd6ea', '#fff0d2'], glow: '#fff6d8', far: '#c9c3b4', near: '#8a8f5a', ground: ['#c3b368', '#80783c', '#2f2f1a'], tuft: ['#77753a', '#efe09a'], fern: ['#4a5230', '#a3ac62'], flower: ['#f0629a', '#8a6ac8'], mote: '#fff6cf', snow: 0 },
-  monsoon: { name: 'Monsoon forest', sky: ['#2f7f86', '#9ccfb8', '#ffe9bd'], glow: '#fff2cc', far: '#9cc7ae', near: '#1d5a45', ground: ['#8aa143', '#3f632c', '#14291a'], tuft: ['#3a6a2c', '#d3d765'], fern: ['#164a2c', '#6aa345'], flower: ['#ff9a5c', '#ffe9f0'], mote: '#fff4c4', snow: 0 },
+  ...Object.fromEntries(Object.entries(HABITATS).map(([id, { palette }]) => [id, palette])),
   golden: { name: 'Autumn', sky: ['#3b86c0', '#9fd0e2', '#fdf4d8'], glow: '#fffaf0', far: '#a9c9c0', near: '#1d3d3c', canopy: ['#d9b46a', '#4c3a26'], ground: ['#8fae42', '#46682c', '#16301f'], tuft: ['#4a7a2c', '#ffd24a'], leaf: ['#7a1c1c', '#cf3a1e', '#f57f17', '#ffc21f', '#fff2a0'], bark: ['#2b211f', '#6d5548', '#c0a68c'], fern: ['#1f4a30', '#a8b63a'], flower: ['#ffffff', '#ff7a3c'], mote: '#ffc53a', snow: 0 },
   winter: { name: 'Winter magic', sky: ['#101c44', '#3f5f9a', '#c4cdea'], glow: '#ffe2b0', far: '#7f95c4', near: '#101a38', ground: ['#f2f5ff', '#8fa3cf', '#2b3a68'], tuft: ['#7186ba', '#ffffff'], leaf: ['#12304a', '#235a66', '#4f9290', '#b9dcdc', '#ffffff'], bark: ['#1b1a2c', '#4b4358', '#a99bb0'], fern: ['#14224a', '#8ea6d6'], mote: '#ffffff', snow: 1 }
 };
@@ -78,21 +76,6 @@ function sprites(kind, leafPal, key, h) {
   spriteCache.set(key, { row: out, pal }); return spriteCache.get(key);
 }
 
-function fern(c, x, y, s, cols, r, n = 9) {
-  for (let k = 0; k < n; k++) {
-    const lean = lerp(-1.25, 1.25, n < 2 ? .5 : k / (n - 1)) + (r() - .5) * .2, L = s * (.75 + r() * .35), col = ramp(cols, .25 + r() * .7);
-    const p = path(x, y, L, 13, q => lean * (.35 + q * 1.15), q => s * .03 * (1 - q));
-    ribbon(c, p, -1, 1, css(col));
-    p.forEach((q, i) => { if (i < 2) return; const f = i / 13, l = s * .24 * Math.sin(Math.PI * Math.min(1, f * .85 + .15)) + s * .015;
-      for (const sd of [-1, 1]) leaf(c, q.x, q.y, q.a - Math.PI / 2 + sd * 1.15, l, mix(col, sd < 0 ? cols[1] : cols[0], .25)); });
-  }
-}
-
-/* grasses with flower heads, for the open landscapes */
-function tuft(c, x, y, s, cols, r, flowers, n = 13) {
-  for (let i = 0; i < n; i++) { const a = lerp(-.75, .75, r()), L = s * (.45 + r() * .6), p = path(x + (r() - .5) * s * .35, y, L, 7, q => a * (.4 + q), q => s * .035 * (1 - q) + .4); ribbon(c, p, -1, 1, css(ramp(cols, r())));
-    if (flowers && r() < .5) { const e = p[7], k = r() < .5 ? 0 : 1, q = s * .06; c.fillStyle = css(flowers[k]); if (k && ['#8a6ac8', '#6f7fe0'].includes(flowers[1])) for (let m = 0; m < 5; m++) { c.beginPath(); c.arc(e.x, e.y + m * q * .9, q * (.4 + m * .1), 0, TAU); c.fill(); } else { for (let m = 0; m < 5; m++) { c.beginPath(); c.arc(e.x + Math.cos(m * 1.257) * q * .7, e.y + Math.sin(m * 1.257) * q * .55, q * .6, 0, TAU); c.fill(); } c.fillStyle = 'rgba(60,30,10,.55)'; c.beginPath(); c.arc(e.x, e.y, q * .35, 0, TAU); c.fill(); } } }
-}
 const plant = (kind, c, x, y, s, cols, r, P, n) => kind === 'hills' ? tuft(c, x, y, s, cols, r, P.flower, n + 5) : fern(c, x, y, s, cols, r, n);
 const plantCache = new Map();
 function plantSprite(kind, P, h, v) {
@@ -105,7 +88,7 @@ const bgCache = new Map();
 function backdrop(P, place, W, H, gy) {
   const key = [P.id, place, W, H].join(); if (bgCache.has(key)) return bgCache.get(key);
   if (bgCache.size > 16) bgCache.clear();
-  const cv = canvas(W, H); scenery(cv.getContext('2d'), place, P, W, H, gy); bgCache.set(key, cv); return cv;
+  const cv = canvas(W, H); HABITATS[place].landscape(cv.getContext('2d'), P, W, H, gy); bgCache.set(key, cv); return cv;
 }
 const groundCache = new Map();
 function ground(P, W, H, gy) {
@@ -122,12 +105,8 @@ function ground(P, W, H, gy) {
 const frameCache = new Map();
 function framing(P, place, W, H) {
   const key = [P.id, place, W, H].join(); if (frameCache.has(key)) return frameCache.get(key);
-  const cv = canvas(W, H), c = cv.getContext('2d'), r = rng(77), s = Math.min(H * .34, W * .24), cols = [mix(P.fern[0], '#000000', .25), P.fern[0]];
-  const tropical = (list) => { for (const [x, y, k, a] of list) broad(c, W / 2 + (x - .5) * W, H * y, s * k, a, mix(P.fern[0], '#000000', .12), mix(P.fern[0], P.fern[1], .75 + r() * .25)); };
-  if (place === 'rainforest') { tropical([[-.03, 1.02, 1.5, .5], [1.03, 1.02, 1.6, -.5]]); fern(c, W * .015, H * 1.03, s * .8, cols, r, 9); fern(c, W * .99, H * 1.04, s * .85, cols, r, 9); tropical([[.02, 1.05, 1.15, .95], [.08, 1.07, .9, .15], [.98, 1.05, 1.2, -.95], [.91, 1.08, .95, -.1]]); fern(c, W * .19, H * 1.08, s * .5, P.fern, r, 7); fern(c, W * .82, H * 1.08, s * .5, P.fern, r, 7); }
-  else if (place === 'monsoon') { tropical([[-.02, 1.05, 1.15, .7], [.05, 1.07, .9, .15], [1.02, 1.05, 1.2, -.7], [.94, 1.08, .95, -.1]]); for (const [x, k] of [[.14, .55], [.86, .55]]) tuft(c, W * x, H * 1.02, s * k * .85, [mix(P.fern[0], '#000000', .3), P.fern[0]], r, P.flower, 20); }
-  else if (place !== 'sierra') { for (const [x, k] of [[-.01, 1], [.07, .8], [.93, .85], [1.01, 1.05], [.15, .5], [.84, .5]]) tuft(c, W * x, H * 1.02, s * k * .85, [mix(P.fern[0], '#000000', .3), P.fern[0]], r, k < .9 && P.flower, 20); }
-  else { fern(c, W * .015, H * 1.03, s, cols, r, 9); fern(c, W * .99, H * 1.04, s * 1.1, cols, r, 9); fern(c, W * .16, H * 1.07, s * .7, P.fern, r, 7); fern(c, W * .86, H * 1.08, s * .7, P.fern, r, 7); }
+  const cv = canvas(W, H);
+  HABITATS[place].front({ c: cv.getContext('2d'), P, W, H, r: rng(77), s: Math.min(H * .34, W * .24), cols: [mix(P.fern[0], '#000000', .25), P.fern[0]] });
   if (frameCache.size > 30) frameCache.clear();
   frameCache.set(key, cv); return cv;
 }

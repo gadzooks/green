@@ -123,7 +123,7 @@ Changed 2026-12-30 at the owner's request: growth is workouts only. Changed agai
 
 **Weeks** replace streaks (owner's decision, 2026-12-30). `computeProgress` returns the last 8 `weeks`, `activeWeeks` ever and workouts this `month`. A quiet week is only a bud, and `activeWeeks` never falls or starts over. Never build a count that resets.
 
-**Animals** arrive one per stage and never leave. They don't react to leaf health, so nobody loses one by gaining weight.
+**Animals** arrive with stages and never leave. Every tree gets the same six, one per stage, and two that no other kind has, at stages 3 and 4 (owner, 2026-12-30). `animals.ts` in the engine decides who arrives and when. They don't react to leaf health, so nobody loses one by gaining weight.
 
 **Surprises:** `surpriseOn(date)` picks about one day in six for a fox, or a rainbow by day and shooting stars by night. It depends only on the date, so the whole family sees the same one and it can't become a streak.
 
@@ -221,8 +221,11 @@ The forest is the first screen, and shows only your own tree until you join. Tap
 ## Art
 
 - `packages/art/src/trees.js` draws the owner's four canvas trees and the banyan at any growth and leaf health. The PWA draws them live and animates changes.
-- Every tree has a landscape of its own in `scenery.js`, recolored for autumn and winter: granite peaks, a rainforest valley, a meadow, Tuscan hills, rice terraces. Two trees must never share one (owner, 2026-12-30). `brush.js` has the tools both files draw with.
-- What moves on top (animals, light, surprises, rewards) is in `apps/web/src/effects.ts` and `wildlife.ts`, at 30 frames a second and only while visible. It stands still under reduced motion.
+- Every tree stands in its natural habitat, recolored for autumn and winter: the Sierra Nevada, an Amazon valley, English parkland, the Aegean coast, an Indian monsoon forest. Two trees must never share one (owner, 2026-12-30). Look up where a tree grows wild before adding one.
+- **Each habitat can be changed on its own** (owner, 2026-12-30). `packages/art/src/habitats/<name>.js` has its colors, landscape and foreground. `apps/web/src/habitats/<name>.ts` has its animals: name, hint, drawing, and where they stand. Shared tools are in `paint.js`, `plants.js` and `brush.js`, and `animal.ts` and `sketch.ts`. Changing those affects every habitat.
+- **Progress is data, the screen only draws it.** The engine says which stage, gifts and animals someone has, and what comes next (`nextReward`). It never says how they look, and `apps/web` never decides who has arrived.
+- Seeds are in `seeds.js`, one for each tree.
+- What moves on top (shared animals, light, surprises, rewards) is in `apps/web/src/effects.ts` and `wildlife.ts`, at 30 frames a second and only while visible. It stands still under reduced motion.
 - The light follows the device's clock (`lightAt`): morning, midday, afternoon, evening and night, with the sun rising on the left and setting on the right. My tree can preview each. Gifts are in `gifts.ts`. Exported pictures are always in daylight.
 - `pnpm art` uses the same code to export JPGs for clients that can't draw. The Worker serves `/art/{tree}-{season}-{stage}-{cond}.jpg` (420 files) as public static files, with no token.
 - The watch app bundles the natural-season pictures only, cut round for its black screen.

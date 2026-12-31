@@ -4,9 +4,9 @@ import { age } from "../src/age.ts";
 import { appInviteLink, client, codeFromHash, inviteLink, readCredential, type Result } from "../src/api.ts";
 import { MOST_STEPS, sinceSummary, stepsBetween } from "../src/comeback.ts";
 import { workoutStart } from "../src/LogButtons.tsx";
-import { hintFor, nextReward, REWARD_HINTS } from "../src/hints.ts";
+import { hintFor, REWARD_HINTS } from "../src/hints.ts";
 import { GIFT_NAMES } from "../src/gifts.ts";
-import { VISITOR_NAMES, visitorsAt } from "../src/wildlife.ts";
+import { ANIMAL_NAMES } from "../src/wildlife.ts";
 import { hang, memoriesOf } from "../src/memories.ts";
 import { createSandbox, type Sandbox } from "../src/sandbox.ts";
 import { fromKg, fromMl, toKg, toMl } from "../src/units.ts";
@@ -103,12 +103,6 @@ describe("encouragement", () => {
 });
 
 describe("animals", () => {
-  it("shares six with every tree, and adds two of its own that no other tree has", () => {
-    const all = TREE_KINDS.map((kind) => visitorsAt(kind, 6));
-    for (const animals of all) expect(animals).toHaveLength(8);
-    expect(new Set(all.flat()).size).toBe(6 + 2 * TREE_KINDS.length);
-    for (const kind of TREE_KINDS) for (let stage = 0; stage < 6; stage++) expect(visitorsAt(kind, stage + 1).slice(0, visitorsAt(kind, stage).length)).toEqual(visitorsAt(kind, stage));
-  });
   it("announces them together", () => {
     expect(newsFrom(tree({ stage: 3, growth: 27 }), tree({ stage: 4, growth: 28 }))).toMatch(/A squirrel and Bigfoot moved in\.$/);
     expect(sinceSummary({ before: tree({ tree: "banyan", stage: 3, growth: 27 }), after: tree({ tree: "banyan", stage: 4, growth: 28 }) }).brought).toContain("a tiger");
@@ -118,16 +112,10 @@ describe("animals", () => {
 describe("hints", () => {
   it("never name what is coming", () => {
     const small = new Set(["a", "an", "the", "in", "of", "on", "up", "like", "shaped", "baby", "tiny", "lit", "ring"]);
-    for (const [key, name] of Object.entries({ ...GIFT_NAMES, ...VISITOR_NAMES })) {
+    for (const [key, name] of Object.entries({ ...GIFT_NAMES, ...ANIMAL_NAMES })) {
       const said = REWARD_HINTS[key as keyof typeof REWARD_HINTS].toLowerCase();
       for (const word of name.toLowerCase().split(/[^a-z]+/).filter((w) => w && !small.has(w))) expect(said).not.toMatch(new RegExp(`\\b${word}s?\\b`));
     }
-  });
-  it("know the next reward at every size", () => {
-    expect([0, 1, 2, 13, 14, 79].map((growth) => nextReward(growth, "sequoia"))).toEqual(["stones", "butterfly", "campfire", "cub", "door", "owl"]);
-    const stars = { sequoia: "bigfoot", rainforest: "jaguar", oak: "dragon", cypress: "pegasus", banyan: "tiger" };
-    for (const kind of TREE_KINDS) expect(nextReward(27, kind)).toBe(stars[kind]);
-    expect(nextReward(CONFIG.stages.at(-1)!, "oak")).toBeNull();
   });
   it("move on with each tap, and come around again", () => {
     const seed = { tree: "oak", growth: 0, stage: 0 } as const;

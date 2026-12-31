@@ -32,13 +32,15 @@ Four principles settle most questions:
 
 | Tree | Look | Scenery |
 |---|---|---|
-| Giant sequoia | Modeled on General Sherman: rust-red trunk, bare lower half, dead top, fire scar | Granite peaks and firs, between older sequoias |
-| Rainforest tree | Vines, blossom, spreading roots | A misty valley with a waterfall, palms and hanging vines |
-| Oak | Acorn, lobed leaves, heavy limbs, wide crown | Wildflower meadow with round trees |
-| Cypress | Tall, narrow Italian cypress | Tuscan wheat and vines, with a white road to a farmhouse |
-| Banyan | Low and wide, with roots that drop from the branches and become new trunks | Rice terraces and coconut palms, under monsoon clouds |
+| Giant sequoia | Modeled on General Sherman: rust-red trunk, bare lower half, dead top, fire scar | Granite peaks above a lake in the Sierra Nevada, between older sequoias |
+| Rainforest tree | Vines, blossom, spreading roots | A misty Amazon valley with a waterfall, a river and hanging vines |
+| Oak | Acorn, lobed leaves, heavy limbs, wide crown | English parkland with old oaks, bluebells and a stone wall |
+| Cypress | Tall, narrow Italian cypress | The Aegean coast: limestone, olives and a white village above the sea |
+| Banyan | Low and wide, with roots that drop from the branches and become new trunks | A lake in India's monsoon forest, with an old pavilion and an elephant |
 
 - Each tree has its own landscape. The first version drew two and changed the colors, so sequoia looked like the rainforest and cypress like the banyan. **(Owner)**
+- **Trees stand where they grow wild. (Owner)** The cypress was in Tuscany, where people planted it, and the banyan beside rice fields.
+- Each seed is its own: a sequoia cone, a kapok pod, an acorn, a cypress cone, banyan figs. **(Owner asked for prettier, smaller ones)**
 - The banyan is for people who want no end point. After 80 workouts, every one still spreads it a little further, and it never has to be planted. **(Owner asked for it)**
 - People choose from these, and can switch without losing progress. **(Owner)**
 - The inspiration is the Amazon and Narnia-like woods, without copying anything from the books or films. **(Owner)**
@@ -67,6 +69,16 @@ Growth and leaves are separate on purpose. A hard week for one shouldn't undo th
 ## Reasons to come back
 
 - **Animals:** each stage brings a visitor: butterflies, a rabbit, a songbird, a squirrel, a baby deer, then an owl. **(Owner asked for animals)** They never leave or look sad. In an early prototype they left when health dropped. In the app that could mean losing a deer for gaining a pound, so it was removed.
+- **Animals of their own:** two more live by only one kind of tree. The first comes with the sapling (14 workouts) and the star with the young tree (28), early enough to look forward to. **(Owner asked for these, and for Bigfoot, monkeys and tigers)**
+
+  | Tree | First | Star |
+  |---|---|---|
+  | Giant sequoia | Bear cub, at the picnic | Bigfoot, who waves |
+  | Rainforest tree | Monkey | Jaguar, because tigers don't live in the Amazon |
+  | Oak | Badger | Small dragon |
+  | Cypress | Wild goat | Winged horse |
+  | Banyan | Grey langur monkey | Tiger |
+
 - **A clearing that fills up:** nearly every workout up to the sapling adds something around the tree: a path, a birdhouse, a pond, a campfire, fairy lights. **(Owner asked for more pull in the first weeks)** Stages alone come at workouts 2, 6 and 14, which left most early workouts with nothing to show. The two that glow at night come early, because they change the scene most.
 - **A first gift within a minute:** a newcomer unwraps a watering can right after choosing a tree, before any workout. Until then the first reward was a whole workout away.
 - **Discoveries after the sapling:** a door in the trunk, a kite, a window with someone home, up to a cloud shaped like a whale. They come every one to two weeks at three workouts a week, and live in the tree and the sky, so the clearing doesn't get more crowded.

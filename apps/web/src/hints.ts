@@ -1,9 +1,8 @@
-import { CONFIG, type Gift, type TreeKind, type TreeState, untilReward } from "@grow/engine";
-import { newAt, type Visitor } from "./wildlife.ts";
+import { type Animal, type Gift, nextReward, type SharedAnimal, type TreeState, untilReward } from "@grow/engine";
+import { HABITAT_ANIMAL_NAMES, HABITAT_ART } from "./habitats/index.ts";
 import { plural } from "./words.ts";
 
-/** Teases what the next reward is like, and never names it. A test checks that. */
-export const REWARD_HINTS: Record<Gift | Visitor, string> = {
+const HINTS: Record<Gift | SharedAnimal, string> = {
   wateringCan: "Something is waiting to be opened.",
   stones: "You may soon have somewhere to put your feet.",
   campfire: "Evenings here are about to feel warmer.",
@@ -32,17 +31,12 @@ export const REWARD_HINTS: Record<Gift | Visitor, string> = {
   squirrel: "Somebody has been eyeing your branches.",
   fawn: "Someone shy is watching from the edge of the clearing.",
   owl: "Someone wise only visits the biggest trees.",
-  cub: "Something has been at the berries again.",
-  bigfoot: "Those are very large footprints.",
-  capuchin: "Who keeps dropping banana peels?",
-  langur: "Who keeps dropping banana peels?",
-  jaguar: "Two golden eyes are watching from the ferns.",
-  tiger: "The reeds have stripes today. Or do they?",
-  badger: "Somebody has been digging in the bluebells.",
-  dragon: "Was that a puff of smoke?",
-  goat: "You can hear hooves on the rocks.",
-  pegasus: "A white feather just floated down.",
 };
+/** Teases what the next reward is like, and never names it. A test checks that. */
+export const REWARD_HINTS = {
+  ...HINTS,
+  ...Object.fromEntries(HABITAT_ANIMAL_NAMES.map((name) => [name, HABITAT_ART[name].hint])),
+} as Record<Gift | Animal, string>;
 
 /** What the tree itself feels like at each stage. */
 const TREE_HINTS = [
@@ -54,14 +48,6 @@ const TREE_HINTS = [
   "Birds use it to find their way home now.",
   "It has seen every one of your workouts.",
 ];
-
-/** What arrives next: a gift, or an animal with the next stage. The tree's own animal comes before a shared one. Null when there is nothing left. */
-export function nextReward(growth: number, tree: TreeKind): Gift | Visitor | null {
-  const away = untilReward(growth);
-  if (away === null) return null;
-  const at = growth + away;
-  return newAt(tree, CONFIG.stages.findIndex((min) => min === at)).at(-1) ?? CONFIG.gifts.find((gift) => gift.at === at)?.name ?? null;
-}
 
 /** What the tree tells someone who taps it. Each tap moves on to the next thing. */
 export function hintFor({ tree, growth, stage }: Pick<TreeState, "tree" | "growth" | "stage">, tap: number, lanterns: boolean): string {

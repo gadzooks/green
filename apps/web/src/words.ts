@@ -1,9 +1,9 @@
 import type { HealthStatus } from "./native.ts";
 import { stageName } from "@grow/art";
-import { CONFIG, type DailyProgress, ENDLESS_TREE, type Cheer, type Gift, giftsAt, type Guest, type LeafGoal, type Progress, type TreeKind, type TreeState } from "@grow/engine";
+import { CONFIG, type DailyProgress, ENDLESS_TREE, type Cheer, type Gift, giftsAt, type Guest, type LeafGoal, newAnimals, type Progress, type TreeKind, type TreeState } from "@grow/engine";
 import { GIFT_NAMES } from "./gifts.ts";
 import { fromKg, fromMl, waterUnit } from "./units.ts";
-import { GUEST_NAMES, newAt, VISITOR_NAMES } from "./wildlife.ts";
+import { ANIMAL_NAMES, GUEST_NAMES } from "./wildlife.ts";
 
 export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
@@ -26,8 +26,8 @@ export function vineSummary(activeWeeks: number, month: number): string {
 }
 
 /** Who arrives with a new stage. */
-function newVisitors(tree: TreeKind, stage: number): string {
-  const names = newAt(tree, stage).map((visitor) => VISITOR_NAMES[visitor]);
+function moveIns(tree: TreeKind, stage: number): string {
+  const names = newAnimals(tree, stage).map((animal) => ANIMAL_NAMES[animal]);
   return names.length > 0 ? `${capital(names.join(" and "))} moved in.` : "";
 }
 
@@ -48,7 +48,7 @@ export function newsFrom(before: TreeState, after: TreeState, welcomeBack = fals
   if (welcomeBack && after.growth > before.growth) return "Welcome back! Your tree is glad to see you.";
   // Planting a finished tree starts a new one.
   if (before.next === null && after.growth === 0) return "Planted for good. Here's your new seed.";
-  if (after.stage > before.stage) return `Your tree is now ${anA(stageName(after.tree, after.stage))}! ${newVisitors(after.tree, after.stage)}`.trim();
+  if (after.stage > before.stage) return `Your tree is now ${anA(stageName(after.tree, after.stage))}! ${moveIns(after.tree, after.stage)}`.trim();
   const gift = giftsAt(after.growth).slice(giftsAt(before.growth).length).at(-1);
   if (gift) return giftNews(gift);
   if (after.growth > before.growth && after.next === null && after.tree === ENDLESS_TREE) return "Your banyan spread, and a new flower opened.";

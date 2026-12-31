@@ -1,10 +1,10 @@
 import { AT, draw, type Drawn, lightAt, sceneOf } from "@grow/art";
-import { type Guest, type Season, stageFor, type Surprise, type TreeKind } from "@grow/engine";
+import { type Animal, animalsAt, type Guest, type Season, stageFor, type Surprise, type TreeKind } from "@grow/engine";
 import { useEffect, useMemo, useRef } from "react";
 import { clearing, meadow, unwrapped } from "./gifts.ts";
 import { calm, Living, useLight } from "./Living.tsx";
 import { air, BURST_MS, burst as drawBurst, type Burst, dusk, lantern, type Point, surprise as drawSurprise } from "./effects.ts";
-import { type Arrivals, guest as drawGuest, type Visitor, visitors, visitorsAt } from "./wildlife.ts";
+import { type Arrivals, guest as drawGuest, visitors } from "./wildlife.ts";
 
 interface Look {
   tree: TreeKind;
@@ -140,9 +140,9 @@ const ARRIVE_S = 1.6;
 
 /** Moves each animal toward the tree, and drops those that belong to a later stage or another kind of tree. */
 export function arrive(on: Arrivals, tree: TreeKind, stage: number, dt: number) {
-  const here = visitorsAt(tree, stage);
+  const here = animalsAt(tree, stage);
   for (const name of here) on[name] = Math.min(1, (on[name] ?? 0) + (calm() ? 1 : dt / ARRIVE_S));
-  for (const name of Object.keys(on) as Visitor[]) if (!here.includes(name)) delete on[name];
+  for (const name of Object.keys(on) as Animal[]) if (!here.includes(name)) delete on[name];
 }
 /** How far today's guest has come. One who was here before the picture opened is already in place. */
 export function useArrival(guest: Guest | null | undefined): (dt: number) => number {
@@ -152,7 +152,7 @@ export function useArrival(guest: Guest | null | undefined): (dt: number) => num
     return (arrival.current.share = Math.min(1, arrival.current.share + (calm() ? 1 : dt / ARRIVE_S)));
   };
 }
-export const settled = (tree: TreeKind, stage: number): Arrivals => Object.fromEntries(visitorsAt(tree, stage).map((name) => [name, 1]));
+export const settled = (tree: TreeKind, stage: number): Arrivals => Object.fromEntries(animalsAt(tree, stage).map((name) => [name, 1]));
 
 // Small pictures are drawn one at a time, so a row of them never freezes the page.
 const queue: (() => void)[] = [];
