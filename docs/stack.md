@@ -47,6 +47,8 @@ The setup is in `apps/api/wrangler.jsonc`.
 
 ## Why, and what it costs
 
+**Cost came first (Owner, 2026-12-31).** The stack was chosen to be free to run, apart from the Apple Developer membership. The reasons below are why it also suits the project, or what follows from that choice.
+
 ### One Cloudflare Worker for the API and the web app
 
 **Why:** free to run **(Owner)**, and one origin with one deploy.
