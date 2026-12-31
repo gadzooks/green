@@ -44,7 +44,7 @@ packages/engine/ Pure game rules, no I/O
 packages/art/    SVG tree generator and PNG export script
 widget/          Scriptable script
 garmin/          Connect IQ project
-docs/            Setup steps for the Shortcut, widget and watch
+docs/            Design decisions, deploying, and setup steps for the Shortcut, widget and watch
 ```
 
 ## Settings
@@ -219,7 +219,7 @@ The forest is the first screen, and shows only your own tree until you join. Tap
 
 ## Milestones
 
-Open items and pending decisions are in `TODO.md`.
+Open items and pending decisions are in `TODO.md`. The reasons behind the look and the rules are in `docs/design.md`.
 
 Finish and demo each one before starting the next. Exception, decided 2026-12-30: M1 comes before the M0 watch face, so the app is usable sooner.
 
