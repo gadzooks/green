@@ -23,7 +23,7 @@ When a choice is unclear, pick the one that makes someone more likely to want to
 3. **The server owns the tree.** Clients only draw what `/v1/tree` returns. No game rules in clients.
 4. **Targets are settings, not constants.**
 
-Not in v1: open sign-up, social features beyond the family forest, App Store or Connect IQ store release, food database, barcode scanning.
+Not in v1: open sign-up, social features beyond the family forest and its cheers, App Store or Connect IQ store release, food database, barcode scanning.
 
 ## Architecture
 
@@ -173,7 +173,8 @@ Also test: DST changes, day boundaries by timezone, a settings change mid-histor
 | `POST /v1/ingest/health` | write | Shortcut sync |
 | `GET /v1/me` | read | Name, and whether this is the owner |
 | `POST /v1/join` | none | Trade an invite code for tokens |
-| `GET`, `PUT /v1/forest` | write | Members' trees, and your forest name and sharing |
+| `GET`, `PUT /v1/forest` | write | Members' trees, your forest name and sharing, and recent cheers for you |
+| `POST /v1/cheers` | write | Cheer for another member, `{"personId": 2}` |
 | `DELETE /v1/me` | write | Delete everything about yourself. Not for the owner |
 | `GET /v1/people`, `POST /v1/invites` | owner's write | List people, create codes |
 | `DELETE /v1/people/:id` | owner's write | Remove someone. The body repeats their name, because ids can be reused |
@@ -210,6 +211,8 @@ Ingest payload:
 **Family forest** (added 2026-12-30): `people.sharing` is `none`, `growth` or `leaves`. Invited people start at `growth`, and first-run setup tells them so. The owner starts at `none`. Only members see members. `/v1/forest` is the one query that crosses people. It returns name, tree, season, stage, growth and planted trees, and leaf health only for `leaves`, because leaf health hints at someone's goal. Never add weights, water, steps, goals, calories or workout details. Its type is shared through `packages/engine/src/forest.ts`.
 
 The forest is the first screen, and shows only your own tree until you join. Tapping your tree opens its details, where lanterns hold each week's workouts. Only the owner of a tree sees its lanterns.
+
+**Cheers:** one tap, no text, at most once a day for each friend, and only between current members. Only the person cheered sees it, with the sender's name, for 2 days. It isn't tied to a workout, so it says nothing about who did or didn't exercise. Never show counts, rankings or who hasn't cheered. Rows are deleted after 7 days, when the next cheer is sent. The table has two people in it, so deleting someone clears both columns.
 
 **Auth:** each person has two random bearer tokens. The read token goes on the widget and watch, and the write token goes in the PWA and Shortcut. The write token can also read. Never put tokens in URLs, logs or git.
 

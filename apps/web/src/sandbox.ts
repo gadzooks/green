@@ -1,5 +1,5 @@
 import {
-  addDays, canPlant, CONFIG, ENDLESS_TREE, computeProgress, computeTree, type DailyTotal, dateIn, daysBetween, DEFAULT_SETTINGS, type Forest, type ForestTree,
+  addDays, canPlant, type Cheer, CONFIG, ENDLESS_TREE, computeProgress, computeTree, type DailyTotal, dateIn, daysBetween, DEFAULT_SETTINGS, type Forest, type ForestTree,
   type Planting, replay, type Settings, type SettingsVersion, type Sharing, stageFor, type Surprise, type TreeKind, type WeighIn,
 } from "@grow/engine";
 import type { Client, Result } from "./api.ts";
@@ -8,7 +8,7 @@ import type { Client, Result } from "./api.ts";
 const FRIENDS: ForestTree[] = ([
   ["Maya", "oak", 34, ["cypress"]], ["Theo", "cypress", 9, []], ["Priya", "rainforest", 62, []], ["Sam", "sequoia", 1, []], ["Lena", "banyan", 95, []],
 ] as [string, TreeKind, number, TreeKind[]][]).map(([name, tree, growth, planted], i) =>
-  ({ id: i + 2, name, you: false, tree, season: "home", stage: stageFor(growth), growth, health: null, planted }));
+  ({ id: i + 2, name, you: false, tree, season: "home", stage: stageFor(growth), growth, health: null, planted, cheered: false }));
 export const MOST_FRIENDS = FRIENDS.length;
 
 interface Workout {
@@ -25,6 +25,9 @@ interface World {
   dailies: DailyTotal[];
   plantings: Planting[];
   friends: number;
+  /** Friends cheered today, by id. */
+  cheered: number[];
+  cheers: Cheer[];
   sharing: Sharing;
   name: string;
 }
@@ -42,7 +45,7 @@ const put = <T extends { date: string }>(list: T[], item: T, same = (a: T) => a.
  */
 export function createSandbox() {
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-  let world: World = { versions: [], workouts: [], weights: [], calories: [], dailies: [], plantings: [], friends: 0, sharing: "none", name: "You" };
+  let world: World = { versions: [], workouts: [], weights: [], calories: [], dailies: [], plantings: [], friends: 0, cheered: [], cheers: [], sharing: "none", name: "You" };
   let ids = 0;
   let version = 0;
   let away = false;
@@ -74,6 +77,8 @@ export function createSandbox() {
       calories: world.calories.map((c) => ({ ...c, date: back(c.date) })),
       dailies: world.dailies.map((d) => ({ ...d, date: back(d.date) })),
       plantings: world.plantings.map((p) => ({ ...p, through: back(p.through) })),
+      cheered: [],
+      cheers: world.cheers.map((c) => ({ ...c, date: back(c.date) })).filter((c) => daysBetween(c.date, today()) < CONFIG.cheers.shownDays),
     };
   };
   const pass = (days: number) => change(shifted(days));
@@ -115,11 +120,13 @@ export function createSandbox() {
     forest: () => {
       const { growth, stage, season, tree: kind, health } = tree();
       const planted = world.plantings.map((p) => p.tree);
-      const you: ForestTree = { id: 1, name: world.name, you: true, tree: kind, season, stage, growth, health, planted };
-      const reply: Forest = { name: world.name, sharing: world.sharing, planted, trees: world.sharing === "none" ? [] : [you, ...FRIENDS.slice(0, world.friends)] };
+      const you: ForestTree = { id: 1, name: world.name, you: true, tree: kind, season, stage, growth, health, planted, cheered: false };
+      const reply: Forest = { name: world.name, sharing: world.sharing, planted, cheers: world.sharing === "none" ? [] : world.cheers,
+        trees: world.sharing === "none" ? [] : [you, ...FRIENDS.slice(0, world.friends).map((f) => ({ ...f, cheered: world.cheered.includes(f.id) }))] };
       return ok(reply);
     },
     saveForest: (name, sharing) => ok(change({ name, sharing, friends: sharing === "none" ? 0 : world.friends })),
+    cheer: (id) => ok(change({ cheered: [...world.cheered, id] })),
     plant: (next) => {
       const days = replay(world.versions, world, Date.now());
       const last = days.findLast((day) => day.workoutScored);
@@ -187,8 +194,14 @@ export function createSandbox() {
       });
     },
     setFriends: (friends: number) => change({ friends, sharing: friends > 0 ? "growth" : "none" }),
+    /** The next friend who hasn't cheered today does. */
+    getCheered: () => {
+      const friends = Math.max(1, world.friends);
+      const next = FRIENDS.slice(0, friends).find((f) => !world.cheers.some((c) => c.name === f.name && c.date === today()));
+      change({ friends, sharing: world.sharing === "none" ? "growth" : world.sharing, cheers: next ? [{ name: next.name, date: today() }, ...world.cheers] : world.cheers });
+    },
     /** Someone who just joined, before first-run setup. */
-    newcomer: () => change({ versions: [], workouts: [], weights: [], calories: [], dailies: [], plantings: [], friends: 0, sharing: "none" }),
+    newcomer: () => change({ versions: [], workouts: [], weights: [], calories: [], dailies: [], plantings: [], friends: 0, cheered: [], cheers: [], sharing: "none" }),
   };
   sandbox.grow(0);
   return sandbox;

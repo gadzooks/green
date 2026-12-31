@@ -34,6 +34,12 @@ export const CONFIG = {
   surpriseEvery: 6,
   /** This share of a day's water or steps brings a small guest, well before the full target. */
   guestShare: 0.5,
+  cheers: {
+    /** How long someone sees that they were cheered. */
+    shownDays: 2,
+    /** Older ones are deleted when the next one is sent. */
+    keptDays: 7,
+  },
   weight: {
     /** Leaf health at the starting weight, and with no weight or goal to go on. */
     startHealth: 75,

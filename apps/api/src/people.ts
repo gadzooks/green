@@ -7,7 +7,7 @@ const seconds = () => Math.floor(Date.now() / 1000);
 
 export const people = new Hono<App>();
 
-const TABLES = ["settings", "workouts", "calories", "weights", "dailies", "plantings"];
+const TABLES = ["settings", "workouts", "calories", "weights", "dailies", "plantings", "cheers"];
 
 /** Deletes everything about a person. A name, if given, must match, because a deleted person's id can be used again. */
 async function erase(db: D1Database, id: number, name: string | null = null): Promise<boolean> {
@@ -15,6 +15,7 @@ async function erase(db: D1Database, id: number, name: string | null = null): Pr
   // One transaction, so nobody is left half deleted.
   const results = await db.batch([
     ...TABLES.map((table) => db.prepare(`DELETE FROM ${table} WHERE person_id IN ${person}`).bind(id, name)),
+    db.prepare(`DELETE FROM cheers WHERE from_id IN ${person}`).bind(id, name),
     // Spent invites aren't linked to the person who used them, but still hold their name.
     db.prepare(`DELETE FROM invites WHERE person_id IN ${person} OR used_at IS NOT NULL OR expires_at <= ?3`).bind(id, name, seconds()),
     db.prepare(`DELETE FROM people WHERE id IN ${person}`).bind(id, name),

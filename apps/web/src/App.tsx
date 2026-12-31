@@ -1,4 +1,4 @@
-import { dateIn, type Guest, type Progress, type SettingsVersion, surpriseOn, type TreeState } from "@grow/engine";
+import { type Cheer, dateIn, type Guest, type Progress, type SettingsVersion, surpriseOn, type TreeState } from "@grow/engine";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AdminPanel } from "./AdminPanel.tsx";
 import { client } from "./api.ts";
@@ -19,7 +19,7 @@ import { SettingsScreen } from "./SettingsScreen.tsx";
 import { DeleteMe, Disconnect, Page, ReadToken } from "./SmallScreens.tsx";
 import { keepStorage, loadForestCopy, loadSnapshot, loadToken, saveForestCopy, saveSnapshot, saveTokens, setTesting, signOut } from "./storage.ts";
 import { TreeScreen } from "./TreeScreen.tsx";
-import { giftNews, guestNews, newsFrom } from "./words.ts";
+import { cheerSummary, giftNews, guestNews, newCheers, newsFrom } from "./words.ts";
 
 const RECHECK_MS = 2000;
 
@@ -103,6 +103,7 @@ function Grow({ token, sandbox, onLeave, onAdmin }: {
   const target = useRef<TreeState | null>(null);
   useEffect(() => () => clearTimeout(player.current), []);
   /** Undefined until progress has loaded once, so a guest who was already here isn't news. */
+  const lastForest = useRef(forest);
   const lastGuest = useRef<Guest | null>(undefined);
   const gone = useRef(false);
   useEffect(() => {
@@ -156,7 +157,10 @@ function Grow({ token, sandbox, onLeave, onAdmin }: {
     if (saved.kind === "ok") setSettings(saved.data.settings);
     if (saved.kind === "forbidden") setSettings("view only");
     if (current.kind === "ok") setProgress(current.data.progress);
+    let cheers: Cheer[] = [];
     if (family.kind === "ok") {
+      if (lastForest.current) cheers = newCheers(lastForest.current.cheers, family.data.cheers);
+      lastForest.current = family.data;
       setForest(family.data);
       saveForestCopy(family.data);
     }
@@ -192,6 +196,11 @@ function Grow({ token, sandbox, onLeave, onAdmin }: {
     if (best && !told) setNews(best);
     // However a workout arrives, even through a health sync, it gets its sunlight.
     if (grew && !told) setBurst({ kind: "sun", at: performance.now() });
+    // Growth is shown first. The names stay in the panel either way.
+    if (cheers.length > 0 && !grew && !told) {
+      setNews(`${cheerSummary(cheers)}!`);
+      setBurst({ kind: "cheer", at: performance.now() });
+    }
     latest.current = next;
     saveSnapshot(next);
     setSnapshot(next);
@@ -256,6 +265,13 @@ function Grow({ token, sandbox, onLeave, onAdmin }: {
     if (what !== "calories") setBurst({ kind: what === "workout" ? "sun" : "rain", at: performance.now() });
     refresh();
   };
+  const cheer = async (id: number) => {
+    const result = await api.cheer(id);
+    if (result.kind !== "ok") return setProblem(result.kind === "failed" ? result.message : "Your token no longer works");
+    scrollTo({ top: 0, behavior: calm() ? "auto" : "smooth" });
+    setBurst({ kind: "cheer", to: id, at: performance.now() });
+    refresh();
+  };
   const chosen = sandbox?.surprise();
   const surprise = chosen !== undefined ? chosen : surpriseOn(dateIn(editable?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone, Date.now()));
 
@@ -314,7 +330,7 @@ function Grow({ token, sandbox, onLeave, onAdmin }: {
     onClose: () => setSince(null),
   };
   if (home === "forest" && settings !== "view only") {
-    return <ForestScreen api={api} snapshot={visible} settings={editable} forest={forest} progress={progress} problem={problem} news={news} burst={burst} surprise={surprise} onUnwrap={unwrap} since={card} onLogged={logged} onChanged={refresh} onOpen={open} />;
+    return <ForestScreen api={api} snapshot={visible} settings={editable} forest={forest} progress={progress} problem={problem} news={news} burst={burst} surprise={surprise} onUnwrap={unwrap} since={card} onCheer={cheer} onLogged={logged} onChanged={refresh} onOpen={open} />;
   }
   return (
     <TreeScreen

@@ -105,6 +105,14 @@ A streak turns one missed day into a loss, so there are none. **(Owner)** Instea
 - With "reduce motion" on, the scene stands still and the tree changes at once.
 - Pictures have text descriptions, and lanterns are real buttons with names.
 
+## Cheering each other on
+
+- One tap on a friend sends hearts to their tree. They see "Maya cheered for you" the next time they open the app. **(Owner asked for it)**
+- **No text, so nothing to moderate or agonize over,** and it takes a second.
+- **Not tied to a workout.** Cheering for a workout would also show who hadn't done one, and would leave out the people who need it most.
+- **No counts, rankings or reminders to cheer.** Only the person cheered sees it, so nobody can compare.
+- There is no notification yet. That would need push messages from the server.
+
 ## Data
 
 The data matters more than the pictures. **(Owner)**
@@ -120,12 +128,12 @@ The data matters more than the pictures. **(Owner)**
 - Friends see your name, tree, season, workout count and planted trees.
 - They see your leaves only if you share them, because leaves hint at your goal.
 - They never see weight, water, steps, calories, goals or workout details.
+- A cheer shows your name to the one person you sent it to, for two days.
 
 ## Considered and left out
 
 - **EZ-Tree, for 3D trees.** Smooth growth would take extra work, and the flat style suits a small screen.
 - **Rive or Lottie.** They need an animator to make the art.
-- **Cheering for a friend's workout.** Not asked for yet. It would need its own table and a privacy decision.
 
 ## Still to prove
 

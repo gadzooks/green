@@ -51,7 +51,7 @@ describe("auth", () => {
     for (const [method, path] of [
       ["GET", "/settings"], ["PUT", "/settings"], ["GET", "/progress"], ["GET", "/history"], ["POST", "/workouts"], ["DELETE", "/workouts/1"],
       ["PUT", `/calories/${today()}`], ["PUT", `/weight/${today()}`], ["PUT", `/daily/water/${today()}`], ["GET", "/people"], ["POST", "/invites"],
-      ["POST", "/ingest/health"], ["GET", "/forest"], ["PUT", "/forest"], ["POST", "/plantings"],
+      ["POST", "/ingest/health"], ["GET", "/forest"], ["PUT", "/forest"], ["POST", "/plantings"], ["POST", "/cheers"],
     ] as const) {
       expect((await call(method, path, "test-read")).status, `${method} ${path}`).toBe(403);
       expect((await call(method, path)).status, `${method} ${path}`).toBe(401);
@@ -455,6 +455,7 @@ describe("people", () => {
       await call("PUT", `/weight/${today()}`, tokens.writeToken, { kg: 80 });
       await call("PUT", `/daily/water/${today()}`, tokens.writeToken, { amount: 900 });
       await env.DB.prepare("INSERT INTO plantings VALUES (?, ?, 'oak')").bind(id, today()).run();
+      await env.DB.prepare("INSERT INTO cheers VALUES (?1, 1, ?2, unixepoch()), (1, ?1, ?2, unixepoch())").bind(id, today()).run();
       await call("POST", "/invites", OWNER, { personId: id });
       return tokens;
     }
@@ -506,7 +507,7 @@ describe("the family forest", () => {
 
   it("includes invited people from the start, and shows members only to members", async () => {
     const [sam, kim] = [await join("Sam"), await join("Kim")];
-    expect((await call("GET", "/forest", OWNER)).body).toEqual({ name: "Owner", sharing: "none", trees: [], planted: [] });
+    expect((await call("GET", "/forest", OWNER)).body).toEqual({ name: "Owner", sharing: "none", trees: [], cheers: [], planted: [] });
     expect((await call("GET", "/forest", kim.writeToken)).body).toMatchObject({ name: "Kim", sharing: "growth" });
     expect((await call("GET", "/forest", kim.writeToken)).body.trees.map((t: { name: string; you: boolean }) => [t.name, t.you])).toEqual([["Sam", false], ["Kim", true]]);
     await share(sam.writeToken, "Sam", "none");
@@ -538,8 +539,8 @@ describe("the family forest", () => {
     const { trees } = (await call("GET", "/forest", OWNER)).body;
     // The exact shape, so nothing private is ever added by accident.
     expect(trees).toEqual([
-      { id: 1, name: "Alex", you: true, tree: "sequoia", season: "home", stage: 0, growth: 0, health: null, planted: [] },
-      { id: 2, name: "Sam", you: false, tree: "sequoia", season: "home", stage: own.stage, growth: 1, health: own.health, planted: [] },
+      { id: 1, name: "Alex", you: true, tree: "sequoia", season: "home", stage: 0, growth: 0, health: null, planted: [], cheered: false },
+      { id: 2, name: "Sam", you: false, tree: "sequoia", season: "home", stage: own.stage, growth: 1, health: own.health, planted: [], cheered: false },
     ]);
   });
 
@@ -561,6 +562,49 @@ describe("the family forest", () => {
     expect((await call("POST", "/plantings", OWNER, { tree: "oak" })).status).toBe(400);
     await call("POST", "/workouts", OWNER, { start: new Date().toISOString(), minutes: 30 });
     expect((await call("GET", "/tree", OWNER)).body.growth).toBe(1);
+  });
+
+  describe("cheering", () => {
+    const cheer = (token: string, personId: unknown) => call("POST", "/cheers", token, { personId });
+    const cheersFor = async (token: string) => (await call("GET", "/forest", token)).body.cheers;
+    const cheeredBy = async (token: string) => (await call("GET", "/forest", token)).body.trees.filter((t: { cheered: boolean }) => t.cheered).map((t: { name: string }) => t.name);
+
+    it("reaches only the person cheered, once a day, however often it is tapped", async () => {
+      const [sam, kim, lee] = [await join("Sam"), await join("Kim"), await join("Lee")];
+      for (let i = 0; i < 3; i++) expect((await cheer(sam.writeToken, 3)).status).toBe(204);
+      expect(await cheersFor(kim.writeToken)).toEqual([{ name: "Sam", date: today() }]);
+      expect(await cheeredBy(sam.writeToken)).toEqual(["Kim"]);
+      for (const other of [sam, lee]) expect(await cheersFor(other.writeToken)).toEqual([]);
+      for (const other of [kim, lee]) expect(await cheeredBy(other.writeToken)).toEqual([]);
+    });
+
+    it("can be sent again the next day, fades after two, and is deleted after a week", async () => {
+      const [sam, kim] = [await join("Sam"), await join("Kim")];
+      const age = (days: number) => env.DB.prepare("UPDATE cheers SET date = ?, sent_at = unixepoch() - ? WHERE date = ?").bind(addDays(today(), -days), days * 86_400, today()).run();
+      await cheer(sam.writeToken, 3);
+      await age(1);
+      expect(await cheeredBy(sam.writeToken)).toEqual([]);
+      await cheer(sam.writeToken, 3);
+      expect(await cheersFor(kim.writeToken)).toHaveLength(2);
+      await age(8);
+      expect(await cheersFor(kim.writeToken)).toHaveLength(1);
+      await cheer(kim.writeToken, 2);
+      expect((await env.DB.prepare("SELECT * FROM cheers").all()).results).toHaveLength(2);
+    });
+
+    it("works only between members, without revealing who exists", async () => {
+      const [sam, kim] = [await join("Sam"), await join("Kim")];
+      const missing = await cheer(sam.writeToken, 99);
+      expect(missing.status).toBe(404);
+      // The owner hasn't joined.
+      expect(await cheer(sam.writeToken, 1)).toMatchObject({ status: 404, body: missing.body });
+      expect((await cheer(OWNER, 2)).status).toBe(404);
+      expect((await cheer(sam.writeToken, 2)).status).toBe(400);
+      expect((await cheer(sam.writeToken, "Kim")).status).toBe(400);
+      await cheer(sam.writeToken, 3);
+      await share(sam.writeToken, "Sam", "none");
+      expect(await cheersFor(kim.writeToken)).toEqual([]);
+    });
   });
 
   it("rejects a missing name or an unknown choice", async () => {

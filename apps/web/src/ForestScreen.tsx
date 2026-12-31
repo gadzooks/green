@@ -14,7 +14,7 @@ import type { Snapshot } from "./storage.ts";
 import { SWELL, useArrival } from "./TreeCanvas.tsx";
 import { companion, guestBeside } from "./wildlife.ts";
 import { Vine } from "./Vine.tsx";
-import { nextStep, RESTING } from "./words.ts";
+import { cheerSummary, nextStep, RESTING } from "./words.ts";
 
 const LAST_STAGE = CONFIG.stages.length - 1;
 /** Full leaves, for people who don't share theirs. */
@@ -41,20 +41,22 @@ interface Props {
   /** Undefined once a newcomer has opened their first gift. */
   onUnwrap: (() => void) | undefined;
   since: SinceProps | null;
+  /** Resolves once it has been sent. */
+  onCheer: (id: number) => Promise<void>;
   onLogged: (what: Logged) => void;
   onChanged: () => void;
   onOpen: (screen: Place | "tree") => void;
 }
 
 /** The first screen: everyone's trees, or just yours until you join the family forest. */
-export function ForestScreen({ api, snapshot, settings, forest, progress, problem, news, burst, surprise, onUnwrap, since, onLogged, onChanged, onOpen }: Props) {
+export function ForestScreen({ api, snapshot, settings, forest, progress, problem, news, burst, surprise, onUnwrap, since, onCheer, onLogged, onChanged, onOpen }: Props) {
   const [editing, setEditing] = useState(false);
   // Your own tree is always the latest one, with its real leaves.
   const { stage, growth, health } = snapshot.tree;
   const { tree, season } = settings ?? snapshot.tree;
   const mine = { you: true, tree, season, stage, growth, health };
   const joined = forest !== null && forest.sharing !== "none";
-  const trees: ForestTree[] = joined ? forest.trees.map((t) => (t.you ? { ...t, ...mine } : t)) : [{ id: 0, name: "Your tree", ...mine, planted: forest?.planted ?? [] }];
+  const trees: ForestTree[] = joined ? forest.trees.map((t) => (t.you ? { ...t, ...mine } : t)) : [{ id: 0, name: "Your tree", ...mine, planted: forest?.planted ?? [], cheered: false }];
 
   return (
     <main className="home">
@@ -73,6 +75,7 @@ export function ForestScreen({ api, snapshot, settings, forest, progress, proble
         {since && <SinceCard {...since} />}
         {onUnwrap ? <WelcomeGift onOpen={onUnwrap} /> : <NextUp growth={growth} />}
         {progress && <div className="measures"><Vine {...progress} /></div>}
+        {joined && forest.cheers.length > 0 && <p className="cheers"><Heart />{cheerSummary(forest.cheers)}</p>}
         <ul className="days">
           {trees.map((t) => (
             <li key={t.id}>
@@ -80,6 +83,7 @@ export function ForestScreen({ api, snapshot, settings, forest, progress, proble
               <span className="note">{t.growth} {t.growth === 1 ? "workout" : "workouts"}</span>
               <p>{stageName(t.tree, t.stage)}{t.health !== null && `, ${conditionFor(t.health)}`}</p>
               {t.planted.length > 0 && <p className="note">Planted for good: {t.planted.map((kind) => stageName(kind, LAST_STAGE)).join(", ")}</p>}
+              {!t.you && <CheerButton name={t.name} cheered={t.cheered} onCheer={() => onCheer(t.id)} />}
               {t.you && <button className="quiet back" onClick={() => onOpen("tree")}>See details</button>}
             </li>
           ))}
@@ -102,6 +106,22 @@ export function ForestScreen({ api, snapshot, settings, forest, progress, proble
         )}
       </div>
     </main>
+  );
+}
+
+const Heart = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.500C3 14 2.500 9.500 3.800 6.900 5.500 3.500 10 3.600 12 7.300c2-3.700 6.500-3.800 8.200-.400 1.300 2.600.800 7.100-8.200 13.600Z" /></svg>;
+
+function CheerButton({ name, cheered, onCheer }: { name: string; cheered: boolean; onCheer: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const send = async () => {
+    setBusy(true);
+    await onCheer();
+    setBusy(false);
+  };
+  return (
+    <button className="secondary cheer" disabled={busy || cheered} aria-label={cheered ? `You cheered for ${name} today` : `Cheer for ${name}`} onClick={send}>
+      <Heart />{cheered ? "Cheered today" : "Cheer"}
+    </button>
   );
 }
 
@@ -128,7 +148,7 @@ function SharingForm({ api, forest, onClose }: { api: Client; forest: Forest; on
       <h2>{joined ? "What you share" : "Join the family forest"}</h2>
       <label>Your name in the forest<input name="name" maxLength={40} defaultValue={forest.name} autoComplete="given-name" required /></label>
       <label className="check"><input type="checkbox" name="leaves" defaultChecked={forest.sharing === "leaves"} />Show my real leaves too</label>
-      <p className="note">Everyone in the forest sees your name, tree and number of workouts. Real leaves also hint at how your weight, water or steps goal is going. The numbers, your goals, calories and workout details are never shown.</p>
+      <p className="note">Everyone in the forest sees your name, tree and number of workouts. Real leaves also hint at how your weight, water or steps goal is going. The numbers, your goals, calories and workout details are never shown. Members can cheer for each other once a day, and only the person cheered sees it.</p>
       <p role="alert">{error}</p>
       <div className="row">
         <button type="button" className="secondary" onClick={() => onClose(false)}>Cancel</button>
@@ -233,9 +253,9 @@ function Grove({ trees, scene: { tree, season }, burst, surprise, guest, wrapped
           });
           dusk(c, w, h, light);
           air(c, w, h, t, sceneOf(tree, season), light);
-          const mine = places.current[you];
-          if (mine && burst && performance.now() - burst.at < BURST_MS && !calm()) {
-            drawBurst(c, performance.now(), burst, { x: mine.x / mine.scale, y: mine.y / mine.scale }, (mine.B / mine.scale) * 1.1);
+          const target = places.current[burst?.to === undefined ? you : trees.findIndex((one) => one.id === burst.to)];
+          if (target && burst && performance.now() - burst.at < BURST_MS && !calm()) {
+            drawBurst(c, performance.now(), burst, { x: target.x / target.scale, y: target.y / target.scale }, (target.B / target.scale) * 1.1);
           }
         }} />
         {/* The list below names the others for screen readers. */}

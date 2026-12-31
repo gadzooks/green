@@ -17,6 +17,7 @@ Saved 2026-12-30. Milestones are in `CLAUDE.md`. This is what's waiting, in sugg
 - [ ] Only if the app falls short: on the iPhone, check how Shortcuts shows a workout's start and duration ("Check first" in `docs/shortcut.md`). This decides whether workouts can sync.
 - [ ] Walk through Admin mode on the iPhone, from a new person to a planted tree.
 - [ ] Check the forest on the iPhone: smooth animation, battery use, flicking a workout, and sharing the "Seed to today" clip.
+- [ ] Check the replay on the iPhone: open the app after a few workouts have synced, and see whether it runs smoothly and at a good pace.
 - [ ] Only if the app falls short: build the Shortcut and its automation (`docs/shortcut.md`).
 
 ## To build
@@ -25,6 +26,7 @@ Saved 2026-12-30. Milestones are in `CLAUDE.md`. This is what's waiting, in sugg
 - [ ] Let someone undo a planting made by mistake.
 - [ ] Add database checks to the older tables (dates, sources). They need rebuilding, so take a backup first.
 - [ ] iPhone app: reminders.
+- [ ] Tell someone they were cheered while the app is closed. This needs push notifications.
 - [ ] Check the native widget on the real iPhone, including offline and after a Health sync.
 - [ ] Android app with Health Connect, after the iPhone app works on a real phone.
 - [ ] M3: history, weight trend, data export. The always-on watch view is already built.

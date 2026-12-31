@@ -7,7 +7,7 @@ import { workoutStart } from "../src/LogButtons.tsx";
 import { hang, memoriesOf } from "../src/memories.ts";
 import { createSandbox, type Sandbox } from "../src/sandbox.ts";
 import { fromKg, fromMl, toKg, toMl } from "../src/units.ts";
-import { dailySummary, healthSummary, leafSummary, newsFrom, nextStep, vineSummary, weightSummary } from "../src/words.ts";
+import { cheerSummary, dailySummary, healthSummary, leafSummary, newCheers, newsFrom, nextStep, vineSummary, weightSummary } from "../src/words.ts";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -154,6 +154,13 @@ it("carries an invite code in a link, where the server never sees it", () => {
   expect(appInviteLink("ABCD-EFGH-JK23")).toBe("grow://join?code=ABCD-EFGH-JK23");
 });
 
+it("names everyone who cheered once, and notices only new cheers", () => {
+  const [maya, theo, again] = [{ name: "Maya", date: "2026-06-02" }, { name: "Theo", date: "2026-06-02" }, { name: "Maya", date: "2026-06-03" }];
+  expect(cheerSummary([maya])).toBe("Maya cheered for you");
+  expect(cheerSummary([again, maya, theo])).toBe("Maya and Theo cheered for you");
+  expect(newCheers([maya, theo], [again, maya])).toEqual([again]);
+});
+
 it("shows water in the person's units", () => {
   expect(fromMl(toMl(64, "lb"), "lb")).toBe(64);
   expect(dailySummary({ kind: "water", today: 750, target: 2000 }, "kg").detail).toBe("750 of 2,000 ml");
@@ -246,6 +253,22 @@ describe("admin mode", () => {
     expect(await guest()).not.toBeNull();
     sandbox.pass(1);
     expect(await guest()).toBeNull();
+  });
+
+  it("lets friends cheer both ways, afresh each day", async () => {
+    const sandbox = createSandbox();
+    sandbox.setFriends(2);
+    await sandbox.api.cheer(2);
+    sandbox.getCheered();
+    sandbox.getCheered();
+    const forest = () => data(sandbox.api.forest());
+    expect((await forest()).trees.map((t) => t.cheered)).toEqual([false, true, false]);
+    expect((await forest()).cheers.map((c) => c.name)).toEqual(["Theo", "Maya"]);
+    sandbox.pass(1);
+    expect((await forest()).trees.some((t) => t.cheered)).toBe(false);
+    expect((await forest()).cheers).toHaveLength(2);
+    sandbox.pass(1);
+    expect((await forest()).cheers).toEqual([]);
   });
 
   it("can come back to synced workouts, which only that button replays", () => {
