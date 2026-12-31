@@ -37,4 +37,6 @@ The rules for adding one are in the root file.
 - Safari, the Home Screen app and the iPhone app each keep their own offline copy and sign-in. "Works in Safari" says nothing about the app.
 - A new install hides update bugs. For changes to saved data or the service worker, also test opening the new version over the old one.
 - If saved data changes shape, change its key in `storage.ts`.
+- The offline copy keeps the headers a page was saved with. After changing `headers.ts`, also change `cacheId` in `vite.config.ts`, or installed apps keep the old policy.
+- The security policy blocked a font that Vite had built into the styles, and only a real browser showed it. After changing `headers.ts`, or adding anything loaded from elsewhere, look for policy errors in the console of the built site. `pnpm dev` doesn't send these headers.
 - Chrome sometimes tiles or half-fades a picture when several pages are photographed at once. `scripts/shots.ts` takes them one at a time and waits for fades. Look at the sheet before trusting it.

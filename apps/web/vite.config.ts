@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
+import { securityHeaders } from "./headers.ts";
 
 const NIGHT = "#0d1f17";
 
@@ -14,9 +15,19 @@ const NIGHT = "#0d1f17";
 const fingerprint = <T extends { url: string }>(entry: T) =>
   ({ ...entry, integrity: `sha384-${createHash("sha384").update(readFileSync(new URL(`dist/${entry.url}`, import.meta.url))).digest("base64")}` });
 
+/** Made from the finished page, so the fingerprint of its inline script always matches. */
+const headersFile = {
+  name: "security-headers",
+  apply: "build" as const,
+  writeBundle({ dir }: { dir?: string }) {
+    writeFileSync(`${dir}/_headers`, securityHeaders(readFileSync(`${dir}/index.html`, "utf8")));
+  },
+};
+
 export default defineConfig({
   plugins: [
     react(),
+    headersFile,
     VitePWA({
       registerType: "autoUpdate",
       // Registered in src/update.ts. That also turns off the plugin's own takeover options,
@@ -36,8 +47,9 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // A new name makes every device fetch everything again. The first one could hold wrong files.
-        cacheId: "fitgrove-2",
+        // A new name makes every device fetch everything again. The first one could hold wrong files,
+        // and the second a page saved without its security headers.
+        cacheId: "fitgrove-3",
         cleanupOutdatedCaches: true,
         manifestTransforms: [(entries) => ({ manifest: entries.map(fingerprint), warnings: [] })],
         skipWaiting: true,

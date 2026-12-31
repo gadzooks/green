@@ -1,5 +1,6 @@
 import { computeTree } from "@grow/engine";
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
 import { type App, signedIn } from "./auth.ts";
 import { forest } from "./forest.ts";
@@ -7,13 +8,25 @@ import { ingest } from "./ingest.ts";
 import { logs } from "./logs.ts";
 import { people } from "./people.ts";
 import { loadPerson } from "./store.ts";
+import { fail } from "./validate.ts";
 
 const app = new Hono<App>();
 
 app.use("/v1/*", async (c, next) => {
   await next();
   c.header("Cache-Control", "no-store");
+  c.header("X-Content-Type-Options", "nosniff");
 });
+
+/** Tokens must never travel unencrypted. Browsers always use HTTPS here, but scripts may not. Local servers have other names. */
+app.use("/v1/*", async (c, next) => {
+  const { protocol, hostname } = new URL(c.req.url);
+  if (protocol === "http:" && hostname.endsWith(".workers.dev")) fail(403, "Use https");
+  await next();
+});
+
+/** Several times the largest health sync, which has 100 items of each kind. */
+app.use("/v1/*", bodyLimit({ maxSize: 256 * 1024, onError: (c) => c.json({ error: "That is too much data for one request" }, 413) }));
 
 app.get("/v1/tree", signedIn, async (c) => {
   const { versions, logs } = await loadPerson(c.env.DB, c.var.person.id);

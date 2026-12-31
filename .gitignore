@@ -28,3 +28,6 @@ garmin/resources/secrets/
 *.der
 *.pem
 *.prg
+
+# Private working notes
+*.local.md

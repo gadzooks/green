@@ -59,6 +59,8 @@ Ingest payload:
 
 **Auth:** each person has two random bearer tokens. The read token goes on the widget and watch, and the write token goes in the PWA and Shortcut. The write token can also read. Never put tokens in URLs, logs or git.
 
+**Every request:** at most 256 KB, and HTTPS only on `workers.dev`. Local servers may use HTTP. Headers for pages and files come from `apps/web/headers.ts`, and Cloudflare doesn't add those to API replies, so `index.ts` sets its own.
+
 ## Lessons learnt
 
 The rules for adding one are in the root file.

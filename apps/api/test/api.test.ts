@@ -65,6 +65,28 @@ describe("auth", () => {
   });
 });
 
+describe("every request", () => {
+  it("refuses plain HTTP on the live site only", async () => {
+    const ask = (origin: string) => exports.default.fetch(`${origin}/v1/tree`, { headers: { authorization: `Bearer ${OWNER}` } });
+    const refused = await ask("http://grow.example.workers.dev");
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toEqual({ error: "Use https" });
+    expect((await ask("https://grow.example.workers.dev")).status).toBe(200);
+    expect((await ask("http://localhost:8797")).status).toBe(200);
+  });
+
+  it("refuses a huge body, even without a token", async () => {
+    const { status, body } = await call("POST", "/join", undefined, { code: "A".repeat(300_000) });
+    expect(status).toBe(413);
+    expect(body).toEqual({ error: expect.any(String) });
+  });
+
+  it("tells browsers not to guess the type of a reply", async () => {
+    expect((await call("GET", "/tree", OWNER)).headers.get("x-content-type-options")).toBe("nosniff");
+    expect((await call("GET", "/tree")).headers.get("x-content-type-options")).toBe("nosniff");
+  });
+});
+
 describe("the tree", () => {
   it("is a seed before setup", async () => {
     const { body } = await call("GET", "/tree", OWNER);
