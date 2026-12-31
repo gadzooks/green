@@ -89,10 +89,10 @@ const PLACES = {
       land(c, W, H, top, mix(mix(dark, lit, .5), P.sky[2], haze), mix(mix(dark, lit, .5), P.sky[2], haze + .25), H * .3);
       /* sunlit faces to the left of each summit, blue ones to the right, with gullies and snow between ribs of rock */
       c.save(); c.beginPath(); c.moveTo(0, H); for (let x = 0; x <= W + 2; x += Math.max(1, H / 400)) c.lineTo(x, top(x)); c.lineTo(W, H); c.clip();
-      for (let row = 0; row < 50; row++) { const f = row / 50, size = H * .0105; for (let x = -size; x < W + size; x += size * .8) {
-        const { p, h } = over(x), y = gy - H * (.1 + Math.max(.03, h)) + f * H * (h + .1), ridge = p.x + (n(f * 6 + p.x) * .05 + f * .05) * H, side = ease(-.02, .02, (x - ridge) / H + n(x / H * 14 + f * 9) * .03), rib = n(x / H * 26 + f * 7) * .55;
-        c.fillStyle = css(mix(mix(lit, dark, clamp(side * .8 + .1 + rib)), P.sky[2], haze + f * .22), .7); const lean = (x < ridge ? -1 : 1) * size * 1.1; c.beginPath(); c.moveTo(x, y - size); c.lineTo(x + size * 1.1, y - size); c.lineTo(x + size * 1.1 + lean, y + size * 2); c.lineTo(x + lean, y + size * 2); c.fill();
-        const cold = ((gy - y) / H - (snow ? .14 : .26)) / .1 + n(x / H * 30 + f * 15) * 1.1; if (cold > .15) { c.fillStyle = css(mix('#ffffff', tone('#9fb4d6'), side * .75), clamp(cold) * (.95 - haze * .5)); c.beginPath(); c.moveTo(x, y - size); c.lineTo(x + size, y - size); c.lineTo(x + size + lean * .7, y + size); c.lineTo(x + lean * .7, y + size); c.fill(); } } }
+      for (let row = 0; row < 50; row++) { const f = row / 50, size = H * .0105; for (let at = -size; at < W + size; at += size * .8) {
+        const x = at + (pr() - .5) * size * 1.6, { p, h } = over(x), y = gy - H * (.1 + Math.max(.03, h)) + (f + (pr() - .5) * .03) * H * (h + .1), ridge = p.x + (n(f * 6 + p.x) * .05 + f * .05) * H, side = ease(-.02, .02, (x - ridge) / H + n(x / H * 14 + f * 9) * .03), rib = n(x / H * 26 + f * 7) * .55;
+        c.fillStyle = css(mix(mix(lit, dark, clamp(side * .8 + .1 + rib)), P.sky[2], haze + f * .22), .7); const lean = (x < ridge ? -1 : 1) * size * 1.1; c.beginPath(); c.moveTo(x, y - size * 1.6); c.lineTo(x + size * .9 + lean * .3, y - size * .2); c.lineTo(x + size * .7 + lean, y + size * 2.4); c.lineTo(x - size * .4 + lean * .6, y + size * .9); c.fill();
+        const cold = ((gy - y) / H - (snow ? .14 : .26)) / .1 + n(x / H * 30 + f * 15) * 1.1; if (cold > .15) { c.fillStyle = css(mix('#ffffff', tone('#9fb4d6'), side * .75), clamp(cold) * (.95 - haze * .5)); c.beginPath(); c.moveTo(x, y - size * 1.4); c.lineTo(x + size + lean * .3, y - size * .2); c.lineTo(x + size * .5 + lean * .8, y + size * 1.6); c.lineTo(x - size * .3 + lean * .5, y + size * .5); c.fill(); } } }
       c.restore(); mist(c, W, gy - H * .2, gy, P.sky[2], .45);
     }
     for (let l = 0; l < 4; l++) {
