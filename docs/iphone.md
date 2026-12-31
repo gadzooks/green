@@ -22,12 +22,18 @@ Close the app, record a short workout or add one in the Health app, and unlock t
 Use TestFlight. Testers don't need developer accounts.
 
 1. Done 2026-12-30: the FitGrove app record in App Store Connect, with the bundle ID `com.karwande.grow`.
-2. In Xcode, choose Product, Destination, Any iOS Device, then Product, Archive, Distribute App. Don't choose TestFlight Internal Only.
+2. Run `pnpm release:ios --check` once, to see that the app builds and signs. Then run `pnpm release:ios` to upload it.
 3. In the TestFlight tab, fill in Test Information. The reviewer needs a sign-in that doesn't expire, so give them the write token of a separate person who has left the family forest, not an invite code.
 4. Create an internal group, which Apple requires first, then an external one. Add the build to the external group and submit it for review.
 5. Once approved, create the group's public link and put it in `TESTFLIGHT_URL` in `apps/web/src/api.ts`. Invitations then show how to install the app and join.
 
-Builds expire after 90 days. Each new build needs a higher `CURRENT_PROJECT_VERSION` in `ios/project.yml`, followed by `xcodegen`.
+### Later builds
+
+Run `pnpm release:ios` after changing anything in `ios/`. When Apple emails that the build is ready, add it to the external group. It signs in with Xcode's own account, so there is no key to create or keep. The build number is the UTC date and time, and each upload leaves a git tag such as `ios-261231.513`.
+
+Builds expire after 90 days. If nothing in `ios/` changed, renew with `pnpm release:ios --again`.
+
+By hand, in Xcode: choose Product, Destination, Any iOS Device, then Product, Archive, Distribute App. Don't choose TestFlight Internal Only. Xcode picks the build number.
 
 ## Develop
 
