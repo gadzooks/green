@@ -348,6 +348,23 @@ describe("stored data", () => {
     expect(await rows()).toHaveLength(3);
   });
 
+  it("keeps everyone together, and open invitations working, when forests are separated", async () => {
+    await reset();
+    const at = env.TEST_MIGRATIONS.findIndex(({ name }) => name.startsWith("0009"));
+    await applyD1Migrations(env.DB, env.TEST_MIGRATIONS.slice(0, at));
+    const code = "ABCDEFGHJK23";
+    const hashed = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(code))).toHex();
+    await env.DB.exec("INSERT INTO people (name, created_at, sharing) VALUES ('Sam', 1, 'growth'), ('Kim', 1, 'leaves')");
+    await env.DB.prepare("INSERT INTO invites (code_hash, name, expires_at) VALUES (?, 'Lee', unixepoch() + 600)").bind(hashed).run();
+    const rows = async () => (await env.DB.prepare("SELECT id, name, read_hash, write_hash, created_at, sharing FROM people ORDER BY id").all()).results;
+    const before = await rows();
+    await applyD1Migrations(env.DB, env.TEST_MIGRATIONS);
+    expect(await rows()).toEqual(before);
+    const lee = await call("POST", "/join", undefined, { code });
+    expect(lee.status).toBe(201);
+    expect((await call("GET", "/forest", lee.body.writeToken)).body.trees.map((t: { name: string }) => t.name)).toEqual(["Sam", "Kim", "Lee"]);
+  });
+
   it.each([
     ["a made-up date", "INSERT INTO plantings VALUES (1, '2026-02-31', 'oak')"],
     ["an unknown tree", "INSERT INTO plantings VALUES (1, '2026-02-01', 'palm')"],
@@ -464,7 +481,7 @@ describe("people", () => {
       await fill("Kim", 2);
       const before = await dump();
       const sam = await fill("Sam", 3);
-      const full = await dump();
+      const { forests: _, ...full } = await dump(); // Forests hold nothing about a person.
       for (const [table, rows] of Object.entries(full)) expect(rows.length, table).toBeGreaterThan(before[table]!.length);
       expect((await call("DELETE", "/me", sam.writeToken)).status).toBe(204);
       const after = await dump();
@@ -604,6 +621,59 @@ describe("the family forest", () => {
       await cheer(sam.writeToken, 3);
       await share(sam.writeToken, "Sam", "none");
       expect(await cheersFor(kim.writeToken)).toEqual([]);
+    });
+  });
+
+  describe("beside another forest", () => {
+    /** Sam and Kim share the first forest. Lee and Max share another. */
+    async function twoForests() {
+      const [sam, kim, lee, max] = [await join("Sam"), await join("Kim"), await join("Lee"), await join("Max")];
+      await env.DB.exec("INSERT INTO forests (created_at) VALUES (1)");
+      await env.DB.exec("UPDATE people SET forest_id = 2 WHERE name IN ('Lee', 'Max')");
+      return { sam, kim, lee, max };
+    }
+    const names = async (token: string) => (await call("GET", "/forest", token)).body.trees.map((t: { name: string }) => t.name);
+
+    it("shows only the people in your own", async () => {
+      const { sam, lee, max } = await twoForests();
+      await share(max.writeToken, "Max", "leaves");
+      expect(await names(sam.writeToken)).toEqual(["Sam", "Kim"]);
+      expect(await names(lee.writeToken)).toEqual(["Lee", "Max"]);
+      // Leaving and coming back doesn't lead into someone else's.
+      await share(lee.writeToken, "Lee", "none");
+      await share(lee.writeToken, "Lee", "growth");
+      expect(await names(lee.writeToken)).toEqual(["Lee", "Max"]);
+    });
+
+    it("lets nobody cheer across, or learn who is there", async () => {
+      const { sam, lee } = await twoForests();
+      const cheer = (token: string, personId: number) => call("POST", "/cheers", token, { personId });
+      const missing = await cheer(sam.writeToken, 99);
+      expect(await cheer(sam.writeToken, 4)).toMatchObject({ status: 404, body: missing.body });
+      expect((await cheer(lee.writeToken, 5)).status).toBe(204);
+      expect((await env.DB.prepare("SELECT from_id, person_id FROM cheers").all()).results).toEqual([{ from_id: 4, person_id: 5 }]);
+    });
+
+    it("hides an earlier cheer once the sender is in another forest", async () => {
+      const [sam, kim] = [await join("Sam"), await join("Kim")];
+      await call("POST", "/cheers", sam.writeToken, { personId: 3 });
+      await env.DB.exec("INSERT INTO forests (created_at) VALUES (1)");
+      await env.DB.exec("UPDATE people SET forest_id = 2 WHERE name = 'Sam'");
+      expect((await call("GET", "/forest", kim.writeToken)).body.cheers).toEqual([]);
+    });
+
+    it("takes a new person to the forest their invitation came from", async () => {
+      await twoForests();
+      await env.DB.exec("UPDATE people SET forest_id = 2 WHERE id = 1");
+      expect(await names((await join("Zoe")).writeToken)).toEqual(["Lee", "Max", "Zoe"]);
+    });
+
+    it("shows nobody to someone without a forest", async () => {
+      const { sam, kim } = await twoForests();
+      await env.DB.exec("UPDATE people SET forest_id = NULL WHERE name IN ('Sam', 'Kim')");
+      expect(await names(sam.writeToken)).toEqual([]);
+      expect((await call("POST", "/cheers", sam.writeToken, { personId: 3 })).status).toBe(404);
+      expect(await names(kim.writeToken)).toEqual([]);
     });
   });
 

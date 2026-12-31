@@ -28,7 +28,7 @@ Not in v1: social features beyond the family forest and its cheers, App Store or
 
 ## Open sign-up
 
-Decided by the owner on 2026-12-31, replacing the earlier rule against it. People can start on their own and invite others, or join by invitation. The plan and its open questions are in `docs/open-sign-up.md`. Until it is built, only the owner can invite.
+Decided by the owner on 2026-12-31, replacing the earlier rule against it. People can start on their own and invite others, or join by invitation. The plan is in `docs/open-sign-up.md`. Until it is built, only the owner can invite.
 
 - **Nobody should have to see or paste a token.** The app gets and keeps it by itself.
 - **Separate forests come first.** Everyone shares one forest today, so never let strangers sign up before each forest sees only its own members.

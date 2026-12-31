@@ -1,6 +1,6 @@
 # Plan: open sign-up
 
-**Status:** planned 2026-12-31, not built. The owner decided to allow open sign-up. Everything marked **Proposed** is Claude's suggestion and open to change.
+**Status:** step 1 is built and waits for its release. The owner decided on 2026-12-31 to allow open sign-up, and agreed to Apple as the only way to start alone for now, one forest per person, and a cap of about 50 people. The rest is Claude's proposal.
 
 ## What people get
 
@@ -13,7 +13,7 @@ Everyone can invite others, not only the owner.
 
 ## Decisions
 
-| Question | Proposed | Why |
+| Question | Decision | Why |
 |---|---|---|
 | How does someone start alone? | Sign in with Apple, in the iPhone app | One step gives an account, a way back after losing a phone, and some protection from fake sign-ups. No passwords or email to store |
 | What about the browser? | Invitations only, for now | Without Apple, a cleared browser would lose the tree. Apple's web sign-in can come later |
@@ -108,9 +108,3 @@ Steps 1, 2 and 4 change the live database. Each only adds to it. As always, ask 
 ## TestFlight meanwhile
 
 The family beta doesn't wait for this. Submit build 261231.1704 with the Reviewer account and send invitations as planned. Steps 1 to 3 reach that build through `pnpm release`. Step 4 needs a new build.
-
-## Questions for the owner
-
-1. Is Sign in with Apple as the only way to start alone fine, with the browser by invitation only?
-2. Is one forest per person enough for now?
-3. Is a cap of about 50 people right until usage is measured?

@@ -17,7 +17,7 @@ async function erase(db: D1Database, id: number, name: string | null = null): Pr
     ...TABLES.map((table) => db.prepare(`DELETE FROM ${table} WHERE person_id IN ${person}`).bind(id, name)),
     db.prepare(`DELETE FROM cheers WHERE from_id IN ${person}`).bind(id, name),
     // Spent invites aren't linked to the person who used them, but still hold their name.
-    db.prepare(`DELETE FROM invites WHERE person_id IN ${person} OR used_at IS NOT NULL OR expires_at <= ?3`).bind(id, name, seconds()),
+    db.prepare(`DELETE FROM invites WHERE person_id IN ${person} OR invited_by IN ${person} OR used_at IS NOT NULL OR expires_at <= ?3`).bind(id, name, seconds()),
     db.prepare(`DELETE FROM people WHERE id IN ${person}`).bind(id, name),
   ]);
   return results.at(-1)!.meta.changes === 1;
@@ -49,7 +49,7 @@ people.delete("/people/:id", signedIn, canWrite, isOwner, async (c) => {
   return c.body(null, 204);
 });
 
-/** Send a name to invite someone, or a personId to replace that person's lost tokens. */
+/** Send a name to invite someone to your forest, or a personId to replace that person's lost tokens. */
 people.post("/invites", signedIn, canWrite, isOwner, async (c) => {
   const body = await readBody(c.req);
   let name: string;
@@ -63,8 +63,8 @@ people.post("/invites", signedIn, canWrite, isOwner, async (c) => {
   }
   const code = newCode();
   const expiresAt = seconds() + INVITE_DAYS * 86_400;
-  await c.env.DB.prepare("INSERT INTO invites (code_hash, name, person_id, expires_at) VALUES (?, ?, ?, ?)")
-    .bind(await hash(normalizeCode(code)), name, personId, expiresAt).run();
+  await c.env.DB.prepare("INSERT INTO invites (code_hash, name, person_id, expires_at, invited_by, forest_id) SELECT ?, ?, ?, ?, id, forest_id FROM people WHERE id = ?")
+    .bind(await hash(normalizeCode(code)), name, personId, expiresAt, c.var.person.id).run();
   return c.json({ code, name, expiresAt }, 201);
 });
 
@@ -79,9 +79,9 @@ people.post("/join", async (c) => {
   const results = await c.env.DB.batch([
     c.env.DB.prepare(`UPDATE people SET read_hash = ?3, write_hash = ?4 WHERE id = (SELECT person_id FROM invites WHERE ${valid})`)
       .bind(codeHash, now, readHash, writeHash),
-    // New people start in the family forest, with their leaves private.
-    c.env.DB.prepare(`INSERT INTO people (name, read_hash, write_hash, created_at, sharing)
-      SELECT name, ?3, ?4, ?2, 'growth' FROM invites WHERE ${valid} AND person_id IS NULL`).bind(codeHash, now, readHash, writeHash),
+    // New people start in the forest they were invited to, with their leaves private.
+    c.env.DB.prepare(`INSERT INTO people (name, read_hash, write_hash, created_at, sharing, forest_id)
+      SELECT name, ?3, ?4, ?2, 'growth', forest_id FROM invites WHERE ${valid} AND person_id IS NULL`).bind(codeHash, now, readHash, writeHash),
     c.env.DB.prepare(`UPDATE invites SET used_at = ?2 WHERE ${valid}`).bind(codeHash, now),
   ]);
   if (results[2]!.meta.changes !== 1) fail(400, "That code is wrong, expired or already used");

@@ -12,18 +12,18 @@ const seconds = () => Math.floor(Date.now() / 1000);
 /** Today for this person, or in UTC before they have settings. */
 const todayOf = (versions: Parameters<typeof localDate>[0]) => (versions.length > 0 ? localDate(versions, Date.now()) : dateIn("UTC", Date.now()));
 
-/** Sharing goes both ways: only members see the other members. */
+/** Sharing goes both ways: only members see the other members, and only those in their own forest. */
 forest.get("/forest", async (c) => {
   const { id } = c.var.person;
-  const me = await c.env.DB.prepare("SELECT name, sharing FROM people WHERE id = ?").bind(id).first<{ name: string; sharing: Sharing }>();
+  const me = await c.env.DB.prepare("SELECT name, sharing, forest_id FROM people WHERE id = ?").bind(id).first<{ name: string; sharing: Sharing; forest_id: number | null }>();
   const { results: planted } = await c.env.DB.prepare("SELECT tree FROM plantings WHERE person_id = ? ORDER BY through").bind(id).all<{ tree: TreeKind }>();
-  const members = me!.sharing === "none" ? [] : await loadMembers(c.env.DB);
+  const members = me!.sharing === "none" || me!.forest_id === null ? [] : await loadMembers(c.env.DB, me!.forest_id);
   const mine = members.find((member) => member.id === id);
   // Only cheers between current members, so leaving the forest hides them too.
   const [sent, received] = mine ? await c.env.DB.batch([
     c.env.DB.prepare("SELECT person_id FROM cheers WHERE from_id = ? AND date = ?").bind(id, todayOf(mine.versions)),
     c.env.DB.prepare(`SELECT name, date FROM cheers JOIN people ON people.id = from_id
-      WHERE person_id = ? AND sharing != 'none' AND sent_at > ? ORDER BY sent_at DESC`).bind(id, seconds() - CONFIG.cheers.shownDays * DAY_S),
+      WHERE person_id = ? AND forest_id = ? AND sharing != 'none' AND sent_at > ? ORDER BY sent_at DESC`).bind(id, me!.forest_id, seconds() - CONFIG.cheers.shownDays * DAY_S),
   ]) : [];
   const cheered = new Set((sent?.results as { person_id: number }[] | undefined)?.map((row) => row.person_id));
   const trees = members.map((member): ForestTree => {
@@ -47,7 +47,8 @@ forest.post("/cheers", async (c) => {
   const { id } = c.var.person;
   const to = number(await readBody(c.req), "personId", 1, Number.MAX_SAFE_INTEGER, { whole: true });
   if (to === id) return fail(400, "personId must be someone else");
-  const { results } = await c.env.DB.prepare("SELECT id FROM people WHERE id IN (?, ?) AND sharing != 'none'").bind(id, to).all();
+  const { results } = await c.env.DB.prepare(`SELECT id FROM people WHERE id IN (?1, ?2) AND sharing != 'none'
+    AND forest_id = (SELECT forest_id FROM people WHERE id = ?1)`).bind(id, to).all();
   // The same answer for someone outside the forest and someone who doesn't exist.
   if (results.length !== 2) return fail(404, "You can cheer for people in your forest");
   const now = seconds();

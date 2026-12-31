@@ -36,8 +36,7 @@ Steps and details are in `docs/iphone.md`. In order:
 ## To build
 
 - [ ] Open sign-up (owner, 2026-12-31): start on your own or by invitation, without tokens. The steps are in `docs/open-sign-up.md`.
-  - [ ] **Owner:** answer the three questions at the end of the plan.
-  - [ ] 1. Separate forests
+  - [ ] 1. Separate forests: built, waits for its release and migration
   - [ ] 2. A sign-in for each device
   - [ ] 3. Anyone can invite, and move to another forest
   - [ ] 4. Start on your own with Apple, with the new privacy policy. Needs a new iPhone build.
