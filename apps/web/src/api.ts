@@ -1,4 +1,4 @@
-import type { Day, Progress, Season, Settings, SettingsVersion, TreeKind, TreeState } from "@grow/engine";
+import type { DailyKind, Day, Forest, Progress, Settings, SettingsVersion, TreeKind, TreeState } from "@grow/engine";
 
 export type Result<T> =
   | { kind: "ok"; data: T }
@@ -33,23 +33,6 @@ export interface Person {
   id: number;
   name: string;
 }
-export interface ForestTree {
-  id: number;
-  name: string;
-  you: boolean;
-  tree: TreeKind;
-  season: Season;
-  stage: number;
-  growth: number;
-  /** Null when this person keeps their leaves private. */
-  health: number | null;
-}
-export interface Forest {
-  name: string;
-  sharing: "none" | "growth" | "leaves";
-  /** Empty until you join. */
-  trees: ForestTree[];
-}
 export interface History {
   days: Day[];
   workouts: { id: number; date: string; minutes: number; type: string }[];
@@ -71,8 +54,11 @@ export const client = (token: string) => ({
   deleteWorkout: (id: number) => send<void>("DELETE", `/workouts/${id}`, token),
   setCalories: (date: string, kcal: number) => send<void>("PUT", `/calories/${date}`, token, { kcal }),
   setWeight: (date: string, kg: number) => send<void>("PUT", `/weight/${date}`, token, { kg }),
+  setDaily: (kind: DailyKind, date: string, amount: number) => send<void>("PUT", `/daily/${kind}/${date}`, token, { amount }),
   forest: () => send<Forest>("GET", "/forest", token),
   saveForest: (name: string, sharing: Forest["sharing"]) => send<void>("PUT", "/forest", token, { name, sharing }),
+  /** Plants the finished tree for good and starts a seed of this kind. */
+  plant: (tree: TreeKind) => send<void>("POST", "/plantings", token, { tree }),
   people: () => send<{ people: Person[] }>("GET", "/people", token),
   invite: (who: { name: string } | { personId: number }) =>
     send<{ code: string; name: string }>("POST", "/invites", token, who),

@@ -1,14 +1,20 @@
-import { sizeFor, stageName } from "@grow/art";
-import { conditionFor, type Progress, type SettingsVersion } from "@grow/engine";
+import { leavesFor, sizeFor, stageName } from "@grow/art";
+import { addDays, conditionFor, dateIn, type Progress, type SettingsVersion, type Surprise } from "@grow/engine";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { age } from "./age.ts";
 import type { Client } from "./api.ts";
-import { LogButtons } from "./LogButtons.tsx";
+import type { Burst, Point } from "./effects.ts";
+import { type Logged, LogButtons } from "./LogButtons.tsx";
+import { hang, type Memory, memoriesOf } from "./memories.ts";
 import { Menu, type Place } from "./Menu.tsx";
 import type { Snapshot } from "./storage.ts";
 import { TreeCanvas } from "./TreeCanvas.tsx";
-import { nextStep, weightSummary } from "./words.ts";
+import { ClipDialog, MemoryCard, PlantDialog, weekName } from "./TreeExtras.tsx";
+import { dailySummary, LEAF_LABELS, nextStep, RESTING, weightSummary } from "./words.ts";
 
 const GROW_MS = 1600;
+/** Long enough for any tree's whole life. */
+const MEMORY_DAYS = 3650;
 
 interface Props {
   api: Client;
@@ -18,23 +24,55 @@ interface Props {
   progress: Progress | null;
   problem: string | null;
   news: string | null;
+  burst: Burst | null;
+  surprise: Surprise | null;
+  onLogged: (what: Logged) => void;
   onChanged: () => void;
   onOpen: (screen: Place | "days") => void;
   /** Null when there is no forest to go back to. */
   onBack: (() => void) | null;
 }
 
-export function TreeScreen({ api, snapshot, settings, progress, problem, news, onChanged, onOpen, onBack }: Props) {
+export function TreeScreen({ api, snapshot, settings, progress, problem, news, burst, surprise, onLogged, onChanged, onOpen, onBack }: Props) {
   const { growth, health, stage, next } = snapshot.tree;
   // A new choice shows at once, without waiting for the server.
   const { tree, season } = settings ?? snapshot.tree;
   const name = `${stageName(tree, stage)}, ${conditionFor(health)}`;
-  const weight = settings && progress?.weight ? weightSummary(progress.weight, settings.units) : null;
+  const leaves = settings && progress?.weight ? weightSummary(progress.weight, settings.units)
+    : settings && progress?.daily ? dailySummary(progress.daily, settings.units) : null;
+
+  const stageBox = useRef<HTMLElement>(null);
+  const [memories, setMemories] = useState<Memory[]>([]);
+  const [spots, setSpots] = useState<Point[]>([]);
+  const [dialog, setDialog] = useState<Memory | "plant" | "clip" | null>(null);
+  const { timezone, weekStartsOn } = settings ?? {};
+  useEffect(() => {
+    if (!timezone || weekStartsOn === undefined) return;
+    const today = dateIn(timezone, Date.now());
+    let wanted = true;
+    api.history(addDays(today, -MEMORY_DAYS), today).then((result) => {
+      if (wanted && result.kind === "ok") setMemories(memoriesOf(result.data, weekStartsOn));
+    });
+    return () => {
+      wanted = false;
+    };
+  }, [api, timezone, weekStartsOn, growth]);
+  const hung = useCallback((found: Point[]) => {
+    const { clientWidth, clientHeight } = stageBox.current!;
+    setSpots(hang(found, memories.length, clientWidth, clientHeight));
+  }, [memories.length]);
+  // The newest weeks, when there are more than fit.
+  const lit = useMemo(() => (spots.length ? memories.slice(-spots.length) : []), [memories, spots]);
 
   return (
     <main className="home">
-      <section className="stage" aria-label="Your tree">
-        <TreeCanvas tree={tree} season={season} growth={sizeFor(growth)} health={health / 100} duration={GROW_MS} label={name} />
+      <section className="stage" aria-label="Your tree" ref={stageBox}>
+        <TreeCanvas tree={tree} season={season} growth={sizeFor(growth)} health={leavesFor(health)} duration={GROW_MS} label={name}
+          burst={burst} surprise={surprise} welcome={progress?.welcomeBack ?? false} lanterns={spots} onSpots={hung} />
+        {lit.map((memory, i) => (
+          <button key={memory.week} className="lantern" aria-label={`Memories, ${weekName(memory.week)}`}
+            style={{ left: `${spots[i]!.x * 100}%`, top: `${spots[i]!.y * 100}%` }} onClick={() => setDialog(memory)} />
+        ))}
         <Menu api={api} editable={settings !== null} onOpen={onOpen} />
         <p className="news" role="status">{news}</p>
       </section>
@@ -43,22 +81,38 @@ export function TreeScreen({ api, snapshot, settings, progress, problem, news, o
         {onBack && <button className="quiet back" onClick={onBack}>Back to the forest</button>}
         <header>
           <h1>{name}</h1>
-          <p>{nextStep({ ...snapshot.tree, tree })}</p>
+          <p>{progress?.resting ? RESTING : nextStep({ ...snapshot.tree, tree })}</p>
         </header>
         {problem && <p className="problem" role="status">{problem}. Showing your tree from {age(snapshot.fetchedAt, Date.now())}.</p>}
 
-        {settings && <LogButtons api={api} settings={settings} onSaved={onChanged} />}
+        {settings && <LogButtons api={api} settings={settings} daily={progress?.daily ?? null} onSaved={onLogged} />}
+        {settings && next === null && (
+          <section>
+            <p>It's fully grown. Plant it in the forest for good, and start a new seed whenever you like.</p>
+            <button onClick={() => setDialog("plant")}>Plant it for good</button>
+          </section>
+        )}
 
         <div className="measures">
           <Measure label="Workouts" detail={next === null ? `${growth}` : `${growth} of ${next}`} value={growth} max={next ?? growth} />
-          {weight && <Measure label="Weight loss" kind="weight" {...weight} />}
+          {leaves && <Measure label={LEAF_LABELS[settings!.leafGoal]} kind="weight" {...leaves} />}
           {progress && <Week {...progress.week} />}
         </div>
 
-        {settings && (
-          <button className="secondary" onClick={() => onOpen("days")}>Recent days</button>
-        )}
+        {lit.length > 0 && <p className="note">Each lantern holds a week of workouts. Tap one to look back.</p>}
+        <div className="row">
+          {settings && <button className="secondary" onClick={() => onOpen("days")}>Recent days</button>}
+          {growth > 0 && <button className="secondary" onClick={() => setDialog("clip")}>Seed to today</button>}
+        </div>
       </div>
+      {dialog === "clip" && <ClipDialog tree={tree} season={season} growth={growth} health={health} onClose={() => setDialog(null)} />}
+      {dialog === "plant" && (
+        <PlantDialog api={api} tree={tree} season={season} onClose={(planted) => {
+          setDialog(null);
+          if (planted) onChanged();
+        }} />
+      )}
+      {dialog && typeof dialog === "object" && <MemoryCard memory={dialog} onClose={() => setDialog(null)} />}
     </main>
   );
 }

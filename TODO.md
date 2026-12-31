@@ -12,12 +12,15 @@ Saved 2026-12-30. Milestones are in `CLAUDE.md`. This is what's waiting, in sugg
 - [ ] Paste the current `widget/grow.js` into Scriptable, set up the widget, and confirm it shows the tree (`docs/widget.md`).
 - [ ] Build with the chosen key, copy the watch face to the Forerunner 970, and confirm it shows the tree (`docs/garmin.md`). Check whether macOS shows the watch as a drive.
 - [ ] On the iPhone, check how Shortcuts shows a workout's start and duration ("Check first" in `docs/shortcut.md`). This decides whether workouts can sync.
+- [ ] Check the forest on the iPhone: smooth animation, battery use, flicking a workout, and sharing the "Seed to today" clip.
 - [ ] Build the Shortcut and its automation (`docs/shortcut.md`).
 
 ## To build
 
 - [ ] Let the owner remove a person, and let people delete their own data. Do this before inviting more than one or two people.
 - [ ] Stop a synced workout from coming back after it is deleted in Grow.
+- [ ] Let someone undo a planting made by mistake.
+- [ ] Add database checks to the older tables (dates, sources). They need rebuilding, so take a backup first.
 - [ ] Sync weight from Apple Health, so weigh-ins don't need typing.
 - [ ] M3: history, streaks, weight trend, data export. The always-on watch view is already built.
 - [ ] After the beta: reset both owner tokens (the write token was shown in chat on 2026-12-30).

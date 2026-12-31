@@ -1,14 +1,25 @@
-import { drawForest, forestSpots, sizeFor, stageName } from "@grow/art";
-import { conditionFor, type Season, type SettingsVersion, type TreeKind } from "@grow/engine";
+import { drawForest, forestSpots, type Place as Standing, sceneOf, leavesFor, sizeFor, stageName, type StandingTree } from "@grow/art";
+import { CONFIG, conditionFor, type Forest, type ForestTree, type Progress, type Season, type SettingsVersion, type Surprise, type TreeKind } from "@grow/engine";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { age } from "./age.ts";
-import type { Client, Forest, ForestTree } from "./api.ts";
-import { LogButtons } from "./LogButtons.tsx";
+import type { Client } from "./api.ts";
+import { calm, Living, useLight } from "./Living.tsx";
+import { air, BURST_MS, type Burst, burst as drawBurst, surprise as drawSurprise } from "./effects.ts";
+import { type Logged, LogButtons } from "./LogButtons.tsx";
 import { Menu, type Place } from "./Menu.tsx";
 import type { Snapshot } from "./storage.ts";
+import { companion } from "./wildlife.ts";
+import { nextStep, RESTING } from "./words.ts";
 
+const LAST_STAGE = CONFIG.stages.length - 1;
 /** Full leaves, for people who don't share theirs. */
 const PRIVATE_HEALTH = 100;
+const GROW_MS = 1600;
+/** How long an animal takes to walk in. */
+const ARRIVE_S = 1.6;
+
+/** Where a tree stands, and how many canvas pixels make one on the page. */
+type Placed = Standing & { scale: number };
 
 interface Props {
   api: Client;
@@ -17,39 +28,47 @@ interface Props {
   settings: SettingsVersion | null;
   /** Null until it has loaded once. */
   forest: Forest | null;
+  progress: Progress | null;
   problem: string | null;
   news: string | null;
+  burst: Burst | null;
+  surprise: Surprise | null;
+  onLogged: (what: Logged) => void;
   onChanged: () => void;
   onOpen: (screen: Place | "tree") => void;
 }
 
 /** The first screen: everyone's trees, or just yours until you join the family forest. */
-export function ForestScreen({ api, snapshot, settings, forest, problem, news, onChanged, onOpen }: Props) {
+export function ForestScreen({ api, snapshot, settings, forest, progress, problem, news, burst, surprise, onLogged, onChanged, onOpen }: Props) {
   const [editing, setEditing] = useState(false);
   // Your own tree is always the latest one, with its real leaves.
   const { stage, growth, health } = snapshot.tree;
   const { tree, season } = settings ?? snapshot.tree;
   const mine = { you: true, tree, season, stage, growth, health };
   const joined = forest !== null && forest.sharing !== "none";
-  const trees: ForestTree[] = joined ? forest.trees.map((t) => (t.you ? { ...t, ...mine } : t)) : [{ id: 0, name: "Your tree", ...mine }];
+  const trees: ForestTree[] = joined ? forest.trees.map((t) => (t.you ? { ...t, ...mine } : t)) : [{ id: 0, name: "Your tree", ...mine, planted: forest?.planted ?? [] }];
 
   return (
     <main className="home">
       <section className="stage" aria-label="Forest">
-        <Grove trees={trees} scene={{ tree, season }} onOpen={() => onOpen("tree")} />
+        <Grove trees={trees} scene={{ tree, season }} burst={burst} surprise={surprise} welcome={progress?.welcomeBack ?? false} onOpen={() => onOpen("tree")} />
         <Menu api={api} editable={settings !== null} onOpen={onOpen} />
         <p className="news" role="status">{news}</p>
       </section>
       <div className="panel">
-        <h1>{joined ? "Family forest" : "Your forest"}</h1>
+        <header>
+          <h1>{joined ? "Family forest" : "Your forest"}</h1>
+          <p>{progress?.resting ? RESTING : `${nextStep({ ...snapshot.tree, tree })}`}</p>
+        </header>
         {problem && <p className="problem" role="status">{problem}. Showing your tree from {age(snapshot.fetchedAt, Date.now())}.</p>}
-        {settings && <LogButtons api={api} settings={settings} onSaved={onChanged} />}
+        {settings && <LogButtons api={api} settings={settings} daily={progress?.daily ?? null} onSaved={onLogged} />}
         <ul className="days">
           {trees.map((t) => (
             <li key={t.id}>
               <h2>{t.name}{t.you && joined && " (you)"}</h2>
               <span className="note">{t.growth} {t.growth === 1 ? "workout" : "workouts"}</span>
               <p>{stageName(t.tree, t.stage)}{t.health !== null && `, ${conditionFor(t.health)}`}</p>
+              {t.planted.length > 0 && <p className="note">Planted for good: {t.planted.map((kind) => stageName(kind, LAST_STAGE)).join(", ")}</p>}
               {t.you && <button className="quiet back" onClick={() => onOpen("tree")}>See details</button>}
             </li>
           ))}
@@ -98,7 +117,7 @@ function SharingForm({ api, forest, onClose }: { api: Client; forest: Forest; on
       <h2>{joined ? "What you share" : "Join the family forest"}</h2>
       <label>Your name in the forest<input name="name" maxLength={40} defaultValue={forest.name} autoComplete="given-name" required /></label>
       <label className="check"><input type="checkbox" name="leaves" defaultChecked={forest.sharing === "leaves"} />Show my real leaves too</label>
-      <p className="note">Everyone in the forest sees your name, tree and number of workouts. Real leaves also hint at how your weight loss is going. Your weight, goals, calories and workout details are never shown.</p>
+      <p className="note">Everyone in the forest sees your name, tree and number of workouts. Real leaves also hint at how your weight, water or steps goal is going. The numbers, your goals, calories and workout details are never shown.</p>
       <p role="alert">{error}</p>
       <div className="row">
         <button type="button" className="secondary" onClick={() => onClose(false)}>Cancel</button>
@@ -110,28 +129,71 @@ function SharingForm({ api, forest, onClose }: { api: Client; forest: Forest; on
 }
 
 /** Everyone's trees in one landscape. It scrolls sideways when the family outgrows the screen. */
-function Grove({ trees, scene: { tree, season }, onOpen }: {
+function Grove({ trees, scene: { tree, season }, burst, surprise, welcome, onOpen }: {
   trees: ForestTree[];
   /** Your own tree sets the scenery. */
   scene: { tree: TreeKind; season: Season };
+  burst: Burst | null;
+  surprise: Surprise | null;
+  /** Your animal walks up again, because you have been away. */
+  welcome: boolean;
   onOpen: () => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const light = useLight();
+  const places = useRef<Placed[]>([]);
   // Compared as text, so an unchanged refresh doesn't draw everything again.
-  const drawn = JSON.stringify(trees.map((t) => ({ tree: t.tree, growth: sizeFor(t.growth), health: (t.health ?? PRIVATE_HEALTH) / 100 })));
+  const drawn = JSON.stringify(trees.map((t) => ({ tree: t.tree, growth: sizeFor(t.growth), health: leavesFor(t.health ?? PRIVATE_HEALTH), planted: t.planted })));
+  const shown = useRef<{ drawn: string; people: string } | null>(null);
+  const people = trees.map((t) => `${t.id} ${t.tree}`).join();
+  /** How far each person's newest animal has walked in. */
+  const arrived = useRef(new Map<string, number>());
+
   useEffect(() => {
     const element = canvas.current!;
-    const paint = () => {
+    const target: StandingTree[] = JSON.parse(drawn);
+    // Growth is animated only between two looks at the same trees.
+    const from: StandingTree[] = shown.current?.people === people && !calm() ? JSON.parse(shown.current.drawn) : target;
+    const moving = from.some((tree, i) => tree.growth !== target[i]!.growth || tree.health !== target[i]!.health);
+    shown.current = { drawn, people };
+    let frame = 0;
+    let start: number | undefined;
+
+    const paint = (share: number) => {
       const scale = Math.min(devicePixelRatio || 1, 2);
       const [width, height] = [Math.round(element.clientWidth * scale), Math.round(element.clientHeight * scale)];
       if (!width || !height) return;
-      Object.assign(element, { width, height });
-      drawForest(element, { tree, season, trees: JSON.parse(drawn) });
+      if (element.width !== width || element.height !== height) Object.assign(element, { width, height });
+      const between = (a: number, b: number) => a + (b - a) * share;
+      const now = target.map((tree, i) => ({ ...tree, growth: between(from[i]!.growth, tree.growth), health: between(from[i]!.health, tree.health) }));
+      places.current = drawForest(element, { tree, season, light, trees: now }).map((place) => ({ ...place, scale }));
     };
-    const resized = new ResizeObserver(paint);
+    const step = (now: number) => {
+      start ??= now;
+      const t = moving ? Math.min(1, (now - start) / GROW_MS) : 1;
+      paint(1 - (1 - t) ** 3);
+      if (t < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+
+    let started = false;
+    const resized = new ResizeObserver(() => {
+      if (started) paint(1);
+      started = true;
+    });
     resized.observe(element);
-    return () => resized.disconnect();
-  }, [drawn, tree, season]);
+    return () => {
+      cancelAnimationFrame(frame);
+      resized.disconnect();
+    };
+  }, [drawn, people, tree, season, light]);
+
+  // On a wide forest, start at your own tree.
+  const you = trees.findIndex((t) => t.you);
+  useEffect(() => {
+    const box = canvas.current!.parentElement!.parentElement!;
+    box.scrollLeft = ((you + 0.5) / trees.length) * box.scrollWidth - box.clientWidth / 2;
+  }, [you, trees.length]);
 
   const spots = forestSpots(trees.length);
   const place = (i: number) => ({ left: `${spots[i]!.x * 100}%`, top: `${spots[i]!.y * 100}%`, maxWidth: `${125 / trees.length}%` });
@@ -139,6 +201,24 @@ function Grove({ trees, scene: { tree, season }, onOpen }: {
     <div className="grove">
       <div style={{ minWidth: `${trees.length * 6}rem` }}>
         <canvas ref={canvas} aria-hidden="true" />
+        <Living paint={(c, w, h, t, dt) => {
+          if (surprise) drawSurprise(c, w, h, t, surprise, light);
+          trees.forEach((one, i) => {
+            const place = places.current[i];
+            if (!place) return;
+            // Animals already here stay put. A new one, or your own after a rest, walks in.
+            const key = `${one.id} ${one.stage} ${one.you && welcome}`;
+            const known = arrived.current.get(key) ?? (arrived.current.size < trees.length && !(one.you && welcome) ? 1 : 0);
+            const share = Math.min(1, known + (calm() ? 1 : dt / ARRIVE_S));
+            arrived.current.set(key, share);
+            companion(c, place, one.stage, share, 1 / place.scale, t + i * 3.7);
+          });
+          air(c, w, h, t, sceneOf(tree, season), light);
+          const mine = places.current[you];
+          if (mine && burst && performance.now() - burst.at < BURST_MS && !calm()) {
+            drawBurst(c, performance.now(), burst, { x: mine.x / mine.scale, y: mine.y / mine.scale }, (mine.B / mine.scale) * 1.1);
+          }
+        }} />
         {/* The list below names the others for screen readers. */}
         {trees.map((t, i) => t.you
           ? (

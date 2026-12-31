@@ -1,6 +1,6 @@
 # Grow: a tree that tracks workouts and calories
 
-A small private app: the owner and people they invite, each with a separate tree. Family members show theirs in a shared forest, and can leave it. Workouts grow a tree from a seed, and weight loss fills out its leaves. It can always recover. The same tree appears in a React PWA, an iPhone Home Screen widget and a Garmin Forerunner 970 watch face.
+A small private app: the owner and people they invite, each with a separate tree. Family members show theirs in a shared forest, and can leave it. Workouts grow a tree from a seed, and a goal each person chooses (water, steps, weight loss or none) fills out its leaves. It can always recover. The same tree appears in a React PWA, an iPhone Home Screen widget and a Garmin Forerunner 970 watch face.
 
 The owner is a senior software engineer. Be direct, and skip the basics except for Monkey C and iOS Shortcuts.
 
@@ -59,11 +59,16 @@ All editable in the PWA. First run asks for the ones marked required.
 | `calorieTolerancePct` | 10 |
 | `weeklyWorkoutTarget` | 3 |
 | `minWorkoutMinutes` | 20 |
-| `goalWeight` | none, optional |
+| `leafGoal` (`none`, `weight`, `water`, `steps`) | `none` |
+| `goalWeight` | none, only for `weight` |
+| `waterTargetMl` | 2000 |
+| `stepTarget` | 8000 |
 | `units` (`lb` or `kg`) | `lb` |
 | `weekStartsOn` | Monday |
 | `timezone` (IANA) | from browser, required |
 
+- Settings saved before `leafGoal` existed get `weight` if they have a goal weight, otherwise `none`.
+- Stored settings are JSON, so `store.ts` runs the same checks on the way out as `validate.ts` does on the way in. Damaged settings fail loudly.
 - `goalWeight` is stored in kg as `goalWeightKg`. `weekStartsOn` is stored as 0 (Sunday) to 6.
 - Settings are versioned by `effectiveFrom` date. Changing a target today must not rescore past days.
 - Current weight is a dated log entry, not a setting. "Current" means the latest entry. Store kg and convert for display.
@@ -71,7 +76,7 @@ All editable in the PWA. First run asks for the ones marked required.
 
 ## Game rules
 
-Changed 2026-12-30 at the owner's request: growth is workouts only, and leaf health is weight loss only.
+Changed 2026-12-30 at the owner's request: growth is workouts only. Changed again the same day: leaf health follows the person's `leafGoal`, because not everyone is losing weight.
 
 `packages/engine` exports pure functions: `computeTree(settingsVersions, logs, now)` for clients, and `computeProgress` for the PWA. Recompute from the logs every time and do not store running totals. This makes late syncs and corrections safe.
 
@@ -80,12 +85,25 @@ Changed 2026-12-30 at the owner's request: growth is workouts only, and leaf hea
 - Beyond `weeklyWorkoutTarget + 2` days in a week they don't count, so overtraining earns nothing.
 - It falls only if a log is corrected or deleted. Missed workouts cost nothing.
 
-**Leaf health** (25 to 100) shows weight now, compared with the first weigh-in and `goalWeightKg`.
+**Leaf health** (25 to 100) depends on `leafGoal`. Everyone starts at 75 or above, and `leavesFor` in `packages/art` draws 75 as a lush tree.
+- `none`: always 100.
+- `water` and `steps`: 75, plus up to 25 for the last 7 days. Five full days earn all of it, and part of a day earns part. Missed days take nothing away.
+- `weight`: as below.
+
+**With the weight goal**, it shows weight now, compared with the first weigh-in and `goalWeightKg`.
 - It uses the average of the week up to the latest weigh-in, because daily weight is noisy.
-- 75 at the starting weight, 100 at the goal. It is also 75 without a goal or weigh-in.
+- 75 at the starting weight, 100 at the goal. It is also 75 before the first weigh-in.
 - Loss faster than 1% of the starting weight per week earns nothing extra. Going below the goal earns nothing extra.
 - Each 1% above the starting weight costs 10. Someone already at their goal starts at 100.
 - It has no memory, so it always recovers. The tree never dies.
+
+**Planting:** a fully grown tree can be planted for good. `plantings.through` is the date of its last workout, and growth counts only later ones. It stays computed from the logs, so a late sync reaches the tree that was growing then.
+
+**Resting:** after 7 days without a workout, `computeProgress` says `resting`, and the next workout is a `welcomeBack`. It costs nothing, and the app never mentions missed days.
+
+**Animals** arrive one per stage and never leave. They don't react to leaf health, so nobody loses one by gaining weight.
+
+**Surprises:** `surpriseOn(date)` picks about one day in six for a fox, or a rainbow by day and shooting stars by night. It depends only on the date, so the whole family sees the same one and it can't become a streak.
 
 **Calories** are optional records. They are labeled against the target but never change the tree.
 
@@ -99,7 +117,7 @@ Keep these numbers in one config object, since they will need tuning.
 
 ### Required test fixture
 
-Goal 90 kg, 3 workouts a week, starting on a Monday. Workouts on days 1, 3 and 10. Weigh-ins of 100, 99 and 98 kg on days 1, 8 and 15:
+Weight goal of 90 kg, 3 workouts a week, starting on a Monday. Workouts on days 1, 3 and 10. Weigh-ins of 100, 99 and 98 kg on days 1, 8 and 15:
 
 | Day | Growth | Leaf health |
 |---|---|---|
@@ -124,6 +142,8 @@ Also test: DST changes, day boundaries by timezone, a settings change mid-histor
 | `POST /v1/workouts`, `DELETE /v1/workouts/:id` | write | Manual workouts |
 | `PUT /v1/calories/:date` | write | Manual daily total |
 | `PUT /v1/weight/:date` | write | Weight entry |
+| `PUT /v1/daily/:kind/:date` | write | The day's total `water` (ml) or `steps` |
+| `POST /v1/plantings` | write | Plant a fully grown tree and start a new seed |
 | `POST /v1/ingest/health` | write | Shortcut sync |
 | `GET /v1/me` | read | Name, and whether this is the owner |
 | `POST /v1/join` | none | Trade an invite code for tokens |
@@ -143,26 +163,30 @@ Ingest payload:
 ```json
 {
   "calories": [{"date": "2026-12-26", "kcal": 1950}],
-  "workouts": [{"start": "2026-12-26T08:00:00-08:00", "minutes": 42, "type": "Running"}]
+  "workouts": [{"start": "2026-12-26T08:00:00-08:00", "minutes": 42, "type": "Running"}],
+  "water": [{"date": "2026-12-26", "amount": 1800}],
+  "steps": [{"date": "2026-12-26", "amount": 9100}]
 }
 ```
 
-- Ingest is idempotent. Calories are the full total for a date, never a delta. Workouts are keyed by source and start time.
-- A manual calorie entry overrides a synced one.
+- Ingest is idempotent. Calories, water and steps are the full total for a date, never a delta. Workouts are keyed by source and start time.
+- A manual entry overrides a synced one.
 - Treat missing or zero calories as not logged.
 - Shortcuts often sends numbers as strings, so coerce and validate them. Return a clear error naming the bad field.
 
 **People:** every log and setting belongs to one person, and every query is filtered by the person the token identifies. The owner is person 1, whose tokens are Worker secrets. Everyone else joins with a one-time invite code that expires after 7 days, and only SHA-256 hashes of their tokens and codes are stored. Invitations are links ending in `#join=CODE` that join by themselves. The part after `#` never reaches the server. On an iPhone the link asks for Add to Home Screen first, because Safari's storage is separate. A replacement code for an existing person issues new tokens and stops the old ones when it is used. The app tells people that the owner runs the server and could read their data.
 
-**Family forest** (added 2026-12-30): `people.sharing` is `none`, `growth` or `leaves`. Invited people start at `growth`, and first-run setup tells them so. The owner starts at `none`. Only members see members. `/v1/forest` is the one query that crosses people. It returns name, tree, season, stage and growth, and leaf health only for `leaves`, because leaf health hints at weight. Never add weights, goals, calories or workout details.
+**Family forest** (added 2026-12-30): `people.sharing` is `none`, `growth` or `leaves`. Invited people start at `growth`, and first-run setup tells them so. The owner starts at `none`. Only members see members. `/v1/forest` is the one query that crosses people. It returns name, tree, season, stage, growth and planted trees, and leaf health only for `leaves`, because leaf health hints at someone's goal. Never add weights, water, steps, goals, calories or workout details. Its type is shared through `packages/engine/src/forest.ts`.
 
-The forest is the first screen, and shows only your own tree until you join. Tapping your tree opens its details.
+The forest is the first screen, and shows only your own tree until you join. Tapping your tree opens its details, where lanterns hold each week's workouts. Only the owner of a tree sees its lanterns.
 
 **Auth:** each person has two random bearer tokens. The read token goes on the widget and watch, and the write token goes in the PWA and Shortcut. The write token can also read. Never put tokens in URLs, logs or git.
 
 ## Art
 
 - `packages/art/src/trees.js` draws the owner's four canvas trees at any growth and leaf health. The PWA draws them live and animates changes.
+- What moves on top (animals, light, surprises, rewards) is in `apps/web/src/effects.ts` and `wildlife.ts`, at 30 frames a second and only while visible. It stands still under reduced motion.
+- The light follows the device's clock (`lightAt`). Exported pictures are always in daylight.
 - `pnpm art` uses the same code to export JPGs for clients that can't draw. The Worker serves `/art/{tree}-{season}-{stage}-{cond}.jpg` (336 files) as public static files, with no token.
 - The watch app bundles the natural-season pictures only, cut round for its black screen.
 
