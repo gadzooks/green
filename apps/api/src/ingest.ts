@@ -1,7 +1,7 @@
 import { DAILY_KINDS } from "@grow/engine";
 import { Hono } from "hono";
 import { type App, canWrite, signedIn } from "./auth.ts";
-import { type Body, DAILY_MAX, fail, instant, loggableDate, number, readBody, text } from "./validate.ts";
+import { type Body, DAILY_MAX, fail, instant, loggableDate, number, readBody, text, WEIGHT_RANGE_KG } from "./validate.ts";
 
 /** Far more than the 7 days a Shortcut sends, but keeps one request within the free CPU limit. */
 const MAX_ITEMS = 100;
@@ -37,6 +37,8 @@ ingest.post("/ingest/health", signedIn, canWrite, async (c) => {
     type: isBlank(item.type) ? "Workout" : text(item, "type", 80, at),
   }));
 
+  const weights = each(body, "weights", (item, at) =>
+    isBlank(item.kg) ? null : { date: loggableDate(item.date, now, at), kg: number(item, "kg", ...WEIGHT_RANGE_KG, { at }) });
   const dailies = DAILY_KINDS.flatMap((kind) => each(body, kind, (item, at) =>
     isBlank(item.amount) ? null : { kind, date: loggableDate(item.date, now, at), amount: number(item, "amount", 0, DAILY_MAX[kind], { at }) }));
 
@@ -48,11 +50,13 @@ ingest.post("/ingest/health", signedIn, canWrite, async (c) => {
     ...workouts.map(({ start, minutes, type }) => c.env.DB.prepare(`INSERT INTO workouts (person_id, source, start, minutes, type) VALUES (?, 'health', ?, ?, ?)
       ON CONFLICT DO UPDATE SET minutes = excluded.minutes, type = excluded.type
       WHERE minutes != excluded.minutes OR type != excluded.type`).bind(id, start, minutes, type)),
+    ...weights.map(({ date, kg }) => c.env.DB.prepare(`INSERT INTO weights (person_id, date, kg, source) VALUES (?, ?, ?, 'health')
+      ON CONFLICT DO UPDATE SET kg = excluded.kg WHERE source = 'health' AND kg != excluded.kg`).bind(id, date, kg)),
   ];
   for (const { kind, date, amount } of dailies) {
     statements.push(c.env.DB.prepare(`INSERT INTO dailies (person_id, kind, date, source, amount) VALUES (?, ?, ?, 'health', ?)
       ON CONFLICT DO UPDATE SET amount = excluded.amount WHERE amount != excluded.amount`).bind(id, kind, date, amount));
   }
   if (statements.length > 0) await c.env.DB.batch(statements);
-  return c.json({ calories: calories.length, workouts: workouts.length, ...Object.fromEntries(DAILY_KINDS.map((kind) => [kind, dailies.filter((d) => d.kind === kind).length])) });
+  return c.json({ calories: calories.length, workouts: workouts.length, weights: weights.length, ...Object.fromEntries(DAILY_KINDS.map((kind) => [kind, dailies.filter((d) => d.kind === kind).length])) });
 });

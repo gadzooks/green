@@ -5,7 +5,7 @@ import { client, codeFromHash, inviteLink, readCredential } from "../src/api.ts"
 import { workoutStart } from "../src/LogButtons.tsx";
 import { hang, memoriesOf } from "../src/memories.ts";
 import { fromKg, fromMl, toKg, toMl } from "../src/units.ts";
-import { dailySummary, leafSummary, newsFrom, nextStep, vineSummary, weightSummary } from "../src/words.ts";
+import { dailySummary, healthSummary, leafSummary, newsFrom, nextStep, vineSummary, weightSummary } from "../src/words.ts";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -134,5 +134,30 @@ describe("memories", () => {
     const spots = [{ x: 0.5, y: 0.5 }, { x: 0.52, y: 0.5 }, { x: 0.01, y: 0.5 }, { x: 0.3, y: 0.4 }, { x: 0.7, y: 0.4 }];
     expect(hang(spots, 2, 390, 470)).toEqual([spots[0], spots[3]]);
     expect(hang(spots, 9, 390, 470)).toEqual([spots[0], spots[3], spots[4]]);
+  });
+});
+
+describe("the phone apps", () => {
+  it("are recognized by their message handlers, and get the token through them", async () => {
+    const { healthSource, tellApp } = await import("../src/native.ts");
+    expect(healthSource()).toBe(null);
+    tellApp({ type: "sync" });
+    const postMessage = vi.fn();
+    vi.stubGlobal("webkit", { messageHandlers: { grow: { postMessage } } });
+    expect(healthSource()).toBe("Apple Health");
+    tellApp({ type: "connect", token: "secret" });
+    expect(postMessage).toHaveBeenCalledWith({ type: "connect", token: "secret" });
+    vi.stubGlobal("webkit", undefined);
+    vi.stubGlobal("growAndroid", { postMessage });
+    expect(healthSource()).toBe("Health Connect");
+    tellApp({ type: "sync" });
+    expect(postMessage).toHaveBeenLastCalledWith('{"type":"sync"}');
+  });
+
+  it("says what a sync found, and hints at permission when it found nothing", () => {
+    const none = { workouts: 0, steps: 0, water: 0, calories: 0, weights: 0 };
+    expect(healthSummary({ state: "ok", at: 0, found: { ...none, workouts: 1, steps: 7 } })).toMatch(/: 1 workout, 7 days of steps\.$/);
+    expect(healthSummary({ state: "ok", at: 0, found: none })).toContain("permission");
+    expect(healthSummary({ state: "failed", message: "Offline" })).toBe("Couldn't sync. Offline");
   });
 });

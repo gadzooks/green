@@ -1,4 +1,6 @@
-# Apple Health sync
+# Apple Health sync with a Shortcut
+
+The iPhone app does this by itself (`iphone.md`). Use a Shortcut only without the app.
 
 An iOS Shortcut sends the last 7 days of calories and workouts to Grow. Sending the same days again is safe.
 

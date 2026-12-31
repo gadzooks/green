@@ -4,6 +4,8 @@ import { HTTPException } from "hono/http-exception";
 /** The most water (ml) or steps believed for one day. */
 export const DAILY_MAX = { water: 20_000, steps: 200_000 } as const;
 
+export const WEIGHT_RANGE_KG = [20, 500] as const;
+
 export type Body = Record<string, unknown>;
 
 export const fail = (status: 400 | 403 | 404, error: string): never => {

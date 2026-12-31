@@ -2,7 +2,7 @@ import { computeProgress, DAILY_KINDS, localDate, replay } from "@grow/engine";
 import { Hono } from "hono";
 import { type App, canWrite, signedIn } from "./auth.ts";
 import { loadPerson, loadVersions, newVersion } from "./store.ts";
-import { date, fail, instant, loggableDate, number, oneOf, DAILY_MAX, readBody, settings, text } from "./validate.ts";
+import { date, fail, instant, loggableDate, number, oneOf, DAILY_MAX, readBody, settings, text, WEIGHT_RANGE_KG } from "./validate.ts";
 
 export const logs = new Hono<App>();
 for (const path of ["/settings", "/progress", "/history", "/workouts", "/workouts/*", "/calories/*", "/weight/*", "/daily/*"]) {
@@ -74,9 +74,9 @@ logs.put("/calories/:date", async (c) => {
 
 logs.put("/weight/:date", async (c) => {
   const day = loggableDate(c.req.param("date"), Date.now());
-  const kg = number(await readBody(c.req), "kg", 20, 500);
-  await c.env.DB.prepare(`INSERT INTO weights (person_id, date, kg) VALUES (?, ?, ?)
-    ON CONFLICT DO UPDATE SET kg = excluded.kg`).bind(c.var.person.id, day, kg).run();
+  const kg = number(await readBody(c.req), "kg", ...WEIGHT_RANGE_KG);
+  await c.env.DB.prepare(`INSERT INTO weights (person_id, date, kg, source) VALUES (?, ?, ?, 'manual')
+    ON CONFLICT DO UPDATE SET kg = excluded.kg, source = excluded.source`).bind(c.var.person.id, day, kg).run();
   return c.body(null, 204);
 });
 

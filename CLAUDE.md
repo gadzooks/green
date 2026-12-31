@@ -1,23 +1,23 @@
 # Grow: a tree that tracks workouts and calories
 
-A small private app: the owner and people they invite, each with a separate tree. Family members show theirs in a shared forest, and can leave it. Workouts grow a tree from a seed, and a goal each person chooses (water, steps, weight loss or none) fills out its leaves. It can always recover. The same tree appears in a React PWA, an iPhone Home Screen widget and a Garmin Forerunner 970 watch face.
+A small private app: the owner and people they invite, each with a separate tree. Family members show theirs in a shared forest, and can leave it. Workouts grow a tree from a seed, and a goal each person chooses (water, steps, weight loss or none) fills out its leaves. It can always recover. The same tree appears in a React PWA, an iPhone app, an iPhone Home Screen widget and a Garmin Forerunner 970 watch face.
 
 The owner is a senior software engineer. Be direct, and skip the basics except for Monkey C and iOS Shortcuts.
 
 ## Priorities
 
 1. **End to end before depth.** Get an ugly tree onto all three screens before improving any one of them.
-2. **Free to run.** No paid services, Apple Developer membership or Garmin Connect+.
+2. **Free to run.** No paid services or Garmin Connect+. The Apple Developer membership is the one exception (owner has it, 2026-12-30).
 3. **The server owns the tree.** Clients only draw what `/v1/tree` returns. No game rules in clients.
 4. **Targets are settings, not constants.**
 
-Not in v1: open sign-up, social features beyond the family forest, native Swift, App Store or Connect IQ store release, food database, barcode scanning.
+Not in v1: open sign-up, social features beyond the family forest, App Store or Connect IQ store release, food database, barcode scanning.
 
 ## Architecture
 
 ```
 Garmin watch -> Garmin Connect -> Apple Health --+
-Food logger --------------------> Apple Health --+-> iOS Shortcut -> POST /v1/ingest/health
+Food logger --------------------> Apple Health --+-> iPhone app --> POST /v1/ingest/health
 PWA (manual logging, settings) ------------------------------------> API + DB
                                                                        |
                               GET /v1/tree <---------------------------+
@@ -33,7 +33,9 @@ These are defaults. Check current docs and free-tier limits before starting, and
 - TypeScript, pnpm workspaces, Vitest
 - API: Hono on Cloudflare Workers, with D1 (SQLite)
 - Web: React + Vite PWA, served by the same Worker so there is one origin and one deploy
-- iPhone widget: one Scriptable JS file
+- iPhone app: Swift, in `ios/`. The live web app in a web view, plus Apple Health sync
+- Android app: planned after the iPhone one, built the same way in Kotlin with Health Connect
+- iPhone widget: one Scriptable JS file, until the app has its own
 - Worker tests: `@cloudflare/vitest-plugin`, the new name for `@cloudflare/vitest-pool-workers`
 - Watch: Monkey C, Connect IQ SDK 9.3.1, product ID `fr970` (confirmed in the installed SDK)
 
@@ -43,6 +45,7 @@ apps/web/        React PWA
 packages/engine/ Pure game rules, no I/O
 packages/art/    SVG tree generator and PNG export script
 widget/          Scriptable script
+ios/             iPhone app. `project.yml` generates `Grow.xcodeproj` with XcodeGen; commit both
 garmin/          Connect IQ project
 docs/            Design decisions, deploying, and setup steps for the Shortcut, widget and watch
 ```
@@ -169,7 +172,8 @@ Ingest payload:
   "calories": [{"date": "2026-12-26", "kcal": 1950}],
   "workouts": [{"start": "2026-12-26T08:00:00-08:00", "minutes": 42, "type": "Running"}],
   "water": [{"date": "2026-12-26", "amount": 1800}],
-  "steps": [{"date": "2026-12-26", "amount": 9100}]
+  "steps": [{"date": "2026-12-26", "amount": 9100}],
+  "weights": [{"date": "2026-12-26", "kg": 80.5}]
 }
 ```
 
@@ -214,8 +218,15 @@ The forest is the first screen, and shows only your own tree until you join. Tap
 - The display is AMOLED. Provide a low-power always-on view with few lit pixels to respect burn-in limits.
 - Editing settings on a sideloaded app is awkward. Put the API URL and read token in a gitignored resource file, with a committed example.
 
-**Apple Health sync**
-- A web app cannot read Apple Health, so an iOS Shortcut does it.
+**iPhone app**
+- The page passes the write token to the app with `tellApp` in `apps/web/src/native.ts`, and the app reports each sync with a `grow:health` event. Only the live site's main frame is trusted.
+- `HealthSync` sends the last 7 days when the app opens and when iOS wakes it for new data. It never writes to Health in release builds.
+- One value out of range makes the server refuse the whole request, so `GrowKit` skips those. Keep its limits the same as `validate.ts`.
+- iOS never says whether reading was refused. It looks like there is no data.
+- `ios/test.sh` runs the whole path in a new simulator against a throwaway local server. CI only builds the app.
+
+**Apple Health sync with a Shortcut** (the fallback for people without the app)
+- A web app cannot read Apple Health.
 - Send the last 7 days each run. Idempotent ingest makes this safe.
 - Health data is unavailable while the phone is locked. Trigger the Shortcut when an app is opened or closed, such as the food logger, not at a fixed time.
 - Garmin Connect must have Apple Health sharing turned on.
@@ -249,7 +260,8 @@ Prove every connection with placeholder art and one stored tree state.
 
 ### M2: Automatic sync
 - [x] Ingest endpoint with idempotency tests
-- [ ] Shortcut sends calories and workouts, with setup documented in `docs/`
+- [x] iPhone app syncs workouts, steps, water, calories and weight in the simulator
+- [ ] The same on the real iPhone, including in the background (`docs/iphone.md`)
 
 **Done when:** a Garmin workout and a food log update the tree with no manual entry.
 

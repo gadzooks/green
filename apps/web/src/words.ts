@@ -1,3 +1,4 @@
+import type { HealthStatus } from "./native.ts";
 import { stageName } from "@grow/art";
 import { CONFIG, giftsAt, type LeafGoal, type Progress, type TreeState } from "@grow/engine";
 import { GIFT_NAMES } from "./gifts.ts";
@@ -86,4 +87,15 @@ export function weightSummary(weight: NonNullable<Progress["weight"]>, units: "l
   if (show(lost) === 0) return { detail: `0 of ${show(toLose)} ${units}`, value: 0, max: toLose };
   if (lost < 0) return { detail: `${show(lost)} ${units} above your start`, value: 0, max: toLose };
   return { detail: `${show(lost)} of ${show(toLose)} ${units}`, value: lost, max: toLose };
+}
+
+export function healthSummary(status: HealthStatus | null): string {
+  if (!status) return "Not synced yet.";
+  if (status.state === "syncing") return "Syncing";
+  if (status.state === "failed") return `Couldn't sync. ${status.message}`;
+  const { workouts, steps, water, calories, weights } = status.found;
+  const days = (count: number, what: string) => count > 0 && `${count} ${count === 1 ? "day" : "days"} of ${what}`;
+  const found = [workouts > 0 && `${workouts} ${workouts === 1 ? "workout" : "workouts"}`, days(steps, "steps"), days(water, "water"), days(calories, "calories"), days(weights, "weight")].filter(Boolean);
+  const time = new Date(status.at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  return found.length > 0 ? `Synced at ${time}: ${found.join(", ")}.` : `Checked at ${time}, but found nothing from the last 7 days. Grow may not have permission to read it.`;
 }

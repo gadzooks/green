@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { codeFromHash, joinWithCode, readCredential } from "./api.ts";
+import { healthSource } from "./native.ts";
 
 /** iOS keeps Safari and Home Screen storage apart, so a code used in Safari would be wasted. */
 const inIosBrowser = () =>
-  /iPhone|iPad/.test(navigator.userAgent) && !matchMedia("(display-mode: standalone)").matches;
+  !healthSource() && /iPhone|iPad/.test(navigator.userAgent) && !matchMedia("(display-mode: standalone)").matches;
 
 interface Props {
   problem: string | null;

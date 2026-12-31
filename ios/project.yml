@@ -1,0 +1,53 @@
+# Source for Grow.xcodeproj. After changing this file, run `xcodegen` in this folder and commit both.
+name: Grow
+options:
+  bundleIdPrefix: com.karwande
+  deploymentTarget: { iOS: "18.0" }
+configFiles: { Debug: Config/App.xcconfig, Release: Config/App.xcconfig }
+settings:
+  SWIFT_VERSION: "6.0"
+  TARGETED_DEVICE_FAMILY: "1"
+  MARKETING_VERSION: "1.0"
+  CURRENT_PROJECT_VERSION: "1"
+packages:
+  GrowKit: { path: GrowKit }
+targets:
+  Grow:
+    type: application
+    platform: iOS
+    sources: [Grow]
+    dependencies: [{ package: GrowKit }]
+    settings:
+      ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: Grow/Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: { UIColorName: Night }
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        ITSAppUsesNonExemptEncryption: false
+        NSHealthShareUsageDescription: Workouts grow your tree. Steps, water or weight can fill out its leaves, if you choose that goal.
+        # iOS requires this for the sample data that debug builds can add. The released app only reads.
+        NSHealthUpdateUsageDescription: Adds sample data for testing. Grow never changes your Health data otherwise.
+        # Needed for the service worker, which opens the app offline.
+        WKAppBoundDomains: [grow.karwande.workers.dev]
+        # Only used by debug builds that point at a server on this computer.
+        NSAppTransportSecurity: { NSAllowsLocalNetworking: true }
+    entitlements:
+      path: Grow/Grow.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.background-delivery: true
+  UITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies: [{ target: Grow }]
+    settings:
+      GENERATE_INFOPLIST_FILE: true
+      PRODUCT_BUNDLE_IDENTIFIER: com.karwande.grow.uitests
+schemes:
+  Grow:
+    build: { targets: { Grow: all } }
+    test: { targets: [UITests] }

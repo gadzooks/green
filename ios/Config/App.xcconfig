@@ -1,0 +1,3 @@
+// Your team and app ID go in Local.xcconfig, which git ignores.
+PRODUCT_BUNDLE_IDENTIFIER = com.karwande.grow
+#include? "Local.xcconfig"

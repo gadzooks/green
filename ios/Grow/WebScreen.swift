@@ -1,0 +1,74 @@
+import SwiftUI
+import WebKit
+
+/// The Grow web app, full screen. It hands over the token and shows how the Health sync went.
+struct WebScreen: UIViewRepresentable {
+  func makeCoordinator() -> Coordinator { Coordinator() }
+
+  func makeUIView(context: Context) -> WKWebView {
+    let config = WKWebViewConfiguration()
+    // Lets the service worker run. Only the live site is listed in Info.plist.
+    config.limitsNavigationsToAppBoundDomains = Server.url == Server.live
+    config.userContentController.add(context.coordinator, name: "grow")
+    let view = WKWebView(frame: .zero, configuration: config)
+    view.isOpaque = false
+    view.backgroundColor = UIColor(named: "Night")
+    view.scrollView.contentInsetAdjustmentBehavior = .never
+    view.navigationDelegate = context.coordinator
+    #if DEBUG
+    view.isInspectable = true
+    #endif
+    context.coordinator.start(view)
+    return view
+  }
+
+  func updateUIView(_: WKWebView, context _: Context) {}
+
+  @MainActor
+  final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
+    private weak var view: WKWebView?
+
+    func start(_ view: WKWebView) {
+      self.view = view
+      HealthSync.shared.onStatus = { [weak self] in self?.showStatus() }
+      load()
+    }
+
+    private func load() { view?.load(URLRequest(url: Server.url)) }
+
+    private func showStatus() {
+      guard let status = HealthSync.shared.status, let json = try? JSONEncoder().encode(status) else { return }
+      view?.evaluateJavaScript("dispatchEvent(new CustomEvent('grow:health', { detail: \(String(decoding: json, as: UTF8.self)) }))")
+    }
+
+    func userContentController(_: WKUserContentController, didReceive message: WKScriptMessage) {
+      let origin = message.frameInfo.securityOrigin
+      guard message.frameInfo.isMainFrame, origin.host == Server.url.host(), origin.protocol == Server.url.scheme,
+        let body = message.body as? [String: String]
+      else { return }
+      switch body["type"] {
+      case "connect": if let token = body["token"] { HealthSync.shared.connect(token) }
+      case "disconnect": HealthSync.shared.disconnect()
+      case "sync": HealthSync.shared.sync()
+      default: break
+      }
+    }
+
+    func webView(_: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+      guard let url = action.request.url, url.host() != Server.url.host(), ["http", "https"].contains(url.scheme) else { return .allow }
+      await UIApplication.shared.open(url)
+      return .cancel
+    }
+
+    /// Only happens before the service worker has saved the app, so mostly on a first launch without a connection.
+    func webView(_ view: WKWebView, didFailProvisionalNavigation _: WKNavigation!, withError error: Error) {
+      guard (error as? URLError)?.code != .cancelled else { return }
+      let alert = UIAlertController(title: "Can't reach Grow", message: error.localizedDescription, preferredStyle: .alert)
+      alert.addAction(UIAlertAction(title: "Try again", style: .default) { [weak self] _ in self?.load() })
+      view.window?.rootViewController?.present(alert, animated: true)
+    }
+
+    /// iOS can stop the page to free memory, which leaves it blank.
+    func webViewWebContentProcessDidTerminate(_: WKWebView) { load() }
+  }
+}

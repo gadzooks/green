@@ -4,9 +4,11 @@ import { client } from "./api.ts";
 import { Connect } from "./Connect.tsx";
 import { ForestScreen } from "./ForestScreen.tsx";
 import type { Burst } from "./effects.ts";
+import { HealthPage } from "./HealthPage.tsx";
 import type { Logged } from "./LogButtons.tsx";
 import { LookScreen } from "./LookScreen.tsx";
 import type { Place } from "./Menu.tsx";
+import { healthSource, tellApp, useHealthStatus } from "./native.ts";
 import { People } from "./People.tsx";
 import { RecentDays } from "./RecentDays.tsx";
 import { SettingsScreen } from "./SettingsScreen.tsx";
@@ -30,6 +32,7 @@ export function App() {
 
   useEffect(() => {
     if (token) keepStorage();
+    else tellApp({ type: "disconnect" });
   }, [token]);
 
   if (token) return <Grow key={token} token={token} onLeave={leave} />;
@@ -101,6 +104,17 @@ function Grow({ token, onLeave }: { token: string; onLeave: (rejected: boolean) 
     };
   }, [refresh]);
 
+  const editable = settings && settings !== "view only" ? settings : null;
+  // After first-run setup, so the phone app asks for Health access once there is a tree to grow.
+  const ready = editable !== null;
+  useEffect(() => {
+    if (ready) tellApp({ type: "connect", token });
+  }, [ready, token]);
+  const health = useHealthStatus();
+  useEffect(() => {
+    if (health?.state === "ok") refresh();
+  }, [health, refresh]);
+
   // Braces matter: newer browsers return a promise here, which React would try to call.
   useEffect(() => {
     scrollTo(0, 0);
@@ -112,7 +126,6 @@ function Grow({ token, onLeave }: { token: string; onLeave: (rejected: boolean) 
     return () => clearTimeout(timer);
   }, [news]);
 
-  const editable = settings && settings !== "view only" ? settings : null;
   const open = (next: typeof screen) => {
     setNews(null);
     if (next === "forest" || next === "tree") setHome(next);
@@ -151,6 +164,7 @@ function Grow({ token, onLeave }: { token: string; onLeave: (rejected: boolean) 
   }
   if (screen === "days" && editable) return <RecentDays api={api} settings={editable} onChanged={refresh} onBack={back} />;
   if (screen === "widget") return <Page title="Widget and watch" onBack={back}><ReadToken /></Page>;
+  if (screen === "health") return <Page title={healthSource() ?? "Health"} onBack={back}><HealthPage /></Page>;
   if (screen === "people") return <Page title="People" onBack={back}><People api={api} /></Page>;
   if (screen === "device") return <Page title="This device" onBack={back}><Disconnect onLeave={() => onLeave(false)} /></Page>;
   if (!snapshot) return <main className="message" role="status">{problem ?? "Loading your tree"}</main>;

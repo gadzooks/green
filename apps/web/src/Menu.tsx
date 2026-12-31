@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { Client } from "./api.ts";
+import { healthSource } from "./native.ts";
 import { loadReadToken } from "./storage.ts";
 
-export type Place = "look" | "goals" | "widget" | "people" | "device";
+export type Place = "look" | "goals" | "health" | "widget" | "people" | "device";
 
 interface Props {
   api: Client;
@@ -22,6 +23,7 @@ export function Menu({ api, editable, onOpen }: Props) {
   const planks: [Place, string, string, boolean][] = [
     ["look", "My tree", "Kind, season and a peek ahead", true],
     ["goals", "Goals", "Workouts, weight, units and timezone", editable],
+    ["health", healthSource() ?? "Health", "Workouts, steps, water, food and weight", editable && healthSource() !== null],
     ["widget", "Widget and watch", "Copy the token they need", editable && loadReadToken() !== null],
     ["people", "People", "Invite someone to grow their own", editable && owner],
     ["device", "This device", "Disconnect from your tree", true],

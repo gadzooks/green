@@ -221,9 +221,21 @@ describe("health ingest", () => {
     expect(history.body.days[0]).toMatchObject({ kcal: 2000, calories: "in range" });
   });
 
+  it("syncs weigh-ins, but never over one typed in", async () => {
+    const day = "2026-12-26";
+    const saved = async () => (await rows("weights")).map(({ kg, source }) => [kg, source]);
+    await ingest({ weights: [{ date: day, kg: "80.5" }] });
+    await ingest({ weights: [{ date: day, kg: 80 }] });
+    expect(await saved()).toEqual([[80, "health"]]);
+    await call("PUT", `/weight/${day}`, OWNER, { kg: 79 });
+    expect((await ingest({ weights: [{ date: day, kg: 85 }] })).body).toMatchObject({ weights: 1 });
+    expect(await saved()).toEqual([[79, "manual"]]);
+    expect(await ingest({ weights: [{ date: day, kg: 5 }] })).toMatchObject({ status: 400, body: { error: expect.stringContaining("weights[0].kg") } });
+  });
+
   it("treats missing or zero calories as not logged, and accepts empty requests", async () => {
     const calories = [0, "0", "", null, undefined].map((kcal) => ({ date: "2026-12-26", kcal }));
-    expect((await ingest({ calories })).body).toEqual({ calories: 0, workouts: 0, water: 0, steps: 0 });
+    expect((await ingest({ calories })).body).toEqual({ calories: 0, workouts: 0, weights: 0, water: 0, steps: 0 });
     expect((await ingest({})).status).toBe(200);
   });
 
