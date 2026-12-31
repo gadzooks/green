@@ -8,6 +8,8 @@ Decided 2026-12-30. **Owner** marks a decision the owner asked for. The rest wer
 
 A healthy habit grows a tree from a seed into a giant. The app should make someone want to see what happens next, and never make them feel bad for resting.
 
+**The underlying theme: the app invites people to do healthy things. (Owner)** Every feature should make the next healthy thing look inviting.
+
 Four principles settle most questions:
 
 1. **Reward, don't punish.** Missed days cost nothing and are never mentioned.
@@ -59,6 +61,9 @@ Growth and leaves are separate on purpose. A hard week for one shouldn't undo th
 
 - **Animals:** each stage brings a visitor: butterflies, a rabbit, a songbird, a squirrel, a baby deer, then an owl. **(Owner asked for animals)** They never leave or look sad. In an early prototype they left when health dropped. In the app that could mean losing a deer for gaining a pound, so it was removed.
 - **A clearing that fills up:** nearly every workout up to the sapling adds something around the tree: a path, a birdhouse, a pond, a campfire, fairy lights. **(Owner asked for more pull in the first weeks)** Stages alone come at workouts 2, 6 and 14, which left most early workouts with nothing to show. The two that glow at night come early, because they change the scene most.
+- **A first gift within a minute:** a newcomer unwraps a watering can right after choosing a tree, before any workout. Until then the first reward was a whole workout away.
+- **Discoveries after the sapling:** a door in the trunk, a kite, a window with someone home, up to a cloud shaped like a whale. They come every one to two weeks at three workouts a week, and live in the tree and the sky, so the clearing doesn't get more crowded.
+- **Small guests:** half a day's water or steps brings a ladybug, snail, dragonfly or hedgehog for the day. Half, so it arrives while the day is still going. It stays if you also work out, and it is only ever for today, so there is no collection to fall behind on.
 - **A surprise to look forward to:** a wrapped present says how many workouts until something new arrives, but never what. **(Owner)** An early version showed an outline of the next gift, which gave it away. My tree previews the tree at any size, but not the gifts or animals still to come.
 - **Welcome back:** after a week without workouts, the next one brings your animals walking up to greet you. The time after a lapse is when people most often give up.
 - **The real time of day:** pink morning, clear midday, golden afternoon, red evening, and night with stars and fireflies. **(Owner)**
@@ -123,7 +128,7 @@ The data matters more than the pictures. **(Owner)**
 
 - Smooth animation, battery use, the flick and sharing a clip on a real iPhone. So far they have only been tried in a desktop browser at phone size.
 - Whether the full clearing feels cozy or crowded on a small phone.
-- What keeps people going between the sapling (14 workouts) and the full tree (80), when gifts stop and only three animals are left to come.
+- Whether the discoveries between the sapling (14 workouts) and the full tree (80) come often enough.
 - Whether one surprise in six days feels rare enough.
 - Whether a week is the right wait before "welcome back".
 

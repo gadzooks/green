@@ -5,11 +5,17 @@ export const CONFIG = {
   /**
    * Something new for the clearing with nearly every early workout, because stages alone leave long
    * gaps in the first weeks. The ones that glow come early. Workouts that reach a stage bring an animal instead.
+   * The one at 0 welcomes a newcomer before any workout. After the sapling they come about every other week,
+   * and live in the tree and the sky, because the ground is full.
    */
   gifts: [
+    { at: 0, name: "wateringCan" },
     { at: 1, name: "stones" }, { at: 3, name: "campfire" }, { at: 4, name: "birdhouse" }, { at: 5, name: "lights" },
     { at: 7, name: "sunflowers" }, { at: 8, name: "pond" }, { at: 9, name: "bench" }, { at: 10, name: "birdbath" },
     { at: 11, name: "picnic" }, { at: 12, name: "beehive" }, { at: 13, name: "tent" },
+    { at: 17, name: "door" }, { at: 20, name: "kite" }, { at: 24, name: "mushrooms" },
+    { at: 32, name: "window" }, { at: 38, name: "balloon" }, { at: 44, name: "boat" },
+    { at: 56, name: "bunting" }, { at: 62, name: "cat" }, { at: 68, name: "windmill" }, { at: 74, name: "whale" },
   ],
   /** Weeks shown on the vine. */
   vineWeeks: 8,
@@ -26,6 +32,8 @@ export const CONFIG = {
   restDays: 7,
   /** One day in this many brings a surprise to the forest. */
   surpriseEvery: 6,
+  /** This share of a day's water or steps brings a small guest, well before the full target. */
+  guestShare: 0.5,
   weight: {
     /** Leaf health at the starting weight, and with no weight or goal to go on. */
     startHealth: 75,

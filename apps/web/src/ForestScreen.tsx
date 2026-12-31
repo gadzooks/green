@@ -1,16 +1,17 @@
 import { drawForest, forestSpots, type Place as Standing, sceneOf, leavesFor, sizeFor, stageName, type StandingTree } from "@grow/art";
-import { CONFIG, conditionFor, type Forest, type ForestTree, type Progress, type Season, type SettingsVersion, type Surprise, type TreeKind } from "@grow/engine";
+import { CONFIG, conditionFor, type Forest, type ForestTree, type Guest, type Progress, type Season, type SettingsVersion, type Surprise, type TreeKind } from "@grow/engine";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { age } from "./age.ts";
 import type { Client } from "./api.ts";
-import { newestGift } from "./gifts.ts";
+import { newestGift, NOTHING_YET } from "./gifts.ts";
 import { calm, Living, useLight } from "./Living.tsx";
 import { air, BURST_MS, type Burst, burst as drawBurst, dusk, surprise as drawSurprise } from "./effects.ts";
 import { type Logged, LogButtons } from "./LogButtons.tsx";
 import { Menu, type Place } from "./Menu.tsx";
-import { NextUp } from "./NextUp.tsx";
+import { NextUp, WelcomeGift } from "./NextUp.tsx";
 import type { Snapshot } from "./storage.ts";
-import { companion } from "./wildlife.ts";
+import { useArrival } from "./TreeCanvas.tsx";
+import { companion, guestBeside } from "./wildlife.ts";
 import { Vine } from "./Vine.tsx";
 import { nextStep, RESTING } from "./words.ts";
 
@@ -36,13 +37,15 @@ interface Props {
   news: string | null;
   burst: Burst | null;
   surprise: Surprise | null;
+  /** Undefined once a newcomer has opened their first gift. */
+  onUnwrap: (() => void) | undefined;
   onLogged: (what: Logged) => void;
   onChanged: () => void;
   onOpen: (screen: Place | "tree") => void;
 }
 
 /** The first screen: everyone's trees, or just yours until you join the family forest. */
-export function ForestScreen({ api, snapshot, settings, forest, progress, problem, news, burst, surprise, onLogged, onChanged, onOpen }: Props) {
+export function ForestScreen({ api, snapshot, settings, forest, progress, problem, news, burst, surprise, onUnwrap, onLogged, onChanged, onOpen }: Props) {
   const [editing, setEditing] = useState(false);
   // Your own tree is always the latest one, with its real leaves.
   const { stage, growth, health } = snapshot.tree;
@@ -54,7 +57,7 @@ export function ForestScreen({ api, snapshot, settings, forest, progress, proble
   return (
     <main className="home">
       <section className="stage" aria-label="Forest">
-        <Grove trees={trees} scene={{ tree, season }} burst={burst} surprise={surprise} welcome={progress?.welcomeBack ?? false} onOpen={() => onOpen("tree")} />
+        <Grove trees={trees} scene={{ tree, season }} burst={burst} surprise={surprise} guest={progress?.guest ?? null} wrapped={onUnwrap !== undefined} welcome={progress?.welcomeBack ?? false} onOpen={() => onOpen("tree")} />
         <Menu api={api} editable={settings !== null} onOpen={onOpen} />
         <p className="news" role="status">{news}</p>
       </section>
@@ -65,7 +68,7 @@ export function ForestScreen({ api, snapshot, settings, forest, progress, proble
         </header>
         {problem && <p className="problem" role="status">{problem}. Showing your tree from {age(snapshot.fetchedAt, Date.now())}.</p>}
         {settings && <LogButtons api={api} settings={settings} daily={progress?.daily ?? null} onSaved={onLogged} />}
-        <NextUp growth={growth} />
+        {onUnwrap ? <WelcomeGift onOpen={onUnwrap} /> : <NextUp growth={growth} />}
         {progress && <div className="measures"><Vine {...progress} /></div>}
         <ul className="days">
           {trees.map((t) => (
@@ -134,18 +137,22 @@ function SharingForm({ api, forest, onClose }: { api: Client; forest: Forest; on
 }
 
 /** Everyone's trees in one landscape. It scrolls sideways when the family outgrows the screen. */
-function Grove({ trees, scene: { tree, season }, burst, surprise, welcome, onOpen }: {
+function Grove({ trees, scene: { tree, season }, burst, surprise, guest, wrapped, welcome, onOpen }: {
   trees: ForestTree[];
   /** Your own tree sets the scenery. */
   scene: { tree: TreeKind; season: Season };
   burst: Burst | null;
   surprise: Surprise | null;
+  guest: Guest | null;
+  /** The welcome gift hasn't been opened yet. */
+  wrapped: boolean;
   /** Your animal walks up again, because you have been away. */
   welcome: boolean;
   onOpen: () => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const light = useLight();
+  const guestIn = useArrival(guest);
   const places = useRef<Placed[]>([]);
   // Compared as text, so an unchanged refresh doesn't draw everything again.
   const drawn = JSON.stringify(trees.map((t) => ({ tree: t.tree, growth: sizeFor(t.growth), health: leavesFor(t.health ?? PRIVATE_HEALTH), planted: t.planted })));
@@ -216,8 +223,9 @@ function Grove({ trees, scene: { tree, season }, burst, surprise, welcome, onOpe
             const known = arrived.current.get(key) ?? (arrived.current.size < trees.length && !(one.you && welcome) ? 1 : 0);
             const share = Math.min(1, known + (calm() ? 1 : dt / ARRIVE_S));
             arrived.current.set(key, share);
-            if (one.you) newestGift(c, place, one.growth, 1 / place.scale, t, light);
+            if (one.you) newestGift(c, place, wrapped ? NOTHING_YET : one.growth, 1 / place.scale, t, light);
             companion(c, place, one.stage, share, 1 / place.scale, t + i * 3.7);
+            if (one.you && guest) guestBeside(c, place, guest, guestIn(dt), 1 / place.scale, t);
           });
           dusk(c, w, h, light);
           air(c, w, h, t, sceneOf(tree, season), light);

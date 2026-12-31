@@ -1,5 +1,6 @@
 /** The animals. Each is drawn 1 unit tall, feet at 0,0, facing right. From the owner's prototype. */
 import type { Drawn, Place } from "@grow/art";
+import type { Guest } from "@grow/engine";
 
 type Ctx = CanvasRenderingContext2D;
 type Animal = keyof typeof ART;
@@ -17,8 +18,31 @@ const shape = (c: Ctx, f: string, d: string) => { c.fillStyle = f; c.fill(new Pa
 const line = (c: Ctx, f: string, w: number, d: string) => { c.strokeStyle = f; c.lineWidth = w; c.lineCap = c.lineJoin = 'round'; c.stroke(new Path2D(d)); };
 const eye = (c: Ctx, x: number, y: number, r: number, open = 1) => { c.save(); c.translate(x, y); c.scale(1, Math.max(.12, open)); el(c, 0, 0, r, r, 0, '#1d1210'); if (open > .5) el(c, r * .3, -r * .35, r * .34, r * .34, 0, '#fff'); c.restore(); };
 const blink = (t: number, k: number) => (t + k) % 4.3 < .14 ? 0 : 1;
+export const GUEST_NAMES: Record<Guest, string> = { ladybug: "a ladybug", snail: "a snail", dragonfly: "a dragonfly", hedgehog: "a hedgehog" };
 /* each drawn 1 unit tall, feet at 0,0, facing right */
 const ART = {
+  ladybug(c: Ctx, t: number) {
+    const s = sin(t * 14) * .04; for (const x of [-.3, 0, .28]) line(c, '#1d1210', .06, `M${x} -.2L${x - .06 + s} 0`);
+    el(c, .52, -.36, .2, .2, 0, '#1d1210'); el(c, .6, -.44, .05, .05, 0, '#fff'); line(c, '#1d1210', .035, 'M.6 -.52Q.64 -.72 .76 -.74M.5 -.55Q.5 -.74 .6 -.82');
+    shape(c, '#d9322b', 'M-.56 -.14C-.56 -.92 .46 -.92 .46 -.14Z'); shape(c, '#f0665a', 'M-.4 -.44C-.3 -.72 -.02 -.76 .1 -.7C-.1 -.64 -.28 -.56 -.4 -.44Z'); line(c, '#1d1210', .035, 'M-.05 -.72V-.14');
+    for (const [x, y, r] of [[-.34, -.32, .09], [-.2, -.56, .07], [.14, -.54, .08], [.24, -.28, .09]] as const) el(c, x, y, r, r, 0, '#1d1210');
+  },
+  snail(c: Ctx, t: number) {
+    const s = sin(t * 1.6) * .05; shape(c, '#d8b48a', `M${-.78 - s} 0C-.6 -.14 -.2 -.18 .3 -.16C.44 -.2 .42 -.5 .56 -.56C.76 -.6 .84 -.42 .74 -.26C.68 -.12 .62 0 .5 0Z`);
+    line(c, '#d8b48a', .05, `M.6 -.52L${.58 + s} -.84M.7 -.5L${.8 + s} -.8`); el(c, .58 + s, -.86, .045, .045, 0, '#1d1210'); el(c, .8 + s, -.82, .045, .045, 0, '#1d1210');
+    el(c, -.12, -.46, .4, .4, 0, '#a85f3a'); el(c, -.14, -.48, .31, .31, 0, '#c98450'); line(c, '#7a3f24', .055, 'M.2 -.44C.18 -.14 -.4 -.16 -.4 -.5C-.38 -.76 .02 -.74 .02 -.5C0 -.34 -.24 -.36 -.22 -.52');
+  },
+  dragonfly(c: Ctx, t: number) {
+    const f = .55 + .45 * abs(sin(t * 24)); for (const [r, l] of [[-.5, .82], [-.15, .7]] as const) for (const s of [-1, 1]) { c.save(); c.translate(.12, -.5); c.scale(1, s * f); c.rotate(r - .9); el(c, 0, -l * .55, .12, l * .5, 0, 'rgba(214,240,255,.72)'); c.restore(); }
+    line(c, '#2c8f9c', .09, 'M.1 -.5L-.85 -.42'); line(c, '#7fd6d8', .035, 'M.05 -.52L-.8 -.44'); el(c, .16, -.5, .17, .11, 0, '#1f6f7c'); el(c, .36, -.5, .11, .11, 0, '#2c8f9c'); el(c, .41, -.54, .05, .06, 0, '#14313a');
+  },
+  hedgehog(c: Ctx, t: number) {
+    const n = sin(t * 7) * (sin(t * .8) > .3 ? .02 : 0); line(c, '#5a3f30', .09, 'M-.35 -.12V-.02M-.1 -.1V-.02M.25 -.1V-.02');
+    shape(c, '#e8cba4', `M.1 -.12C.1 -.5 .4 -.6 .56 -.4L${.86 + n} -.24C${.84 + n} -.14 .5 -.06 .1 -.06Z`);
+    shape(c, '#6b4b38', 'M-.72 -.12L-.86 -.28L-.72 -.3L-.82 -.5L-.64 -.48L-.66 -.7L-.48 -.64L-.44 -.86L-.28 -.76L-.18 -.96L-.06 -.8L.08 -.92L.14 -.74L.32 -.78L.32 -.6L.46 -.56C.3 -.46 .22 -.3 .24 -.08L-.6 -.06Z');
+    for (const [x, y] of [[-.55, -.3], [-.4, -.5], [-.2, -.62], [.02, -.6], [-.3, -.28], [-.08, -.38], [.12, -.44]] as const) line(c, '#b08c6c', .03, `M${x} ${y}l-.06 -.12`);
+    el(c, .38, -.5, .08, .09, 0, '#c9a27c'); el(c, .88 + n, -.22, .045, .04, 0, '#1d1210'); eye(c, .56, -.32, .04, blink(t, 1));
+  },
   fox(c: Ctx, t: number, walk = 0) {
     const a = '#d9682b', d = '#8f3a1a', w = '#fdeedb', s = walk ? sin(t * 9) * .1 : 0;
     c.save(); c.translate(-.36, -.42); c.rotate(sin(t * 2) * .08); shape(c, a, 'M.06 -.06C-.16 -.2 -.44 -.16 -.62 .06C-.5 .2 -.2 .18 .06 .1Z'); shape(c, w, 'M-.42 -.06C-.52 -.03 -.58 .02 -.62 .06C-.55 .14 -.46 .15 -.38 .15C-.4 .08 -.38 0 -.42 -.06Z'); c.restore();
@@ -88,6 +112,27 @@ export function visitors(c: Ctx, W: number, H: number, I: Drawn, on: Arrivals, t
   a = p('fawn'); if (a) { const s = B * .46, x = cx + B * .98 + (1 - a) * W * .5, y = gy + H * .105 + abs(sin(t * 8)) * (a < 1 ? -B * .02 : 0), q = t % 13; shade(c, x, y, s * .42, a); put(c, 'fawn', x, y, s, true, a, t, a < 1 ? 0 : sm(6, 7.2, q) * (1 - sm(11, 12, q))); }
   a = p('rabbit'); if (a) { const s = B * .21, q = t % 9, hop = q < 1.8 ? q / 1.8 : 1, side = Math.floor(t / 9) % 2, from = side ? .16 : 0, to = side ? 0 : .16, x = cx - B * (.98 - from - (to - from) * hop) - (1 - a) * W * .4, j = (hop < 1 || a < 1) ? abs(sin(t * 7)) * B * .05 : 0; shade(c, x, gy + H * .112, s * .4, a); put(c, 'rabbit', x, gy + H * .11 - j, s, side === 1, a, t); }
   a = p('butterfly'); if (a) for (let i = 0; i < 3; i++) { const w = t * (.35 + i * .07) + i * 2.1, r = B * (.4 + .12 * i); put(c, 'butterfly', cx + Math.cos(w) * r + sin(t * 1.7 + i) * B * .07 + (1 - a) * W * .5 * (i % 2 ? 1 : -1), gy - B * (.3 + .13 * i) + sin(w * 2.3) * B * .16 + sin(t * 5 + i) * B * .02, B * .078, false, a, t, i); }
+}
+
+/** Today's guest near one large tree. `a` says how far it has arrived. */
+export function guest(c: Ctx, W: number, H: number, I: Drawn, name: Guest, a: number, t: number) {
+  const k = W / I.W, gy = I.gy * k, B = I.B * k, cx = W / 2, away = (1 - sm(0, 1, a)) * W * .4;
+  if (name === 'dragonfly') { const w = t * .5; put(c, name, cx - B * .5 + Math.cos(w) * B * .3 + away, gy - B * .35 + sin(w * 2.2) * B * .13, B * .15, sin(w) > 0, 1, t); return; }
+  if (name === 'ladybug') {
+    // Up the trunk and down again. A small trunk has no room, so it stays on the grass.
+    const q = (t % 24) / 24, up = 1 - abs(q * 2 - 1), m = I.trunk[Math.round(up * 5)]!, s = B * .085, turn = (q < .5 ? -1 : 1) * Math.PI / 2;
+    if (m.w * k < s * .5) { put(c, name, cx + B * .16 + away, gy + H * .04, s, false, 1, t); return; }
+    c.save(); c.translate(m.x * k - m.w * k * .2 + away, gy + (I.trunk[5]!.y * k - gy) * up); c.rotate(turn); c.scale(s, s); ART.ladybug(c, t); c.restore(); return;
+  }
+  const crawl = name === 'snail' ? sin(t * .04) * .12 : sin(t * .3) * .05, s = B * (name === 'snail' ? .13 : .19), x = cx + B * (.56 + crawl) + away, y = gy + H * .142;
+  shade(c, x, y, s * .8, 1); put(c, name, x, y, s, Math.cos(t * (name === 'snail' ? .04 : .3)) < 0, 1, t);
+}
+
+/** Today's guest beside your own tree in the forest. */
+export function guestBeside(c: Ctx, place: Place, name: Guest, a: number, k: number, t: number) {
+  const [x, y, B] = [place.x * k, place.y * k, place.B * k], away = (1 - sm(0, 1, a)) * B * 1.6, s = B * { ladybug: .13, snail: .17, dragonfly: .2, hedgehog: .24 }[name];
+  if (name === 'dragonfly') put(c, name, x - B * .3 + Math.cos(t * .5) * B * .2 + away, y - B * .4 + sin(t * 1.1) * B * .08, s, sin(t * .5) > 0, 1, t);
+  else { shade(c, x + B * .1 + away, y + B * .14, s * .7, 1); put(c, name, x + B * .1 + away, y + B * .14, s, false, 1, t); }
 }
 
 /** The newest visitor keeps each tree in the forest company. */

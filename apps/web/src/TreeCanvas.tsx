@@ -1,10 +1,10 @@
 import { AT, draw, type Drawn, lightAt, sceneOf } from "@grow/art";
-import { type Season, stageFor, type Surprise, type TreeKind } from "@grow/engine";
+import { type Guest, type Season, stageFor, type Surprise, type TreeKind } from "@grow/engine";
 import { useEffect, useMemo, useRef } from "react";
 import { clearing, unwrapped } from "./gifts.ts";
 import { calm, Living, useLight } from "./Living.tsx";
 import { air, BURST_MS, burst as drawBurst, type Burst, dusk, lantern, type Point, surprise as drawSurprise } from "./effects.ts";
-import { type Arrivals, VISITORS, visitors, visitorsAt } from "./wildlife.ts";
+import { type Arrivals, guest as drawGuest, VISITORS, visitors, visitorsAt } from "./wildlife.ts";
 
 interface Look {
   tree: TreeKind;
@@ -24,6 +24,8 @@ interface Props extends Look {
   hour?: number;
   burst?: Burst | null;
   surprise?: Surprise | null;
+  /** Today's small visitor. */
+  guest?: Guest | null;
   /** Everyone walks up again, to greet someone who has been away. */
   welcome?: boolean;
   /** Fractions of the picture. */
@@ -35,7 +37,7 @@ interface Props extends Look {
 const stageAt = (growth: number) => Math.max(0, AT.findLastIndex((min) => growth >= min - 1e-6));
 
 /** The living picture. It animates from whatever it showed last to the new growth and health. */
-export function TreeCanvas({ tree, season, growth, health, label, duration, workouts, hour, burst, surprise, welcome, lanterns, onSpots }: Props) {
+export function TreeCanvas({ tree, season, growth, health, label, duration, workouts, hour, burst, surprise, guest, welcome, lanterns, onSpots }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const shown = useRef({ growth, health });
   const look = useRef<Look>({ tree, season, growth, health });
@@ -44,6 +46,7 @@ export function TreeCanvas({ tree, season, growth, health, label, duration, work
   const light = useMemo(() => (hour === undefined ? real : lightAt(hour)), [hour, real]);
   const drawn = useRef<Drawn | null>(null);
   const arrivals = useRef<Arrivals>(settled(stageFor(workouts)));
+  const guestIn = useArrival(guest);
   const open = useRef(unwrapped(workouts));
   const report = useRef(onSpots);
   report.current = onSpots;
@@ -111,6 +114,7 @@ export function TreeCanvas({ tree, season, growth, health, label, duration, work
         gifts(false);
         arrive(arrivals.current, Math.min(stageAt(shown.current.growth), stageFor(workouts)), dt);
         visitors(c, w, h, info, arrivals.current, t);
+        if (guest) drawGuest(c, w, h, info, guest, guestIn(dt), t);
         dusk(c, w, h, light);
         gifts(true);
         lanterns?.forEach((at, i) => lantern(c, { x: at.x * w, y: at.y * h }, t, i, light));
@@ -128,6 +132,14 @@ const ARRIVE_S = 1.6;
 export function arrive(on: Arrivals, stage: number, dt: number) {
   for (const name of visitorsAt(stage)) on[name] = Math.min(1, (on[name] ?? 0) + (calm() ? 1 : dt / ARRIVE_S));
   for (const name of VISITORS.slice(stage)) delete on[name];
+}
+/** How far today's guest has come. One who was here before the picture opened is already in place. */
+export function useArrival(guest: Guest | null | undefined): (dt: number) => number {
+  const arrival = useRef({ guest, share: 1 });
+  return (dt) => {
+    if (arrival.current.guest !== guest) arrival.current = { guest, share: 0 };
+    return (arrival.current.share = Math.min(1, arrival.current.share + (calm() ? 1 : dt / ARRIVE_S)));
+  };
 }
 export const settled = (stage: number): Arrivals => Object.fromEntries(visitorsAt(stage).map((name) => [name, 1]));
 

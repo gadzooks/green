@@ -81,6 +81,7 @@ describe("encouragement", () => {
     expect(newsFrom(tree({ stage: 5 }), tree({ stage: 6 }))).toBe("Your tree is now General Sherman! An owl moved in.");
     expect(newsFrom(tree(), tree({ growth: 2, next: 6 }))).toBe("Your tree grew. 4 more workouts to become a sprout.");
     expect(newsFrom(tree({ growth: 2 }), tree({ growth: 3 }))).toBe("A campfire for your clearing!");
+    expect(newsFrom(tree({ growth: 16 }), tree({ growth: 17 }))).toBe("A tiny door in the trunk just appeared!");
     expect(vineSummary(0, 0)).toBe("Your first leaf is one workout away");
     expect(vineSummary(6, 1)).toBe("6 weeks growing, 1 workout this month");
     expect(vineSummary(6, 0)).toBe("6 weeks growing");
@@ -199,6 +200,16 @@ describe("admin mode", () => {
       sandbox.addOne();
       expect(sandbox.growth()).toBe(count);
     }
+  });
+
+  it("brings a guest for a day of water, and none the next morning", async () => {
+    const sandbox = createSandbox();
+    const guest = async () => (await data(sandbox.api.progress())).progress!.guest;
+    expect(await guest()).toBeNull();
+    sandbox.drink();
+    expect(await guest()).not.toBeNull();
+    sandbox.pass(1);
+    expect(await guest()).toBeNull();
   });
 
   it("lets time pass, rests the tree and welcomes you back", async () => {
