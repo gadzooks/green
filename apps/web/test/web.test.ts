@@ -177,7 +177,7 @@ describe("admin mode", () => {
     const fetch = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("offline"));
     const { api } = createSandbox();
     await Promise.all([api.tree(), api.me(), api.settings(), api.progress(), api.forest(), api.people(), api.history("2000-01-01", "2100-01-01"),
-      api.addWorkout({ start: new Date().toISOString(), minutes: 30, type: "Run" }), api.setWeight("2026-01-01", 80), api.setCalories("2026-01-01", 2000)]);
+      api.addWorkout({ start: new Date().toISOString(), minutes: 30, type: "Run" }), api.setWeight("2026-01-01", 80), api.setCalories("2026-01-01", 2000), api.deleteMe(), api.removePerson({ id: 2, name: "Maya" })]);
     expect(fetch).not.toHaveBeenCalled();
     fetch.mockRestore();
   });

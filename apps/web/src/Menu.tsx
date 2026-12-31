@@ -29,7 +29,7 @@ export function Menu({ api, editable, onOpen }: Props) {
     ["widget", "Widget and watch", "Copy the token they need", editable && real && loadReadToken() !== null],
     ["people", "People", "Invite someone to grow their own", editable && owner],
     ["admin", "Admin mode", "Try everything with made-up data", editable && owner],
-    ["device", "This device", "Disconnect from your tree", real],
+    ["device", "Privacy and data", "Disconnect this device or delete your data", real],
   ];
 
   return (

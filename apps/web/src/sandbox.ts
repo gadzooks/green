@@ -126,6 +126,9 @@ export function createSandbox() {
       return ok(undefined);
     },
     people: () => ok({ people: [] }),
+    removePerson: () => failed("There is nobody to remove in admin mode"),
+    // Its screen is hidden too, so nobody can think they are deleting pretend data.
+    deleteMe: () => failed("Nothing can be deleted in admin mode"),
     invite: () => failed("There is nobody to invite in admin mode"),
   };
 

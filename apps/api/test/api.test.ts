@@ -408,6 +408,60 @@ describe("people", () => {
     expect((await call("POST", "/invites", OWNER, { personId: 1 })).status).toBe(400);
   });
 
+  describe("deleting", () => {
+    /** Every row in the database, by table. */
+    async function dump() {
+      const { results } = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT GLOB '_*' AND name NOT GLOB 'sqlite_*' AND name != 'd1_migrations'").all<{ name: string }>();
+      const rows = await Promise.all(results.map(async ({ name }) => [name, (await env.DB.prepare(`SELECT * FROM "${name}"`).all()).results] as const));
+      return Object.fromEntries(rows);
+    }
+    /** Someone with at least one row in every table. */
+    async function fill(name: string, id: number) {
+      const tokens = await join(name);
+      await call("PUT", "/settings", tokens.writeToken, SETTINGS);
+      await call("POST", "/workouts", tokens.writeToken, { start: new Date().toISOString(), minutes: 30 });
+      await call("PUT", `/calories/${today()}`, tokens.writeToken, { kcal: 2000 });
+      await call("PUT", `/weight/${today()}`, tokens.writeToken, { kg: 80 });
+      await call("PUT", `/daily/water/${today()}`, tokens.writeToken, { amount: 900 });
+      await env.DB.prepare("INSERT INTO plantings VALUES (?, ?, 'oak')").bind(id, today()).run();
+      await call("POST", "/invites", OWNER, { personId: id });
+      return tokens;
+    }
+
+    it("leaves no trace of someone, and nobody else loses anything", async () => {
+      await fill("Kim", 2);
+      const before = await dump();
+      const sam = await fill("Sam", 3);
+      const full = await dump();
+      for (const [table, rows] of Object.entries(full)) expect(rows.length, table).toBeGreaterThan(before[table]!.length);
+      expect((await call("DELETE", "/me", sam.writeToken)).status).toBe(204);
+      const after = await dump();
+      expect(JSON.stringify(after)).not.toContain("Sam");
+      // Kim's spent invite goes too. The unused one stays.
+      expect({ ...after, invites: [] }).toEqual({ ...before, invites: [] });
+      expect(after.invites).toEqual(before.invites!.filter((invite) => invite.used_at === null));
+      expect((await call("GET", "/tree", sam.readToken)).status).toBe(401);
+      expect((await call("GET", "/tree", sam.writeToken)).status).toBe(401);
+    });
+
+    it("needs the write token, and never deletes the owner", async () => {
+      const sam = await join("Sam");
+      expect((await call("DELETE", "/me", sam.readToken)).status).toBe(403);
+      expect((await call("DELETE", "/me", OWNER)).status).toBe(403);
+      expect((await call("DELETE", "/people/1", OWNER, { name: "Owner" })).status).toBe(400);
+      expect((await call("GET", "/me", OWNER)).status).toBe(200);
+    });
+
+    it("lets only the owner remove someone else, by id and name", async () => {
+      const [sam] = [await join("Sam"), await join("Kim")];
+      expect((await call("DELETE", "/people/3", sam.writeToken, { name: "Kim" })).status).toBe(403);
+      expect((await call("DELETE", "/people/3", OWNER, { name: "Sam" })).status).toBe(404);
+      expect((await call("GET", "/people", OWNER)).body.people).toHaveLength(2);
+      expect((await call("DELETE", "/people/3", OWNER, { name: "Kim" })).status).toBe(204);
+      expect((await call("GET", "/people", OWNER)).body).toEqual({ people: [{ id: 2, name: "Sam" }] });
+    });
+  });
+
   it("stores no usable tokens or codes", async () => {
     const { body } = await call("POST", "/invites", OWNER, { name: "Sam" });
     const tokens = (await call("POST", "/join", undefined, { code: body.code })).body;

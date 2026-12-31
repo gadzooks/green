@@ -14,7 +14,7 @@ import { People } from "./People.tsx";
 import { RecentDays } from "./RecentDays.tsx";
 import { createSandbox, type Sandbox } from "./sandbox.ts";
 import { SettingsScreen } from "./SettingsScreen.tsx";
-import { Disconnect, Page, ReadToken } from "./SmallScreens.tsx";
+import { DeleteMe, Disconnect, Page, ReadToken } from "./SmallScreens.tsx";
 import { keepStorage, loadForestCopy, loadSnapshot, loadToken, saveForestCopy, saveSnapshot, saveTokens, setTesting, signOut } from "./storage.ts";
 import { TreeScreen } from "./TreeScreen.tsx";
 import { newsFrom } from "./words.ts";
@@ -47,7 +47,7 @@ export function App() {
   if (token && sandbox) {
     return (
       <>
-        <Grow key="admin" token={token} sandbox={sandbox} onLeave={leave} />
+        <Grow key="admin" token={token} sandbox={sandbox} onLeave={() => admin(false)} />
         <AdminPanel sandbox={sandbox} onLeave={() => admin(false)} />
       </>
     );
@@ -208,7 +208,13 @@ function Grow({ token, sandbox, onLeave, onAdmin }: {
   if (screen === "widget") return <Page title="Widget and watch" onBack={back}><ReadToken /></Page>;
   if (screen === "health") return <Page title={healthSource() ?? "Health"} onBack={back}><HealthPage /></Page>;
   if (screen === "people") return <Page title="People" onBack={back}><People api={api} /></Page>;
-  if (screen === "device") return <Page title="This device" onBack={back}><Disconnect onLeave={() => onLeave(false)} /></Page>;
+  if (screen === "device") return (
+    <Page title="Privacy and data" onBack={back}>
+      <p><a href="/privacy">Read the privacy policy</a></p>
+      <Disconnect onLeave={() => onLeave(false)} />
+      {settings !== "view only" && <DeleteMe api={api} onLeave={() => onLeave(false)} />}
+    </Page>
+  );
   if (!snapshot) return <main className="message" role="status">{problem ?? "Loading your tree"}</main>;
   if (screen === "look") {
     const { tree, season } = editable ?? snapshot.tree;

@@ -21,8 +21,6 @@ Saved 2026-12-30. Milestones are in `CLAUDE.md`. This is what's waiting, in sugg
 
 ## To build
 
-- [ ] Add a privacy policy, before TestFlight review.
-- [ ] Let the owner remove a person, and let people delete their own data. Do this before inviting more than one or two people.
 - [ ] Stop a synced workout from coming back after it is deleted in FitGrove.
 - [ ] Let someone undo a planting made by mistake.
 - [ ] Add database checks to the older tables (dates, sources). They need rebuilding, so take a backup first.

@@ -105,7 +105,7 @@ export function Connect({ problem, onConnect }: Props) {
         </label>
         <p role="alert">{error}</p>
         <button disabled={busy}>Connect</button>
-        <p className="note">No code? Ask the person who runs this FitGrove to invite you. They run the server, so they could see what you log.</p>
+        <p className="note">No code? Ask the person who runs this FitGrove to invite you. They run the server, so they could see what you log. <a href="/privacy">Privacy policy</a></p>
       </form>
     </main>
   );
