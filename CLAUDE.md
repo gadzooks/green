@@ -23,6 +23,7 @@ When a choice is unclear, pick the one that makes someone more likely to want to
 3. **The server owns the tree.** Clients only draw what `/v1/tree` returns. No game rules in clients.
    **Progress is data, and a screen only draws it** (owner, 2026-12-30). `packages/engine` says which stage, animals and gifts someone has and what comes next, never how they look. The web app asks it, and never decides who has arrived.
 4. **Targets are settings, not constants.**
+5. **How it looks in the iPhone app comes before the website** (owner, 2026-12-31). Design and check every screen at iPhone sizes first (375x667 and 390x844), with room for the notch, the Home bar and a thumb. When a choice suits one and not the other, the iPhone app wins. The website must still work, but it can be plainer.
 
 Not in v1: social features beyond the family forest and its cheers, App Store or Connect IQ store release, food database, barcode scanning.
 

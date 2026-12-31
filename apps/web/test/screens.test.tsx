@@ -150,21 +150,24 @@ describe("the story on the landing page", () => {
   it("grows a tree from a seed by itself, then waits when paused", async () => {
     play();
     expect(screen.getByText("Seed, 0 workouts")).toBeTruthy();
-    await wait(1900);
+    await wait(2100);
     expect(screen.getByText("Sprout, 2 workouts")).toBeTruthy();
     fireEvent.click(button("Pause"));
     await wait(10_000);
     expect(screen.getByText("Sprout, 2 workouts")).toBeTruthy();
     fireEvent.click(button("Play"));
-    await wait(1900);
+    await wait(2100);
     expect(screen.getByText(/, 6 workouts$/)).toBeTruthy();
   });
 
-  it("goes from one kind of tree to the next, and from the forest to cheers and back to the start", async () => {
+  it("shows the other kinds fully grown, then the forest and cheers, and starts over", async () => {
     play();
-    fireEvent.click(button("Cypress"));
-    await wait(100);
-    expect(screen.getByText("Or a cypress")).toBeTruthy();
+    fireEvent.click(button("Kinds of tree"));
+    for (const kind of ["Giant sequoia", "Rainforest tree", "Cypress", "Banyan"]) {
+      expect(screen.getByText(`${kind}, fully grown`)).toBeTruthy();
+      await wait(2400);
+    }
+    expect(current()).toBe("Family forest");
     fireEvent.click(button("Family forest"));
     await wait(100);
     for (const name of ["You", "Maya", "Theo", "Priya"]) expect(screen.getByText(name)).toBeTruthy();
@@ -176,7 +179,7 @@ describe("the story on the landing page", () => {
     await wait(3000);
     expect(screen.getByText("Maya cheered for you")).toBeTruthy();
     await wait(3000);
-    expect(current()).toBe("Oak");
+    expect(current()).toBe("Growing");
   });
 
   it("rests while the page is hidden", async () => {
@@ -187,13 +190,13 @@ describe("the story on the landing page", () => {
     expect(screen.getByText("Seed, 0 workouts")).toBeTruthy();
     hidden.mockRestore();
     fireEvent(document, new Event("visibilitychange"));
-    await wait(1900);
+    await wait(2100);
     expect(screen.getByText("Sprout, 2 workouts")).toBeTruthy();
   });
 
   it("stands still for someone who wants less motion, with every part a tap away", () => {
     render(<Landing />);
-    expect(screen.getByText(/, 50 workouts$/)).toBeTruthy();
+    expect(screen.getByText("Ancient oak, 80 workouts")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^(Pause|Play)$/ })).toBeNull();
     fireEvent.click(button("Family forest"));
     expect(screen.getByText("Grow a forest together")).toBeTruthy();
@@ -373,12 +376,24 @@ describe("the demo", () => {
     await press("Stop");
     await press("Controls");
     await press("One more workout");
-    expect(button("Leave the demo")).toBeTruthy();
+    expect(button("Exit demo")).toBeTruthy();
     // Nothing here belongs to a real account.
     for (const name of [/^People/, /^Admin mode/, /^Privacy and data/, /^Widget and watch/, /^About FitGrove/]) expect(screen.queryByRole("button", { name, hidden: true })).toBeNull();
     expect(fetch).not.toHaveBeenCalled();
     expect(told).not.toHaveBeenCalled();
     expect(localStorage.length).toBe(0);
+  });
+
+  it("grows one tree, then shows every kind fully grown, and can start over", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    render(<Demo />);
+    await screen.findByText("4 trees growing");
+    fireEvent.click(button("Watch it grow"));
+    const end = () => screen.queryByText("5 trees growing");
+    for (let i = 0; i < 9 && !end(); i++) await act(async () => void (await vi.advanceTimersByTimeAsync(2600)));
+    expect(end()).toBeTruthy();
+    fireEvent.click(button("Watch it grow"));
+    expect(await screen.findByText("4 trees growing")).toBeTruthy();
   });
 
   it("leaves the saved tree of someone who is signed in alone", async () => {

@@ -1,6 +1,6 @@
 import { DAY_PARTS, type DayPart } from "@grow/art";
 import { CONFIG, type Season, SEASONS, type Surprise, TREE_KINDS, type TreeKind } from "@grow/engine";
-import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { setTestHour } from "./Living.tsx";
 import { MOST_FRIENDS, type Sandbox } from "./sandbox.ts";
 import { Slider } from "./Slider.tsx";
@@ -10,6 +10,8 @@ import { capital } from "./words.ts";
 /** Every reward, one at a time. */
 const STORY = [...CONFIG.gifts.map((gift) => gift.at), ...CONFIG.stages].filter((at, i, all) => all.indexOf(at) === i).sort((a, b) => a - b);
 const STORY_MS = 2600;
+/** For visitors: only the stages, so the end comes soon and most gifts stay a surprise. */
+const SHORT_STORY = CONFIG.stages;
 /** Short enough for all five to fit in one row. */
 const SHORT: Record<TreeKind, string> = { sequoia: "Sequoia", rainforest: "Rain", oak: "Oak", cypress: "Cypress", banyan: "Banyan" };
 
@@ -25,7 +27,7 @@ function Choice<T>({ label, options, value, onPick }: { label: string; options: 
 /** Drives the pretend account from below, while the real screens carry on above. */
 export function AdminPanel({ sandbox, demo = false, onLeave }: {
   sandbox: Sandbox;
-  /** For visitors: it starts closed, with the story one tap away. */
+  /** For visitors: it starts closed, with the story and the way out one tap away. The story ends with every kind of tree. */
   demo?: boolean;
   onLeave: () => void;
 }) {
@@ -34,6 +36,8 @@ export function AdminPanel({ sandbox, demo = false, onLeave }: {
   const [part, setPart] = useState<DayPart>();
   /** Where the story is, or null while it isn't playing. */
   const [chapter, setChapter] = useState<number | null>(null);
+  /** Who was here before the story put every kind of tree in their place. */
+  const friends = useRef(sandbox.friends());
   const growth = sandbox.growth();
   const health = sandbox.health();
 
@@ -41,12 +45,18 @@ export function AdminPanel({ sandbox, demo = false, onLeave }: {
     setTestHour(part && DAY_PARTS[part]);
     return () => setTestHour(undefined);
   }, [part]);
+  const chapters = demo ? SHORT_STORY : STORY;
   useEffect(() => {
     if (chapter === null) return;
-    sandbox.grow(STORY[chapter]!);
-    const timer = setTimeout(() => setChapter(chapter + 1 < STORY.length ? chapter + 1 : null), STORY_MS);
+    if (chapter === chapters.length) {
+      sandbox.setLineup(true);
+      return setChapter(null);
+    }
+    if (demo && chapter === 0 && sandbox.lineup()) sandbox.setFriends(friends.current);
+    sandbox.grow(chapters[chapter]!);
+    const timer = setTimeout(() => setChapter(demo || chapter + 1 < chapters.length ? chapter + 1 : null), STORY_MS);
     return () => clearTimeout(timer);
-  }, [chapter, sandbox]);
+  }, [chapter, chapters, sandbox, demo]);
   // Lets the page scroll clear of the bar.
   useEffect(() => {
     const kind = open ? "admin" : "admin-closed";
@@ -65,6 +75,7 @@ export function AdminPanel({ sandbox, demo = false, onLeave }: {
     <aside className="admin-panel" aria-label={name}>
       {open && (
         <div className="controls">
+          {demo && <p>Everything here is made up, and nothing is saved.</p>}
           <Slider label="Workouts" min={0} max={sandbox.most()} value={Math.min(growth, sandbox.most())} detail={String(growth)} onChange={(count) => act(() => sandbox.grow(count))()} />
           <Choice<TreeKind> label="Tree" value={sandbox.look().tree} onPick={(tree) => sandbox.setLook({ tree })} options={TREE_KINDS.map((kind) => [SHORT[kind], kind])} />
           <Choice<Season> label="Season" value={sandbox.look().season} onPick={(season) => sandbox.setLook({ season })} options={SEASONS.map((season) => [SEASON_NAMES[season], season])} />
@@ -95,11 +106,10 @@ export function AdminPanel({ sandbox, demo = false, onLeave }: {
             // Setup fills the screen.
             setOpen(false);
           })}>Start as a new person</button>)}
-          {demo && row(<button onClick={onLeave}>Leave the demo</button>)}
         </div>
       )}
       <div className="bar">
-        <span><strong>{name}</strong> Made-up data</span>
+        {demo ? <button className="secondary exit" onClick={onLeave}>Exit demo</button> : <span><strong>{name}</strong> Made-up data</span>}
         <button className="secondary" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Hide" : "Controls"}</button>
         {demo ? story : <button onClick={onLeave}>Leave</button>}
       </div>

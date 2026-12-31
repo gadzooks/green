@@ -1,5 +1,5 @@
-import { leavesFor, sizeFor, stageName } from "@grow/art";
-import { CONFIG, type ForestTree, stageFor, type TreeKind } from "@grow/engine";
+import { leavesFor, sizeFor, stageName, TREES } from "@grow/art";
+import { CONFIG, type ForestTree, stageFor, TREE_KINDS, type TreeKind } from "@grow/engine";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Burst } from "./effects.ts";
 import { Grove } from "./ForestScreen.tsx";
@@ -17,6 +17,14 @@ const GROW_MS = 1500;
 const REST_MS = 1400;
 const FULL = 100;
 
+interface Step {
+  /** How many workouts your tree has. */
+  workouts: number;
+  /** One tree on its own. Without it, the forest shows. */
+  tree?: TreeKind;
+  /** Who cheers. */
+  cheer?: string;
+}
 interface Chapter {
   /** For its button. */
   name: string;
@@ -25,22 +33,16 @@ interface Chapter {
   picture: string;
   /** How long each step stays. */
   ms: number;
-  /** One tree, growing from step to step. Without it, the forest shows. */
-  tree?: TreeKind;
-  /** How many workouts your tree has at each step. */
-  steps: number[];
-  /** Who cheers at each step. */
-  cheers?: string[];
+  steps: Step[];
 }
-const EVERY_STAGE = CONFIG.stages.slice(0, -1);
-const SOME_STAGES = EVERY_STAGE.filter((_, i) => i % 2 === 0 || i === EVERY_STAGE.length - 1);
+const GROWS: TreeKind = "oak";
+const GROWN = CONFIG.stages.at(-1)!;
 const FOREST_STEPS = [26, 38, 50];
 const CHAPTERS: Chapter[] = [
-  { name: "Oak", title: "Grow an oak", picture: "An oak growing from a seed in a meadow", ms: 1800, tree: "oak", steps: EVERY_STAGE },
-  { name: "Rainforest tree", title: "Or a rainforest tree", picture: "A rainforest tree growing from a seed by a river", ms: 1700, tree: "rainforest", steps: SOME_STAGES },
-  { name: "Cypress", title: "Or a cypress", picture: "A cypress growing from a seed above the sea", ms: 1700, tree: "cypress", steps: SOME_STAGES },
-  { name: "Family forest", title: "Grow a forest together", picture: "Four trees growing together, each with a family member's name", ms: 2300, steps: FOREST_STEPS },
-  { name: "Cheers", title: "They can cheer you on", picture: "Hearts rising around your tree in the family forest", ms: 3000, steps: [50, 50], cheers: ["Theo", "Maya"] },
+  { name: "Growing", title: "Watch an oak grow", picture: "An oak growing from a seed in a meadow", ms: 2000, steps: CONFIG.stages.map((workouts) => ({ tree: GROWS, workouts })) },
+  { name: "Kinds of tree", title: "Or choose another kind", picture: "Other kinds of tree, fully grown, each in its own landscape", ms: 2400, steps: TREE_KINDS.filter((kind) => kind !== GROWS).map((tree) => ({ tree, workouts: GROWN })) },
+  { name: "Family forest", title: "Grow a forest together", picture: "Four trees growing together, each with a family member's name", ms: 2300, steps: FOREST_STEPS.map((workouts) => ({ workouts })) },
+  { name: "Cheers", title: "They can cheer you on", picture: "Hearts rising around your tree in the family forest", ms: 3000, steps: ["Theo", "Maya"].map((cheer) => ({ workouts: FOREST_STEPS.at(-1)!, cheer })) },
 ];
 
 /** Your family at each step of the forest. The stage only decides which animals show, so it stops where the surprises start. */
@@ -54,18 +56,18 @@ const family = (yours: number): ForestTree[] => {
 
 const first = { chapter: 0, step: 0, run: 0 };
 
-/** What FitGrove does, playing by itself: trees grow from seeds, then stand together, then get a cheer. */
+/** What FitGrove does, playing by itself: a tree grows from a seed, the other kinds show how they end up, then a forest grows and gets cheers. */
 export function Story() {
   const [still] = useState(calm);
-  const [at, setAt] = useState(() => (still ? { ...first, step: EVERY_STAGE.length - 1 } : first));
+  const [at, setAt] = useState(() => (still ? { ...first, step: CONFIG.stages.length - 1 } : first));
   const [playing, setPlaying] = useState(!still);
   const box = useRef<HTMLDivElement>(null);
   const [seen, setSeen] = useState(true);
   const { chapter, step, run } = at;
-  const { name, title, picture, ms, tree, steps, cheers } = CHAPTERS[chapter]!;
-  const workouts = steps[step]!;
+  const { title, picture, ms, steps } = CHAPTERS[chapter]!;
+  const { workouts, tree, cheer } = steps[step]!;
   const last = step === steps.length - 1;
-  const stay = tree && last ? ms + REST_MS : ms;
+  const stay = tree === GROWS && last ? ms + REST_MS : ms;
 
   // It waits while nobody can see it.
   useEffect(() => {
@@ -93,17 +95,16 @@ export function Story() {
     setAt({ chapter: next, step: still ? CHAPTERS[next]!.steps.length - 1 : 0, run: run + 1 });
     setPlaying(!still);
   };
-  const cheer = cheers?.[step];
   const burst = useMemo<Burst | null>(() => (cheer ? { kind: "cheer", at: performance.now() } : null), [cheer, run]);
   const trees = useMemo(() => family(workouts), [workouts]);
-  const detail = tree ? `${stageName(tree, stageFor(workouts))}, ${plural(workouts, "workout")}`
+  const detail = tree && tree !== GROWS ? `${TREES[tree].name}, fully grown` : tree ? `${stageName(tree, stageFor(workouts))}, ${plural(workouts, "workout")}`
     : cheer ? `${cheer} cheered for you` : "Everyone has a tree of their own";
 
   return (
     <div className="story" ref={box}>
       <div className="stage">
         {tree ? (
-          <div className="view" key={`${name} ${run}`}>
+          <div className="view" key={`${tree} ${run}`}>
             <TreeCanvas tree={tree} season="home" growth={sizeFor(workouts, tree)} health={leavesFor(FULL)} workouts={Math.min(workouts, REVEALED)} duration={GROW_MS} hour={HOUR} label={picture} />
           </div>
         ) : (
