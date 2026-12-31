@@ -1,6 +1,6 @@
 import type { HealthStatus } from "./native.ts";
 import { stageName } from "@grow/art";
-import { CONFIG, type DailyProgress, ENDLESS_TREE, type Gift, giftsAt, type Guest, type LeafGoal, type Progress, type TreeState } from "@grow/engine";
+import { CONFIG, type DailyProgress, ENDLESS_TREE, type Cheer, type Gift, giftsAt, type Guest, type LeafGoal, type Progress, type TreeState } from "@grow/engine";
 import { GIFT_NAMES } from "./gifts.ts";
 import { fromKg, fromMl, waterUnit } from "./units.ts";
 import { GUEST_NAMES, VISITOR_NAMES, VISITORS } from "./wildlife.ts";
@@ -57,6 +57,16 @@ export function newsFrom(before: TreeState, after: TreeState, welcomeBack = fals
   if (after.health > before.health) return "Your leaves are filling in.";
   return null;
 }
+
+/** "Maya, Theo and Sam cheered for you", once each even if they cheered on two days. */
+export function cheerSummary(cheers: readonly Cheer[]): string {
+  const names = [...new Set(cheers.map((cheer) => cheer.name))];
+  const listed = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
+  return `${listed} cheered for you`;
+}
+/** Those that weren't there last time. */
+export const newCheers = (before: readonly Cheer[], after: readonly Cheer[]) =>
+  after.filter((cheer) => !before.some((old) => old.name === cheer.name && old.date === cheer.date));
 
 /** Who dropped by because of some water or steps. */
 export const guestNews = (guest: Guest) => `${capital(GUEST_NAMES[guest])} came to visit.`;

@@ -57,6 +57,8 @@ export const client = (token: string) => ({
   setDaily: (kind: DailyKind, date: string, amount: number) => send<void>("PUT", `/daily/${kind}/${date}`, token, { amount }),
   forest: () => send<Forest>("GET", "/forest", token),
   saveForest: (name: string, sharing: Forest["sharing"]) => send<void>("PUT", "/forest", token, { name, sharing }),
+  /** One tap, once a day for each friend. Only they see it. */
+  cheer: (personId: number) => send<void>("POST", "/cheers", token, { personId }),
   /** Plants the finished tree for good and starts a seed of this kind. */
   plant: (tree: TreeKind) => send<void>("POST", "/plantings", token, { tree }),
   people: () => send<{ people: Person[] }>("GET", "/people", token),

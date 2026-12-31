@@ -75,6 +75,7 @@ export function AdminPanel({ sandbox, onLeave }: { sandbox: Sandbox; onLeave: ()
           <Choice<Surprise | null | undefined> label="Surprise" value={sandbox.surprise()} onPick={sandbox.setSurprise}
             options={[["By date", undefined], ["None", null], ["Fox", "fox"], ["Rainbow or stars", "sky"]]} />
           <Choice label="Friends" value={sandbox.friends()} onPick={sandbox.setFriends} options={Array.from({ length: MOST_FRIENDS + 1 }, (_, i): [string, number] => [String(i), i])} />
+          {row(<button onClick={act(sandbox.getCheered)}>A friend cheers for you</button>)}
           {row(<button onClick={act(() => {
             sandbox.newcomer();
             // Setup fills the screen.

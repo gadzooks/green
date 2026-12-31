@@ -17,6 +17,15 @@ export interface ForestTree {
   health: number | null;
   /** Finished trees, oldest first. */
   planted: TreeKind[];
+  /** Whether you have cheered for them today. Nobody else sees it. */
+  cheered: boolean;
+}
+
+/** Someone who cheered for you lately. */
+export interface Cheer {
+  name: string;
+  /** The sender's date. */
+  date: string;
 }
 
 /** The `/v1/forest` response, shared by the API and the app so they can't drift apart. */
@@ -25,6 +34,8 @@ export interface Forest {
   sharing: Sharing;
   /** Empty until you join. */
   trees: ForestTree[];
+  /** Cheers for you from the last few days, newest first. Empty until you join. */
+  cheers: Cheer[];
   /** Your own finished trees, whether or not you have joined. */
   planted: TreeKind[];
 }

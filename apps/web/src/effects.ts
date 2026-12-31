@@ -88,9 +88,11 @@ export function surprise(c: Ctx, w: number, h: number, t: number, kind: Surprise
   }
 }
 
-/** A thank-you for logging something: sunlight for a workout, rain for a weigh-in. */
+/** A thank-you for logging something: sunlight for a workout, rain for a weigh-in. Hearts are a cheer. */
 export interface Burst {
-  kind: "sun" | "rain";
+  kind: "sun" | "rain" | "cheer";
+  /** Whose tree in the forest it is for. Yours, if left out. */
+  to?: number;
   /** `performance.now()` when it was earned. */
   at: number;
 }
@@ -108,6 +110,20 @@ export function burst(c: Ctx, now: number, { kind, at }: Burst, to: Point, size:
       c.beginPath();
       c.ellipse(to.x + (a - 0.5) * size * 1.5, to.y - size * 1.5 + k * size * 1.5, 1.5, 7 + b * 5, 0, 0, TAU);
       c.fill();
+      continue;
+    }
+    if (kind === "cheer") {
+      const r = 5 + b * 6;
+      c.save();
+      c.translate(to.x + (a - 0.5) * size * 1.1 + Math.sin(k * 7 + a * 9) * 7, to.y - size * (0.1 + k * (0.6 + b * 0.8)));
+      c.rotate(Math.sin(k * 5 + b * 8) * 0.25);
+      c.fillStyle = ["#ff8fb3", "#ffb3c9", "#ffd35c"][Math.floor(b * 3)]!;
+      c.beginPath();
+      c.moveTo(0, r * 0.9);
+      c.bezierCurveTo(-r * 1.5, -r * 0.2, -r * 0.8, -r * 1.2, 0, -r * 0.4);
+      c.bezierCurveTo(r * 0.8, -r * 1.2, r * 1.5, -r * 0.2, 0, r * 0.9);
+      c.fill();
+      c.restore();
       continue;
     }
     const angle = a * TAU;
