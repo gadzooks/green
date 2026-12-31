@@ -8,6 +8,16 @@
     <link rel="apple-touch-icon" href="/icons/180.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <title>FitGrove</title>
+    <script>
+      // If the app's code doesn't load, the saved copy may be broken. Drop it and try once more.
+      addEventListener("error", async ({ target }) => {
+        if (target.tagName !== "SCRIPT" || !navigator.onLine || sessionStorage.getItem("grow.repaired")) return;
+        sessionStorage.setItem("grow.repaired", "yes");
+        for (const worker of (await navigator.serviceWorker?.getRegistrations()) ?? []) await worker.unregister();
+        for (const key of (await globalThis.caches?.keys()) ?? []) await caches.delete(key);
+        location.reload();
+      }, true);
+    </script>
   </head>
   <body>
     <div id="root"></div>

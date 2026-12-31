@@ -321,3 +321,24 @@ Stop and ask when you reach one of these:
 - GitHub Actions runs type checks, tests and the build on every pull request and push to `master`. A Dependabot PR that fixes a high or critical vulnerability merges itself when they pass. Merging never deploys: run `pnpm release` for that.
 - `pnpm release` never updates the iPhone app itself, only the website it shows. After changes in `ios/`, the owner runs `pnpm release:ios` on their Mac to upload to TestFlight. Ask before running it, because it reaches testers.
 - Still ask first before a deploy that would alter or delete live data, such as a destructive migration, or that changes tokens.
+- Capture lessons as part of the fix. When a bug reaches a device, a check misses something, or a tool behaves unexpectedly, add it to "Lessons learnt" in the same commit, without being asked.
+
+## Lessons learnt
+
+One or two lines each: what happened, then what to do. Add only what the code doesn't make obvious and would cost time again. Prefer a test or a script check where one is possible, and then name it here. Merge duplicates and delete lessons that no longer apply.
+
+**Web and deploys**
+- The app went blank after a deploy while Safari was fine (2026-12-30). The live site answers a missing file with the home page and "200 OK", so a phone that updates mid-deploy can save the wrong file offline for good. `vite.config.ts` gives every offline file a fingerprint, and `index.html` repairs a broken copy. Keep both.
+- Safari, the Home Screen app and the iPhone app each keep their own offline copy and sign-in. "Works in Safari" says nothing about the app.
+- A new install hides update bugs. For changes to saved data or the service worker, also test opening the new version over the old one.
+- If saved data changes shape, change its key in `storage.ts`.
+- Other sessions merge pull requests too. Pull before `pnpm release`, and read new migrations before `--migrate`. Save a restore point with `wrangler d1 time-travel info DB`, and compare row counts afterwards.
+
+**Data**
+- SQLite reuses the id of a deleted person, so anything destructive must check more than the id.
+
+**iPhone**
+- XcodeGen gives each target its own defaults, which override project-wide settings. `TARGETED_DEVICE_FAMILY` must be set on the target, or the build claims iPad support. Check the built `Info.plist`, not `project.yml`.
+- `pnpm release:ios` needs Xcode signed in under Settings, Accounts. "No Accounts" means the owner must sign in at the Mac. An archive can succeed without it, so run `--check` first.
+- A simulator must be running before `simctl uninstall`, and deleting the app leaves its Keychain items. Use a new simulator for a clean start.
+- iOS hides a widget's text from UI tests while the Home Screen is being edited. Tap Done first.
