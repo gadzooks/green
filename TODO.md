@@ -25,9 +25,21 @@ Steps and details are in `docs/iphone.md`. In order:
 - [ ] The forest: smooth animation, battery use, flicking a workout, and sharing the "Seed to today" clip.
 - [ ] The replay: open the app after a few workouts have synced, and see whether it runs smoothly and at a good pace.
 
-## Turn on the database check
+## Turn on the daily database check
 
-- [ ] **Owner:** create a Cloudflare token that can only read analytics, and save it and the account ID as GitHub secrets. The steps are under "Watching database use" in `docs/deploy.md`. Until then the daily check does nothing.
+The check runs on GitHub every morning and opens an issue before the database nears a free plan limit, or when queries get slow. It is live, but **checks nothing until both secrets exist**. What it measures is under "Watching database use" in `docs/deploy.md`.
+
+- [ ] **Owner:** in Cloudflare, open My Profile, API Tokens, Create Token, Custom token. Give it one permission: Account, Account Analytics, Read. Copy the token, because it is shown only once.
+- [ ] **Owner:** get the account ID with `pnpm --filter @grow/api exec wrangler whoami`.
+- [ ] **Owner:** save both from the repo, in your own terminal. Each command asks for the value, so it stays out of the shell history and out of chat:
+
+  ```sh
+  gh secret set CLOUDFLARE_ANALYTICS_TOKEN
+  gh secret set CLOUDFLARE_ACCOUNT_ID
+  ```
+- [ ] Run it once with `gh workflow run usage.yml`, then read the log with `gh run view --log`. It should list up to 7 days of rows and query times. The request to Cloudflare has never run with a real token, so fix the query in `scripts/usage.ts` if it fails.
+- [ ] Compare a day with `pnpm wrangler d1 info DB` in `apps/api`. The numbers should be similar, but that command counts the last 24 hours, not a UTC day. On 2026-12-31 it showed 18,625 rows read, 0.4% of the daily limit.
+- [ ] Before open sign-up: divide the rows read by the number of active people, and use that to set the cap (now a guess of 50, in `docs/open-sign-up.md`).
 
 ## On hold or only if needed
 
