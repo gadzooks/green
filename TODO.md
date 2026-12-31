@@ -6,8 +6,7 @@ Updated 2026-12-31. Milestones are in `CLAUDE.md`. This is what's waiting, in su
 
 Steps and details are in `docs/iphone.md`. In order:
 
-- [ ] **Owner, at the Mac:** sign in to Xcode under Settings, Accounts. The last `pnpm release:ios --check` failed with "No Accounts", so nothing with the widget has been uploaded.
-- [ ] Run `pnpm release:ios --check`, then `pnpm release:ios`. This also registers the widget with Apple. Ask the owner before uploading.
+- [x] Sign in to Xcode, run `pnpm release:ios --check`, then `pnpm release:ios`. Uploaded 1.0 (261231.1704) with the widget on 2026-12-31.
 - [ ] **Owner:** in App Store Connect, look for agreements waiting under Business, and fill in Test Information. The privacy policy is https://grow.karwande.workers.dev/privacy.
 - [ ] **Owner:** create an invitation for a person called Reviewer. Use the code to get their write token, take them out of the family forest, and give Apple the token as the password. Invite codes expire, so they won't do.
 - [ ] **Owner:** create the internal group, then the external one, add the build and choose Submit Review.
