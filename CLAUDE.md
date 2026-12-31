@@ -1,6 +1,6 @@
 # Grow: a tree that tracks workouts and calories
 
-A small private app: the owner and people they invite, each with a separate tree. Family members can choose to show theirs in a shared forest. Workouts grow a tree from a seed, and weight loss fills out its leaves. It can always recover. The same tree appears in a React PWA, an iPhone Home Screen widget and a Garmin Forerunner 970 watch face.
+A small private app: the owner and people they invite, each with a separate tree. Family members show theirs in a shared forest, and can leave it. Workouts grow a tree from a seed, and weight loss fills out its leaves. It can always recover. The same tree appears in a React PWA, an iPhone Home Screen widget and a Garmin Forerunner 970 watch face.
 
 The owner is a senior software engineer. Be direct, and skip the basics except for Monkey C and iOS Shortcuts.
 
@@ -11,7 +11,7 @@ The owner is a senior software engineer. Be direct, and skip the basics except f
 3. **The server owns the tree.** Clients only draw what `/v1/tree` returns. No game rules in clients.
 4. **Targets are settings, not constants.**
 
-Not in v1: open sign-up, social features beyond the opt-in family forest, native Swift, App Store or Connect IQ store release, food database, barcode scanning.
+Not in v1: open sign-up, social features beyond the family forest, native Swift, App Store or Connect IQ store release, food database, barcode scanning.
 
 ## Architecture
 
@@ -154,7 +154,7 @@ Ingest payload:
 
 **People:** every log and setting belongs to one person, and every query is filtered by the person the token identifies. The owner is person 1, whose tokens are Worker secrets. Everyone else joins with a one-time invite code that expires after 7 days, and only SHA-256 hashes of their tokens and codes are stored. Invitations are links ending in `#join=CODE` that join by themselves. The part after `#` never reaches the server. On an iPhone the link asks for Add to Home Screen first, because Safari's storage is separate. A replacement code for an existing person issues new tokens and stops the old ones when it is used. The app tells people that the owner runs the server and could read their data.
 
-**Family forest** (added 2026-12-30): `people.sharing` is `none` by default, `growth`, or `leaves`. Only members see members. `/v1/forest` is the one query that crosses people. It returns name, tree, season, stage and growth, and leaf health only for `leaves`, because leaf health hints at weight. Never add weights, goals, calories or workout details.
+**Family forest** (added 2026-12-30): `people.sharing` is `none`, `growth` or `leaves`. Invited people start at `growth`, and first-run setup tells them so. The owner starts at `none`. Only members see members. `/v1/forest` is the one query that crosses people. It returns name, tree, season, stage and growth, and leaf health only for `leaves`, because leaf health hints at weight. Never add weights, goals, calories or workout details.
 
 The forest is the first screen, and shows only your own tree until you join. Tapping your tree opens its details.
 

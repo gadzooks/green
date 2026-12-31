@@ -5,7 +5,6 @@ Saved 2026-12-30. Milestones are in `CLAUDE.md`. This is what's waiting, in sugg
 ## Needs the owner's decision
 
 - [ ] **Choose the Garmin signing key.** `~/garmin-key/developer_key.der` exists (created 2026-12-27) but hasn't been used for Grow. Simulator builds used a temporary key.
-- [ ] **Push `m0-walking-skeleton` to GitHub.** This Mac has the only copy of the work.
 
 ## Needs the owner's devices
 

@@ -20,6 +20,7 @@ export function SettingsScreen({ api, settings, onSaved, onBack }: Props) {
     <main className="page">
       {settings && <button className="quiet" onClick={onBack}>Back</button>}
       <h1>{settings ? "Goals" : "Choose your tree"}</h1>
+      {!settings && <p className="note">If you were invited, your tree joins the family forest. Its members see your name, tree and number of workouts, never your weight. You can leave at any time.</p>}
       <SettingsForm api={api} settings={settings} onSaved={onSaved} />
     </main>
   );

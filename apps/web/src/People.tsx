@@ -38,7 +38,7 @@ export function People({ api }: { api: Client }) {
 
   return (
     <>
-      <p>Everyone you invite grows their own tree. Nobody sees anyone else's unless they both join the family forest.</p>
+      <p>Everyone you invite grows their own tree in the family forest. To see them, join it yourself from the first screen.</p>
       <form onSubmit={submit}>
         <label>Name<input name="name" maxLength={40} autoComplete="off" required /></label>
         <button className="secondary">Create invitation</button>

@@ -333,16 +333,22 @@ describe("people", () => {
 describe("the family forest", () => {
   const share = (token: string, name: string, sharing: string) => call("PUT", "/forest", token, { name, sharing });
 
-  it("shares nothing until someone joins, and only with other members", async () => {
+  it("includes invited people from the start, and shows members only to members", async () => {
     const [sam, kim] = [await join("Sam"), await join("Kim")];
-    expect((await call("GET", "/forest", sam.writeToken)).body).toEqual({ name: "Sam", sharing: "none", trees: [] });
-    await share(sam.writeToken, "Sam", "growth");
-    expect((await call("GET", "/forest", kim.writeToken)).body.trees).toEqual([]);
-    expect((await call("GET", "/forest", sam.writeToken)).body.trees).toHaveLength(1);
-    await share(kim.writeToken, "Kim", "leaves");
+    expect((await call("GET", "/forest", OWNER)).body).toEqual({ name: "Owner", sharing: "none", trees: [] });
+    expect((await call("GET", "/forest", kim.writeToken)).body).toMatchObject({ name: "Kim", sharing: "growth" });
     expect((await call("GET", "/forest", kim.writeToken)).body.trees.map((t: { name: string; you: boolean }) => [t.name, t.you])).toEqual([["Sam", false], ["Kim", true]]);
     await share(sam.writeToken, "Sam", "none");
+    expect((await call("GET", "/forest", sam.writeToken)).body.trees).toEqual([]);
     expect((await call("GET", "/forest", kim.writeToken)).body.trees).toHaveLength(1);
+  });
+
+  it("doesn't put someone back in the forest when their lost access is replaced", async () => {
+    const sam = await join("Sam");
+    await share(sam.writeToken, "Sam", "none");
+    const { body } = await call("POST", "/invites", OWNER, { personId: 2 });
+    const again = (await call("POST", "/join", undefined, { code: body.code })).body;
+    expect((await call("GET", "/forest", again.writeToken)).body.sharing).toBe("none");
   });
 
   it("matches each person's own tree, and hides leaves unless they are shared", async () => {

@@ -48,8 +48,9 @@ people.post("/join", async (c) => {
   const results = await c.env.DB.batch([
     c.env.DB.prepare(`UPDATE people SET read_hash = ?3, write_hash = ?4 WHERE id = (SELECT person_id FROM invites WHERE ${valid})`)
       .bind(codeHash, now, readHash, writeHash),
-    c.env.DB.prepare(`INSERT INTO people (name, read_hash, write_hash, created_at)
-      SELECT name, ?3, ?4, ?2 FROM invites WHERE ${valid} AND person_id IS NULL`).bind(codeHash, now, readHash, writeHash),
+    // New people start in the family forest, with their leaves private.
+    c.env.DB.prepare(`INSERT INTO people (name, read_hash, write_hash, created_at, sharing)
+      SELECT name, ?3, ?4, ?2, 'growth' FROM invites WHERE ${valid} AND person_id IS NULL`).bind(codeHash, now, readHash, writeHash),
     c.env.DB.prepare(`UPDATE invites SET used_at = ?2 WHERE ${valid}`).bind(codeHash, now),
   ]);
   if (results[2]!.meta.changes !== 1) fail(400, "That code is wrong, expired or already used");
