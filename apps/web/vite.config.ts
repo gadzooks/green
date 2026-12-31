@@ -32,7 +32,7 @@ export default defineConfig({
         globPatterns: ["**/*.{js,css,html,png,woff2}"],
         globIgnores: ["art/**"],
         // The API is never answered from the app shell.
-        navigateFallbackDenylist: [/^\/v1\//],
+        navigateFallbackDenylist: [/^\/v1\//, /^\/privacy/],
       },
     }),
   ],

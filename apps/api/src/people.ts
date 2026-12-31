@@ -7,6 +7,21 @@ const seconds = () => Math.floor(Date.now() / 1000);
 
 export const people = new Hono<App>();
 
+const TABLES = ["settings", "workouts", "calories", "weights", "dailies", "plantings"];
+
+/** Deletes everything about a person. A name, if given, must match, because a deleted person's id can be used again. */
+async function erase(db: D1Database, id: number, name: string | null = null): Promise<boolean> {
+  const person = "(SELECT id FROM people WHERE id = ?1 AND (?2 IS NULL OR name = ?2))";
+  // One transaction, so nobody is left half deleted.
+  const results = await db.batch([
+    ...TABLES.map((table) => db.prepare(`DELETE FROM ${table} WHERE person_id IN ${person}`).bind(id, name)),
+    // Spent invites aren't linked to the person who used them, but still hold their name.
+    db.prepare(`DELETE FROM invites WHERE person_id IN ${person} OR used_at IS NOT NULL OR expires_at <= ?3`).bind(id, name, seconds()),
+    db.prepare(`DELETE FROM people WHERE id IN ${person}`).bind(id, name),
+  ]);
+  return results.at(-1)!.meta.changes === 1;
+}
+
 people.get("/me", signedIn, async (c) => {
   const { id } = c.var.person;
   const row = await c.env.DB.prepare("SELECT name FROM people WHERE id = ?").bind(id).first<{ name: string }>();
@@ -16,6 +31,21 @@ people.get("/me", signedIn, async (c) => {
 people.get("/people", signedIn, canWrite, isOwner, async (c) => {
   const { results } = await c.env.DB.prepare("SELECT id, name FROM people WHERE id != ? ORDER BY name").bind(OWNER_ID).all();
   return c.json({ people: results });
+});
+
+/** Deletes the account this token belongs to. The owner's tokens are Worker secrets, so theirs can't be deleted here. */
+people.delete("/me", signedIn, canWrite, async (c) => {
+  const { id } = c.var.person;
+  if (id === OWNER_ID) fail(403, "The owner can't be deleted");
+  await erase(c.env.DB, id);
+  return c.body(null, 204);
+});
+
+people.delete("/people/:id", signedIn, canWrite, isOwner, async (c) => {
+  const id = number(c.req.param(), "id", OWNER_ID + 1, Number.MAX_SAFE_INTEGER, { whole: true });
+  const name = text(await readBody(c.req), "name", 40);
+  if (!(await erase(c.env.DB, id, name))) fail(404, "That person has changed or is already gone. Reopen this page");
+  return c.body(null, 204);
 });
 
 /** Send a name to invite someone, or a personId to replace that person's lost tokens. */

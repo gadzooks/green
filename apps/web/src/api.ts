@@ -60,6 +60,8 @@ export const client = (token: string) => ({
   /** Plants the finished tree for good and starts a seed of this kind. */
   plant: (tree: TreeKind) => send<void>("POST", "/plantings", token, { tree }),
   people: () => send<{ people: Person[] }>("GET", "/people", token),
+  removePerson: ({ id, name }: Person) => send<void>("DELETE", `/people/${id}`, token, { name }),
+  deleteMe: () => send<void>("DELETE", "/me", token),
   invite: (who: { name: string } | { personId: number }) =>
     send<{ code: string; name: string }>("POST", "/invites", token, who),
 });

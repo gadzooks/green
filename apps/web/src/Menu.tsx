@@ -26,7 +26,7 @@ export function Menu({ api, editable, onOpen }: Props) {
     ["health", healthSource() ?? "Health", "Workouts, steps, water, food and weight", editable && healthSource() !== null],
     ["widget", "Widget and watch", "Copy the token they need", editable && loadReadToken() !== null],
     ["people", "People", "Invite someone to grow their own", editable && owner],
-    ["device", "This device", "Disconnect from your tree", true],
+    ["device", "Privacy and data", "Disconnect this device or delete your data", true],
   ];
 
   return (

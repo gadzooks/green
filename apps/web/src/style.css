@@ -187,12 +187,13 @@ p:empty { display: none; }
 .page { max-width: 34rem; margin: 0 auto; padding: max(1.25rem, env(safe-area-inset-top)) 1.25rem max(3rem, env(safe-area-inset-bottom)); display: grid; gap: 1.25rem; }
 .page > .quiet { justify-self: start; }
 .row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.625rem; align-items: end; }
+.entry > span { margin-right: auto; overflow-wrap: anywhere; }
 .entry { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
 ul, ol { list-style: none; padding: 0; }
 .days { display: grid; gap: 1.5rem; }
 .days li { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 0.125rem 1rem; }
 .days li > :not(h2, h2 + .note) { grid-column: 1 / -1; }
-.invite a:not(.button) { color: inherit; }
+.invite a:not(.button), .page a, .note a { color: inherit; }
 a.button { display: block; text-align: center; text-decoration: none; font-weight: 600; line-height: 1.2; color: var(--night); background: var(--sun); border-radius: 0.875rem; padding: 0.875rem 1.125rem; }
 .steps { list-style: decimal; padding-left: 1.25rem; display: grid; gap: 0.375rem; }
 .message > .invite { width: min(23rem, 100vw - 3rem); }

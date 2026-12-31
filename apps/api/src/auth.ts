@@ -28,7 +28,7 @@ export const newToken = () => random(32).toBase64({ alphabet: "base64url", omitP
 /** 32 letters and digits with no lookalikes, so each byte maps evenly to one. */
 const CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
-/** 12 characters, or 60 bits: too many to guess in the week a code lasts. */
+/** 12 characters, or 60 bits: too many to guess while a code lasts. */
 export function newCode(): string {
   const letters = Array.from(random(12), (byte) => CODE_LETTERS[byte % 32]).join("");
   return letters.replace(/(.{4})(?=.)/g, "$1-");

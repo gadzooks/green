@@ -5,6 +5,7 @@ import { type Client, inviteLink, type Person } from "./api.ts";
 export function People({ api }: { api: Client }) {
   const [people, setPeople] = useState<Person[]>([]);
   const [invite, setInvite] = useState<{ code: string; name: string } | null>(null);
+  const [removing, setRemoving] = useState<Person | null>(null);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -19,6 +20,13 @@ export function People({ api }: { api: Client }) {
     setCopied(false);
     setInvite(result.kind === "ok" ? result.data : null);
     setError(result.kind === "ok" ? null : result.kind === "failed" ? result.message : "Only the owner can invite people");
+  };
+
+  const remove = async (person: Person) => {
+    const result = await api.removePerson(person);
+    setRemoving(null);
+    setError(result.kind === "ok" ? null : result.kind === "failed" ? result.message : "Only the owner can remove people");
+    load();
   };
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -59,9 +67,19 @@ export function People({ api }: { api: Client }) {
             <li className="entry" key={person.id}>
               <span>{person.name}</span>
               <button className="quiet" onClick={() => create({ personId: person.id })}>Replace lost access</button>
+              <button className="quiet" aria-label={`Remove ${person.name}`} onClick={() => setRemoving(person)}>Remove</button>
             </li>
           ))}
         </ul>
+      )}
+      {removing && (
+        <div className="invite" role="alertdialog" aria-label={`Remove ${removing.name}`}>
+          <p>Remove {removing.name}? This deletes their trees and everything they logged, for good.</p>
+          <div className="row">
+            <button className="secondary" onClick={() => setRemoving(null)}>Keep them</button>
+            <button onClick={() => remove(removing)}>Delete for good</button>
+          </div>
+        </div>
       )}
     </>
   );
