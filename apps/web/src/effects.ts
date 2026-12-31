@@ -40,6 +40,15 @@ export function air(c: Ctx, w: number, h: number, t: number, scene: Scene, { nig
   }
 }
 
+/** Darkens whatever is already on the layer, so animals and gifts belong to the night. Draw lights after it. */
+export function dusk(c: Ctx, w: number, h: number, { night }: Light) {
+  if (night <= 0) return;
+  c.globalCompositeOperation = "source-atop";
+  c.fillStyle = `rgba(28,38,92,${0.46 * night})`;
+  c.fillRect(0, 0, w, h);
+  c.globalCompositeOperation = "source-over";
+}
+
 /** A fox passing through, or something in the sky: a rainbow by day, shooting stars by night. */
 export function surprise(c: Ctx, w: number, h: number, t: number, kind: Surprise, { night }: Light) {
   if (kind === "fox") {

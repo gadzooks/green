@@ -7,9 +7,11 @@ import type { Burst, Point } from "./effects.ts";
 import { type Logged, LogButtons } from "./LogButtons.tsx";
 import { hang, type Memory, memoriesOf } from "./memories.ts";
 import { Menu, type Place } from "./Menu.tsx";
+import { NextUp } from "./NextUp.tsx";
 import type { Snapshot } from "./storage.ts";
 import { TreeCanvas } from "./TreeCanvas.tsx";
 import { ClipDialog, MemoryCard, PlantDialog, weekName } from "./TreeExtras.tsx";
+import { Vine } from "./Vine.tsx";
 import { dailySummary, LEAF_LABELS, nextStep, RESTING, weightSummary } from "./words.ts";
 
 const GROW_MS = 1600;
@@ -67,7 +69,7 @@ export function TreeScreen({ api, snapshot, settings, progress, problem, news, b
   return (
     <main className="home">
       <section className="stage" aria-label="Your tree" ref={stageBox}>
-        <TreeCanvas tree={tree} season={season} growth={sizeFor(growth)} health={leavesFor(health)} duration={GROW_MS} label={name}
+        <TreeCanvas tree={tree} season={season} growth={sizeFor(growth)} health={leavesFor(health)} duration={GROW_MS} label={name} workouts={growth} hint
           burst={burst} surprise={surprise} welcome={progress?.welcomeBack ?? false} lanterns={spots} onSpots={hung} />
         {lit.map((memory, i) => (
           <button key={memory.week} className="lantern" aria-label={`Memories, ${weekName(memory.week)}`}
@@ -86,6 +88,7 @@ export function TreeScreen({ api, snapshot, settings, progress, problem, news, b
         {problem && <p className="problem" role="status">{problem}. Showing your tree from {age(snapshot.fetchedAt, Date.now())}.</p>}
 
         {settings && <LogButtons api={api} settings={settings} daily={progress?.daily ?? null} onSaved={onLogged} />}
+        <NextUp tree={tree} growth={growth} />
         {settings && next === null && (
           <section>
             <p>It's fully grown. Plant it in the forest for good, and start a new seed whenever you like.</p>
@@ -97,6 +100,7 @@ export function TreeScreen({ api, snapshot, settings, progress, problem, news, b
           <Measure label="Workouts" detail={next === null ? `${growth}` : `${growth} of ${next}`} value={growth} max={next ?? growth} />
           {leaves && <Measure label={LEAF_LABELS[settings!.leafGoal]} kind="weight" {...leaves} />}
           {progress && <Week {...progress.week} />}
+          {progress && <Vine {...progress} />}
         </div>
 
         {lit.length > 0 && <p className="note">Each lantern holds a week of workouts. Tap one to look back.</p>}

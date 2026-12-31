@@ -1,8 +1,9 @@
-import { AT, draw, type Drawn, sceneOf } from "@grow/art";
-import type { Season, Surprise, TreeKind } from "@grow/engine";
-import { useEffect, useRef } from "react";
+import { AT, draw, type Drawn, lightAt, sceneOf } from "@grow/art";
+import { nextReward, type Season, type Surprise, type TreeKind } from "@grow/engine";
+import { useEffect, useMemo, useRef } from "react";
+import { clearing, unwrapped } from "./gifts.ts";
 import { calm, Living, useLight } from "./Living.tsx";
-import { air, BURST_MS, burst as drawBurst, type Burst, lantern, type Point, surprise as drawSurprise } from "./effects.ts";
+import { air, BURST_MS, burst as drawBurst, type Burst, dusk, lantern, type Point, surprise as drawSurprise } from "./effects.ts";
 import { type Arrivals, VISITORS, visitors, visitorsAt } from "./wildlife.ts";
 
 interface Look {
@@ -17,6 +18,12 @@ interface Props extends Look {
   label: string;
   /** How long to take when growth or health changes. */
   duration: number;
+  /** Workouts behind this size. Without them the clearing stays empty. */
+  workouts?: number;
+  /** An hour to show instead of the real one. */
+  hour?: number;
+  /** Shows a faint outline of the next gift. */
+  hint?: boolean;
   burst?: Burst | null;
   surprise?: Surprise | null;
   /** Everyone walks up again, to greet someone who has been away. */
@@ -30,14 +37,16 @@ interface Props extends Look {
 const stageAt = (growth: number) => Math.max(0, AT.findLastIndex((min) => growth >= min - 1e-6));
 
 /** The living picture. It animates from whatever it showed last to the new growth and health. */
-export function TreeCanvas({ tree, season, growth, health, label, duration, burst, surprise, welcome, lanterns, onSpots }: Props) {
+export function TreeCanvas({ tree, season, growth, health, label, duration, workouts, hour, hint, burst, surprise, welcome, lanterns, onSpots }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const shown = useRef({ growth, health });
   const look = useRef<Look>({ tree, season, growth, health });
   look.current = { tree, season, growth, health };
-  const light = useLight();
+  const real = useLight();
+  const light = useMemo(() => (hour === undefined ? real : lightAt(hour)), [hour, real]);
   const drawn = useRef<Drawn | null>(null);
   const arrivals = useRef<Arrivals>(settled(stageAt(growth)));
+  const open = useRef(unwrapped(workouts ?? 0));
   const report = useRef(onSpots);
   report.current = onSpots;
   useEffect(() => {
@@ -100,8 +109,14 @@ export function TreeCanvas({ tree, season, growth, health, label, duration, burs
         if (!info) return;
         const base = { x: w / 2, y: info.gy * (w / info.W) };
         if (surprise) drawSurprise(c, w, h, t, surprise, light);
+        const reward = hint && workouts !== undefined ? nextReward(workouts) : null;
+        const next = reward && "gift" in reward ? reward.gift : null;
+        const gifts = (glowing: boolean) => workouts !== undefined && clearing(c, w, h, info, workouts, open.current, next, t, calm() ? 1 : dt, light, glowing);
+        gifts(false);
         arrive(arrivals.current, stageAt(shown.current.growth), dt);
         visitors(c, w, h, info, arrivals.current, t);
+        dusk(c, w, h, light);
+        gifts(true);
         lanterns?.forEach((at, i) => lantern(c, { x: at.x * w, y: at.y * h }, t, i, light));
         air(c, w, h, t, sceneOf(tree, season), light);
         if (burst && performance.now() - burst.at < BURST_MS && !calm()) drawBurst(c, performance.now(), burst, base, w * 0.38);

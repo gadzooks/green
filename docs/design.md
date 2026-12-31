@@ -58,13 +58,22 @@ Growth and leaves are separate on purpose. A hard week for one shouldn't undo th
 ## Reasons to come back
 
 - **Animals:** each stage brings a visitor: butterflies, a rabbit, a songbird, a squirrel, a baby deer, then an owl. **(Owner asked for animals)** They never leave or look sad. In an early prototype they left when health dropped. In the app that could mean losing a deer for gaining a pound, so it was removed.
+- **A clearing that fills up:** nearly every workout up to the sapling adds something around the tree: a path, a birdhouse, a pond, a campfire, fairy lights. **(Owner asked for more pull in the first weeks)** Stages alone come at workouts 2, 6 and 14, which left most early workouts with nothing to show.
+- **Something to look forward to:** the next gift or animal shows as a pale outline, named, with the number of workouts to go.
 - **Welcome back:** after a week without workouts, the next one brings your animals walking up to greet you. The time after a lapse is when people most often give up.
-- **The real time of day:** dawn, day, sunset, and night with fireflies.
+- **The real time of day:** pink morning, clear midday, golden afternoon, red evening, and night with stars and fireflies. **(Owner)**
 - **Rare surprises:** a fox, a rainbow or shooting stars, about one day in six. They depend only on the date, so the whole family sees the same one, and nobody can earn or lose it.
 - **Planting:** a fully grown tree can stand in the forest for good while a new seed starts, so finishing is never the end.
 - **Memories:** each lantern on your own tree holds a week of workouts. "Seed to today" plays the tree's life and makes a clip to share.
 
-There are no streaks in any of this. A streak turns one missed day into a loss.
+### Weeks, not streaks
+
+A streak turns one missed day into a loss, so there are none. **(Owner)** Instead, weeks grow along a vine:
+
+- A leaf for any workout, and a flower for reaching the weekly target.
+- A quiet week is a small bud. It is never red, crossed out or mentioned.
+- The total, such as "6 weeks growing", can only go up.
+- Newcomers see four weeks of vine from the first day, so there is room to grow into.
 
 ## Logging
 
@@ -112,6 +121,8 @@ The data matters more than the pictures. **(Owner)**
 ## Still to prove
 
 - Smooth animation, battery use, the flick and sharing a clip on a real iPhone. So far they have only been tried in a desktop browser at phone size.
+- Whether the full clearing feels cozy or crowded on a small phone.
+- What keeps people going between the sapling (14 workouts) and the full tree (80), when gifts stop and only three animals are left to come.
 - Whether one surprise in six days feels rare enough.
 - Whether a week is the right wait before "welcome back".
 

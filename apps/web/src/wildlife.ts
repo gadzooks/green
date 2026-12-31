@@ -71,6 +71,9 @@ const ART = {
   butterfly(c: Ctx, t: number, k = 0) { const f = .25 + .75 * abs(sin(t * 9 + k)), p = [['#ff9a3d', '#ffd675'], ['#5aa9f0', '#c3e4ff'], ['#f06a9c', '#ffc4d9']][k % 3] as [string, string]; for (const s of [-1, 1]) { c.save(); c.scale(s * f, 1); shape(c, p[0], 'M0 -.5C.2 -1.05 .75 -1 .62 -.6C.56 -.42 .2 -.42 0 -.45ZM0 -.45C.3 -.45 .56 -.3 .42 -.1C.28 .06 .06 -.15 0 -.35Z'); shape(c, p[1], 'M.14 -.6C.26 -.86 .54 -.84 .48 -.64C.42 -.52 .24 -.52 .14 -.6Z'); el(c, .27, -.22, .08, .08, 0, p[1]); c.restore(); } line(c, '#2a1c1a', .07, 'M0 -.62L0 -.22'); line(c, '#2a1c1a', .025, 'M0 -.62Q-.04 -.78 -.13 -.84M0 -.62Q.04 -.78 .13 -.84'); },
   flying(c: Ctx, t: number) { const f = sin(t * 11); shape(c, '#235d92', `M-.1 0Q-.3 ${-.5 * f} -.5 ${-.62 * f}Q.05 ${-.5 * f} .2 0Z`); shape(c, '#3d86c6', 'M-.5 .06C-.3 -.12 .1 -.18 .4 -.06C.3 .12 -.1 .14 -.5 .06Z'); shape(c, '#f08a42', 'M.36 -.02C.24 .1 0 .1 -.12 .07C.06 .03 .2 0 .36 -.02Z'); shape(c, '#f5b63c', 'M.39 -.07L.52 -.03L.38 0Z'); el(c, .3, -.06, .02, .02, 0, '#1d1210'); shape(c, '#6fb0e4', `M-.12 0Q-.2 ${-.55 * f} -.32 ${-.78 * f}Q.16 ${-.55 * f} .18 0Z`); }
 };
+/** One animal by itself, for a small picture. */
+export const portrait = (c: Ctx, name: Visitor) => ART[name](c, name === "butterfly" ? .19 : 1.15);
+
 export function put(c: Ctx, name: Animal, x: number, y: number, s: number, flip: boolean, alpha: number, t: number, extra?: number) { if (alpha <= 0) return; c.save(); c.globalAlpha = alpha; c.translate(x, y); c.scale(flip ? -s : s, s); ART[name](c, t, extra); c.restore(); }
 const shade = (c: Ctx, x: number, y: number, w: number, a: number) => { c.save(); c.globalAlpha = a * .34; el(c, x, y, w, w * .16, 0, '#06140d'); c.restore(); };
 /** Every visitor around one large tree. `on` says how far each has arrived, from 0 to 1. */

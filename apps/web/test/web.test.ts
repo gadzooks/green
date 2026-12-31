@@ -5,7 +5,7 @@ import { client, codeFromHash, inviteLink, readCredential } from "../src/api.ts"
 import { workoutStart } from "../src/LogButtons.tsx";
 import { hang, memoriesOf } from "../src/memories.ts";
 import { fromKg, fromMl, toKg, toMl } from "../src/units.ts";
-import { dailySummary, leafSummary, newsFrom, nextStep, weightSummary } from "../src/words.ts";
+import { dailySummary, leafSummary, newsFrom, nextStep, vineSummary, weightSummary } from "../src/words.ts";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -79,6 +79,10 @@ describe("encouragement", () => {
     expect(newsFrom(tree(), tree({ stage: 1, growth: 2, next: 6 }))).toBe("Your tree is now a sprout! Butterflies moved in.");
     expect(newsFrom(tree({ stage: 5 }), tree({ stage: 6 }))).toBe("Your tree is now General Sherman! An owl moved in.");
     expect(newsFrom(tree(), tree({ growth: 2, next: 6 }))).toBe("Your tree grew. 4 more workouts to become a sprout.");
+    expect(newsFrom(tree({ growth: 2 }), tree({ growth: 3 }))).toBe("A birdhouse for your clearing!");
+    expect(vineSummary(0, 0)).toBe("Your first leaf is one workout away");
+    expect(vineSummary(6, 1)).toBe("6 weeks growing, 1 workout this month");
+    expect(vineSummary(6, 0)).toBe("6 weeks growing");
     expect(newsFrom(tree(), tree({ health: 80 }))).toBe("Your leaves are filling in.");
     expect(newsFrom(tree(), tree({ health: 60 }))).toBeNull();
     expect(newsFrom(tree(), tree())).toBeNull();

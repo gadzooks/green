@@ -3,12 +3,15 @@ import { CONFIG, conditionFor, type Forest, type ForestTree, type Progress, type
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { age } from "./age.ts";
 import type { Client } from "./api.ts";
+import { newestGift } from "./gifts.ts";
 import { calm, Living, useLight } from "./Living.tsx";
-import { air, BURST_MS, type Burst, burst as drawBurst, surprise as drawSurprise } from "./effects.ts";
+import { air, BURST_MS, type Burst, burst as drawBurst, dusk, surprise as drawSurprise } from "./effects.ts";
 import { type Logged, LogButtons } from "./LogButtons.tsx";
 import { Menu, type Place } from "./Menu.tsx";
+import { NextUp } from "./NextUp.tsx";
 import type { Snapshot } from "./storage.ts";
 import { companion } from "./wildlife.ts";
+import { Vine } from "./Vine.tsx";
 import { nextStep, RESTING } from "./words.ts";
 
 const LAST_STAGE = CONFIG.stages.length - 1;
@@ -62,6 +65,8 @@ export function ForestScreen({ api, snapshot, settings, forest, progress, proble
         </header>
         {problem && <p className="problem" role="status">{problem}. Showing your tree from {age(snapshot.fetchedAt, Date.now())}.</p>}
         {settings && <LogButtons api={api} settings={settings} daily={progress?.daily ?? null} onSaved={onLogged} />}
+        <NextUp tree={tree} growth={growth} />
+        {progress && <div className="measures"><Vine {...progress} /></div>}
         <ul className="days">
           {trees.map((t) => (
             <li key={t.id}>
@@ -211,8 +216,10 @@ function Grove({ trees, scene: { tree, season }, burst, surprise, welcome, onOpe
             const known = arrived.current.get(key) ?? (arrived.current.size < trees.length && !(one.you && welcome) ? 1 : 0);
             const share = Math.min(1, known + (calm() ? 1 : dt / ARRIVE_S));
             arrived.current.set(key, share);
+            if (one.you) newestGift(c, place, one.growth, 1 / place.scale, t, light);
             companion(c, place, one.stage, share, 1 / place.scale, t + i * 3.7);
           });
+          dusk(c, w, h, light);
           air(c, w, h, t, sceneOf(tree, season), light);
           const mine = places.current[you];
           if (mine && burst && performance.now() - burst.at < BURST_MS && !calm()) {

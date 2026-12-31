@@ -1,5 +1,6 @@
 import { stageName } from "@grow/art";
-import { CONFIG, type LeafGoal, type Progress, type TreeState } from "@grow/engine";
+import { CONFIG, giftsAt, type LeafGoal, type Progress, type TreeState } from "@grow/engine";
+import { GIFT_NAMES } from "./gifts.ts";
 import { fromKg, fromMl, waterUnit } from "./units.ts";
 import { VISITOR_NAMES, VISITORS } from "./wildlife.ts";
 
@@ -13,12 +14,19 @@ function toBecome(tree: TreeState): string {
   return `${/^[aeiou]/.test(lower) ? "an" : "a"} ${lower}`;
 }
 
+export const capital = (text: string) => text[0]!.toUpperCase() + text.slice(1);
+
+/** Only counts what happened, so nothing here can be lost. */
+export function vineSummary(activeWeeks: number, month: number): string {
+  if (activeWeeks === 0) return "Your first leaf is one workout away";
+  return `${plural(activeWeeks, "week")} growing${month > 0 ? `, ${plural(month, "workout")} this month` : ""}`;
+}
+
 /** Who arrives with a new stage. */
 function newVisitor(stage: number): string {
   const visitor = VISITORS[stage - 1];
   if (!visitor) return "";
-  const name = VISITOR_NAMES[visitor];
-  return `${name[0]!.toUpperCase()}${name.slice(1)} moved in.`;
+  return `${capital(VISITOR_NAMES[visitor])} moved in.`;
 }
 
 export function nextStep(tree: TreeState): string {
@@ -35,6 +43,8 @@ export function newsFrom(before: TreeState, after: TreeState, welcomeBack = fals
   // Planting a finished tree starts a new one.
   if (after.stage < before.stage && after.growth === 0) return "Planted for good. Here's your new seed.";
   if (after.stage > before.stage) return `Your tree is now ${stageName(after.tree, after.stage) === "General Sherman" ? "General Sherman" : toBecome({ ...after, stage: after.stage - 1 })}! ${newVisitor(after.stage)}`.trim();
+  const gift = giftsAt(after.growth).slice(giftsAt(before.growth).length).at(-1);
+  if (gift) return `${capital(GIFT_NAMES[gift])} for your clearing!`;
   if (after.growth > before.growth) return `Your tree grew. ${nextStep(after)}.`;
   if (after.health > before.health) return "Your leaves are filling in.";
   return null;
