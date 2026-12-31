@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Day, TreeState } from "@grow/engine";
+import { addDays, dateIn, type Day, type TreeState } from "@grow/engine";
 import { age } from "../src/age.ts";
-import { appInviteLink, client, codeFromHash, inviteLink, readCredential } from "../src/api.ts";
+import { appInviteLink, client, codeFromHash, inviteLink, readCredential, type Result } from "../src/api.ts";
 import { workoutStart } from "../src/LogButtons.tsx";
 import { hang, memoriesOf } from "../src/memories.ts";
+import { createSandbox, type Sandbox } from "../src/sandbox.ts";
 import { fromKg, fromMl, toKg, toMl } from "../src/units.ts";
 import { dailySummary, healthSummary, leafSummary, newsFrom, nextStep, vineSummary, weightSummary } from "../src/words.ts";
 
@@ -79,7 +80,7 @@ describe("encouragement", () => {
     expect(newsFrom(tree(), tree({ stage: 1, growth: 2, next: 6 }))).toBe("Your tree is now a sprout! Butterflies moved in.");
     expect(newsFrom(tree({ stage: 5 }), tree({ stage: 6 }))).toBe("Your tree is now General Sherman! An owl moved in.");
     expect(newsFrom(tree(), tree({ growth: 2, next: 6 }))).toBe("Your tree grew. 4 more workouts to become a sprout.");
-    expect(newsFrom(tree({ growth: 2 }), tree({ growth: 3 }))).toBe("A birdhouse for your clearing!");
+    expect(newsFrom(tree({ growth: 2 }), tree({ growth: 3 }))).toBe("A campfire for your clearing!");
     expect(vineSummary(0, 0)).toBe("Your first leaf is one workout away");
     expect(vineSummary(6, 1)).toBe("6 weeks growing, 1 workout this month");
     expect(vineSummary(6, 0)).toBe("6 weeks growing");
@@ -160,5 +161,85 @@ describe("the phone apps", () => {
     expect(healthSummary({ state: "ok", at: 0, found: { ...none, workouts: 1, steps: 7 } })).toMatch(/: 1 workout, 7 days of steps\.$/);
     expect(healthSummary({ state: "ok", at: 0, found: none })).toContain("permission");
     expect(healthSummary({ state: "failed", message: "Offline" })).toBe("Couldn't sync. Offline");
+  });
+});
+
+describe("admin mode", () => {
+  const data = async <T>(reply: Promise<Result<T>>) => {
+    const result = await reply;
+    if (result.kind !== "ok") throw new Error(JSON.stringify(result));
+    return result.data;
+  };
+  const drink = (sandbox: Sandbox, daysAgo: number) =>
+    sandbox.api.setDaily("water", addDays(dateIn(Intl.DateTimeFormat().resolvedOptions().timeZone, Date.now()), -daysAgo), 5000);
+
+  it("never contacts the server", async () => {
+    const fetch = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("offline"));
+    const { api } = createSandbox();
+    await Promise.all([api.tree(), api.me(), api.settings(), api.progress(), api.forest(), api.people(), api.history("2000-01-01", "2100-01-01"),
+      api.addWorkout({ start: new Date().toISOString(), minutes: 30, type: "Run" }), api.setWeight("2026-01-01", 80), api.setCalories("2026-01-01", 2000), api.deleteMe(), api.removePerson({ id: 2, name: "Maya" })]);
+    expect(fetch).not.toHaveBeenCalled();
+    fetch.mockRestore();
+  });
+
+  it("reaches every size exactly, and today's workout still counts", async () => {
+    const sandbox = createSandbox();
+    for (let count = 0; count <= 80; count++) {
+      sandbox.grow(count);
+      expect(sandbox.growth()).toBe(count);
+    }
+    sandbox.grow(12);
+    await sandbox.api.addWorkout({ start: new Date().toISOString(), minutes: 30, type: "Run" });
+    expect(sandbox.growth()).toBe(13);
+  });
+
+  it("adds one workout at a time, as often as you like", () => {
+    const sandbox = createSandbox();
+    for (let count = 1; count <= 30; count++) {
+      sandbox.addOne();
+      expect(sandbox.growth()).toBe(count);
+    }
+  });
+
+  it("lets time pass, rests the tree and welcomes you back", async () => {
+    const sandbox = createSandbox();
+    sandbox.grow(5);
+    sandbox.pass(7);
+    expect((await data(sandbox.api.progress())).progress).toMatchObject({ resting: true, welcomeBack: false });
+    sandbox.addOne();
+    expect((await data(sandbox.api.progress())).progress).toMatchObject({ resting: false, welcomeBack: true });
+    expect(sandbox.growth()).toBe(6);
+  });
+
+  it("shows all three kinds of leaves, and real progress on them", async () => {
+    const sandbox = createSandbox();
+    sandbox.leaves("full");
+    expect(sandbox.health()).toBe(100);
+    sandbox.leaves("thin");
+    expect(sandbox.health()).toBe(25);
+    sandbox.leaves("starting");
+    expect(sandbox.health()).toBe(75);
+    for (let day = 0; day < 5; day++) await drink(sandbox, day);
+    expect(sandbox.health()).toBe(100);
+  });
+
+  it("plants a finished tree and keeps it while the next one grows", async () => {
+    const sandbox = createSandbox();
+    sandbox.setFriends(2);
+    sandbox.grow(79);
+    expect((await sandbox.api.plant("oak")).kind).toBe("failed");
+    sandbox.addOne();
+    await data(sandbox.api.plant("oak"));
+    expect(await data(sandbox.api.tree())).toMatchObject({ tree: "oak", growth: 0, stage: 0 });
+    sandbox.grow(9);
+    const { trees } = await data(sandbox.api.forest());
+    expect(trees).toHaveLength(3);
+    expect(trees[0]).toMatchObject({ you: true, growth: 9, planted: ["sequoia"] });
+  });
+
+  it("can start over before first-run setup", async () => {
+    const sandbox = createSandbox();
+    sandbox.newcomer();
+    expect((await data(sandbox.api.settings())).settings).toBeNull();
   });
 });

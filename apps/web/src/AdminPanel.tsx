@@ -1,0 +1,87 @@
+import { DAY_PARTS, type DayPart } from "@grow/art";
+import { CONFIG, type Surprise } from "@grow/engine";
+import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
+import { setTestHour } from "./Living.tsx";
+import { MOST_FRIENDS, type Sandbox } from "./sandbox.ts";
+import { Slider } from "./Slider.tsx";
+import { capital } from "./words.ts";
+
+/** Every reward one at a time, then a few steps up to the full tree. */
+const STORY = [...Array.from({ length: CONFIG.stages[3] + 1 }, (_, i) => i), 20, 28, 40, 50, 65, 80];
+const STORY_MS = 2600;
+
+function Choice<T>({ label, options, value, onPick }: { label: string; options: [name: string, value: T][]; value?: T; onPick: (value: T) => void }) {
+  return (
+    <div className="choice" role="group" aria-label={label}>
+      <span>{label}</span>
+      <div>{options.map(([name, option]) => <button key={name} aria-pressed={value === option} onClick={() => onPick(option)}>{name}</button>)}</div>
+    </div>
+  );
+}
+
+/** Drives the pretend account from below, while the real screens carry on above. */
+export function AdminPanel({ sandbox, onLeave }: { sandbox: Sandbox; onLeave: () => void }) {
+  useSyncExternalStore(sandbox.subscribe, sandbox.version);
+  const [open, setOpen] = useState(true);
+  const [part, setPart] = useState<DayPart>();
+  /** Where the story is, or null while it isn't playing. */
+  const [chapter, setChapter] = useState<number | null>(null);
+  const growth = sandbox.growth();
+  const health = sandbox.health();
+
+  useEffect(() => {
+    setTestHour(part && DAY_PARTS[part]);
+    return () => setTestHour(undefined);
+  }, [part]);
+  useEffect(() => {
+    if (chapter === null) return;
+    sandbox.grow(STORY[chapter]!);
+    const timer = setTimeout(() => setChapter(chapter + 1 < STORY.length ? chapter + 1 : null), STORY_MS);
+    return () => clearTimeout(timer);
+  }, [chapter, sandbox]);
+  // Lets the page scroll clear of the bar.
+  useEffect(() => {
+    document.body.classList.add("admin");
+    return () => document.body.classList.remove("admin");
+  }, []);
+
+  const act = (what: () => void) => () => {
+    setChapter(null);
+    what();
+  };
+  const row = (children: ReactNode) => <div className="choice"><div>{children}</div></div>;
+  return (
+    <aside className="admin-panel" aria-label="Admin mode">
+      {open && (
+        <div className="controls">
+          <Slider label="Workouts" min={0} max={CONFIG.stages.at(-1)!} value={Math.min(growth, CONFIG.stages.at(-1)!)} detail={String(growth)} onChange={(count) => act(() => sandbox.grow(count))()} />
+          {row(<>
+            <button onClick={act(sandbox.addOne)}>One more workout</button>
+            <button aria-pressed={chapter !== null} onClick={() => setChapter(chapter === null ? 0 : null)}>{chapter === null ? "Play the whole story" : "Stop"}</button>
+          </>)}
+          {row(<>
+            <button onClick={act(() => sandbox.pass(1))}>Next day</button>
+            <button onClick={act(() => sandbox.pass(7))}>Skip a week</button>
+          </>)}
+          <Choice<DayPart | undefined> label="Time of day" value={part} onPick={setPart}
+            options={[["Now", undefined], ...(Object.keys(DAY_PARTS) as DayPart[]).map((name): [string, DayPart] => [capital(name), name])]} />
+          <Choice<"full" | "starting" | "thin" | undefined> label="Leaves" value={health >= 100 ? "full" : health < 45 ? "thin" : health === 75 ? "starting" : undefined} onPick={(how) => how && sandbox.leaves(how)}
+            options={[["Full", "full"], ["Starting", "starting"], ["Wilting", "thin"]]} />
+          <Choice<Surprise | null | undefined> label="Surprise" value={sandbox.surprise()} onPick={sandbox.setSurprise}
+            options={[["By date", undefined], ["None", null], ["Fox", "fox"], ["Rainbow or stars", "sky"]]} />
+          <Choice label="Friends" value={sandbox.friends()} onPick={sandbox.setFriends} options={Array.from({ length: MOST_FRIENDS + 1 }, (_, i): [string, number] => [String(i), i])} />
+          {row(<button onClick={act(() => {
+            sandbox.newcomer();
+            // Setup fills the screen.
+            setOpen(false);
+          })}>Start as a new person</button>)}
+        </div>
+      )}
+      <div className="bar">
+        <span><strong>Admin mode</strong> Made-up data</span>
+        <button className="secondary" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Hide" : "Controls"}</button>
+        <button onClick={onLeave}>Leave</button>
+      </div>
+    </aside>
+  );
+}

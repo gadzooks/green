@@ -54,7 +54,16 @@ export function Living({ paint }: { paint: Paint }) {
   return <canvas ref={canvas} className="living" aria-hidden="true" />;
 }
 
+/** An hour that admin mode shows instead of the real one. */
+let testHour: number | undefined;
+const RELIGHT = "grow:light";
+export function setTestHour(hour: number | undefined) {
+  testHour = hour;
+  dispatchEvent(new Event(RELIGHT));
+}
+
 const now = (): Light => {
+  if (testHour !== undefined) return lightAt(testHour);
   const date = new Date();
   return lightAt(date.getHours() + date.getMinutes() / 60);
 };
@@ -69,8 +78,10 @@ export function useLight(): Light {
     });
     const timer = setInterval(update, 60_000);
     document.addEventListener("visibilitychange", update);
+    addEventListener(RELIGHT, update);
     return () => {
       clearInterval(timer);
+      removeEventListener(RELIGHT, update);
       document.removeEventListener("visibilitychange", update);
     };
   }, []);

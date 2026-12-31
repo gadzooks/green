@@ -13,6 +13,10 @@ FitGrove in a full-screen app that also syncs Apple Health. Web changes reach it
 5. In FitGrove, enter your **write** token. Allow Health access when asked.
 6. Open Settings, Apple Health in FitGrove. It says what the last sync found.
 
+## See everything without waiting
+
+As the owner, open Settings, Admin mode. It is the real app on made-up data: jump to any number of workouts, skip days, change the time of day, add friends, or play the whole story. Nothing reaches the server or Apple Health, and leaving brings your own tree back.
+
 ## Check background sync
 
 Close the app, record a short workout or add one in the Health app, and unlock the phone. Without opening FitGrove, check the live site on another device. iOS decides when to wake the app, so allow an hour or so. Swiping the app away in the app switcher can stop it from being woken.

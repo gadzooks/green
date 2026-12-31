@@ -106,7 +106,9 @@ Changed 2026-12-30 at the owner's request: growth is workouts only. Changed agai
 
 **Resting:** after 7 days without a workout, `computeProgress` says `resting`, and the next workout is a `welcomeBack`. It costs nothing, and the app never mentions missed days.
 
-**Gifts** fill the clearing around a young tree: `CONFIG.gifts` lists one for nearly every workout up to the sapling, because stages alone leave long gaps in the first weeks. They follow growth, so nothing is stored, and a planted tree's successor starts with an empty clearing. `untilReward` says how many workouts until something new, never what. The app shows a wrapped present, and My tree previews only the tree, so rewards stay a surprise (owner's decision).
+**Gifts** fill the clearing around a young tree: `CONFIG.gifts` lists one for nearly every workout up to the sapling, because stages alone leave long gaps in the first weeks. The two that glow, the campfire and the fairy lights, come early (workouts 3 and 5). They follow growth, so nothing is stored, and a planted tree's successor starts with an empty clearing. `untilReward` says how many workouts until something new, never what. The app shows a wrapped present, and My tree previews only the tree, so rewards stay a surprise (owner's decision).
+
+**Admin mode** (Settings, owner only) runs the whole app on made-up data, to see every gift, animal, season, hour and forest size. `sandbox.ts` answers like the API and scores with the real engine, in memory. It must never contact the server, the phone app or saved storage. When you add an API call, add it there too; the types enforce it.
 
 **Weeks** replace streaks (owner's decision, 2026-12-30). `computeProgress` returns the last 8 `weeks`, `activeWeeks` ever and workouts this `month`. A quiet week is only a bud, and `activeWeeks` never falls or starts over. Never build a count that resets.
 
