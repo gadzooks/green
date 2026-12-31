@@ -20,6 +20,10 @@ Four principles settle most questions:
 ## The forest is home
 
 - The forest of friends who joined is the main view. Your own tree is one tap away. **(Owner)**
+- **One screen, no scrolling. (Owner)** The scene fills whatever the controls leave. The weeks on the vine sit right under it, above the logging buttons.
+- **The forest's name hangs across the tree tops** as a banner. **(Owner)** Tapping it lists everyone, and what you share.
+- **Goals live in an acorn. (Owner)** It fills up toward the next stage and wiggles when the next workout brings something new. Tapping it opens the numbers.
+- **Step closer to any tree,** by tapping it or spreading two fingers, and send a cheer from there. Close them, or tap the Forest plank, to step back. **(Owner)**
 - Your tree sets the scenery for everyone's trees on your screen.
 - In a full forest, seeds and seedlings are drawn larger than life. At true scale nobody could find them.
 - The phone comes first. The buttons people use most sit below the picture, within reach of a thumb. **(Owner: mobile first)**
@@ -28,12 +32,13 @@ Four principles settle most questions:
 
 | Tree | Look | Scenery |
 |---|---|---|
-| Giant sequoia | Modeled on General Sherman: rust-red trunk, bare lower half, dead top, fire scar | Sierra grove |
-| Rainforest tree | Vines, blossom, spreading roots | Rainforest at dawn |
-| Oak | Acorn, lobed leaves, heavy limbs, wide crown | Wildflower meadow |
-| Cypress | Tall, narrow Italian cypress | Tuscan hills |
-| Banyan | Low and wide, with roots that drop from the branches and become new trunks | Monsoon garden |
+| Giant sequoia | Modeled on General Sherman: rust-red trunk, bare lower half, dead top, fire scar | Granite peaks and firs, between older sequoias |
+| Rainforest tree | Vines, blossom, spreading roots | A misty valley with a waterfall, palms and hanging vines |
+| Oak | Acorn, lobed leaves, heavy limbs, wide crown | Wildflower meadow with round trees |
+| Cypress | Tall, narrow Italian cypress | Tuscan wheat and vines, with a white road to a farmhouse |
+| Banyan | Low and wide, with roots that drop from the branches and become new trunks | Rice terraces and coconut palms, under monsoon clouds |
 
+- Each tree has its own landscape. The first version drew two and changed the colors, so sequoia looked like the rainforest and cypress like the banyan. **(Owner)**
 - The banyan is for people who want no end point. After 80 workouts, every one still spreads it a little further, and it never has to be planted. **(Owner asked for it)**
 - People choose from these, and can switch without losing progress. **(Owner)**
 - The inspiration is the Amazon and Narnia-like woods, without copying anything from the books or films. **(Owner)**
@@ -67,7 +72,8 @@ Growth and leaves are separate on purpose. A hard week for one shouldn't undo th
 - **Discoveries after the sapling:** a door in the trunk, a kite, a window with someone home, up to a cloud shaped like a whale. They come every one to two weeks at three workouts a week, and live in the tree and the sky, so the clearing doesn't get more crowded.
 - **Small guests:** half a day's water or steps brings a ladybug, snail, dragonfly or hedgehog for the day. Half, so it arrives while the day is still going. It stays if you also work out, and it is only ever for today, so there is no collection to fall behind on.
 - **A surprise to look forward to:** a wrapped present says how many workouts until something new arrives, but never what. **(Owner)** An early version showed an outline of the next gift, which gave it away. My tree previews the tree at any size, but not the gifts or animals still to come.
-- **Seeing what changed:** opening the app after workouts have synced plays them one by one, from the tree you last saw to today's, then lists what arrived. **(Owner)** The list waits until the end, so it doesn't spoil the surprises, and it sits below the logging buttons, so the next workout stays the first thing within reach.
+- **A hint for the curious:** tapping your tree gets a line such as "The grass keeps rustling", which teases what is next without naming it. **(Owner)** Each tap says something else. A friend's bigger tree leaves out gifts you haven't had, so visiting doesn't spoil them.
+- **Seeing what changed:** opening the app after workouts have synced plays them one by one, from the tree you last saw to today's, then lists what arrived. **(Owner)** The list waits until the end, so it doesn't spoil the surprises, and it takes the vine's place above the logging buttons, so the next workout stays the first thing within reach.
 - **Every day looks different:** each workout adds one flower to the meadow, so even one between gifts leaves something. The newest glows. Water or steps bring that day's guest. **(Owner asked for small, distinct daily changes)**
 - **Welcome back:** after a week without workouts, the next one brings your animals walking up to greet you. The time after a lapse is when people most often give up.
 - **The real time of day:** pink morning, clear midday, golden afternoon, red evening, and night with stars and fireflies. **(Owner)**
@@ -92,7 +98,7 @@ A streak turns one missed day into a loss, so there are none. **(Owner)** Instea
 | Water | One tap per glass, no form | Rain |
 | Steps | Type the day's total | Rain |
 | Weigh-in | Starts at your last weight, so it takes a tap or two | Rain |
-| Calories | A plain form, because they never change the tree | None |
+| Calories | A plain form behind the acorn, because they never change the tree | None |
 
 - Tapping the ball or pressing Enter does the same as flicking it, so nobody needs the gesture.
 - The last workout is remembered, so repeating it is one flick.
