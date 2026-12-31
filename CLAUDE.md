@@ -101,6 +101,10 @@ Changed 2026-12-30 at the owner's request: growth is workouts only. Changed agai
 
 **Resting:** after 7 days without a workout, `computeProgress` says `resting`, and the next workout is a `welcomeBack`. It costs nothing, and the app never mentions missed days.
 
+**Gifts** fill the clearing around a young tree: `CONFIG.gifts` lists one for nearly every workout up to the sapling, because stages alone leave long gaps in the first weeks. They follow growth, so nothing is stored, and a planted tree's successor starts with an empty clearing. `untilReward` says how many workouts until something new, never what. The app shows a wrapped present, and My tree previews only the tree, so rewards stay a surprise (owner's decision).
+
+**Weeks** replace streaks (owner's decision, 2026-12-30). `computeProgress` returns the last 8 `weeks`, `activeWeeks` ever and workouts this `month`. A quiet week is only a bud, and `activeWeeks` never falls or starts over. Never build a count that resets.
+
 **Animals** arrive one per stage and never leave. They don't react to leaf health, so nobody loses one by gaining weight.
 
 **Surprises:** `surpriseOn(date)` picks about one day in six for a fox, or a rainbow by day and shooting stars by night. It depends only on the date, so the whole family sees the same one and it can't become a streak.
@@ -136,7 +140,7 @@ Also test: DST changes, day boundaries by timezone, a settings change mid-histor
 | Route | Token | Purpose |
 |---|---|---|
 | `GET /v1/tree` | read | State for all clients |
-| `GET /v1/progress` | write | This week's workouts, and start, average and goal weight |
+| `GET /v1/progress` | write | This week's workouts, recent weeks, and start, average and goal weight |
 | `GET /v1/history?from&to` | write | Logs and daily scores |
 | `GET`, `PUT /v1/settings` | write | Settings |
 | `POST /v1/workouts`, `DELETE /v1/workouts/:id` | write | Manual workouts |
@@ -186,7 +190,7 @@ The forest is the first screen, and shows only your own tree until you join. Tap
 
 - `packages/art/src/trees.js` draws the owner's four canvas trees at any growth and leaf health. The PWA draws them live and animates changes.
 - What moves on top (animals, light, surprises, rewards) is in `apps/web/src/effects.ts` and `wildlife.ts`, at 30 frames a second and only while visible. It stands still under reduced motion.
-- The light follows the device's clock (`lightAt`). Exported pictures are always in daylight.
+- The light follows the device's clock (`lightAt`): morning, midday, afternoon, evening and night, with the sun rising on the left and setting on the right. My tree can preview each. Gifts are in `gifts.ts`. Exported pictures are always in daylight.
 - `pnpm art` uses the same code to export JPGs for clients that can't draw. The Worker serves `/art/{tree}-{season}-{stage}-{cond}.jpg` (336 files) as public static files, with no token.
 - The watch app bundles the natural-season pictures only, cut round for its black screen.
 
@@ -251,7 +255,8 @@ Prove every connection with placeholder art and one stored tree state.
 
 ### M3: Polish
 - [x] Final art and growth animation in the PWA
-- [ ] History, streaks and weight trend
+- [x] Weeks on a vine, instead of streaks
+- [ ] History and weight trend
 - [ ] Always-on watch view, data export
 
 ## Steps only the owner can do

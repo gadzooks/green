@@ -22,5 +22,5 @@ Saved 2026-12-30. Milestones are in `CLAUDE.md`. This is what's waiting, in sugg
 - [ ] Let someone undo a planting made by mistake.
 - [ ] Add database checks to the older tables (dates, sources). They need rebuilding, so take a backup first.
 - [ ] Sync weight from Apple Health, so weigh-ins don't need typing.
-- [ ] M3: history, streaks, weight trend, data export. The always-on watch view is already built.
+- [ ] M3: history, weight trend, data export. The always-on watch view is already built.
 - [ ] After the beta: reset both owner tokens (the write token was shown in chat on 2026-12-30).

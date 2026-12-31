@@ -246,10 +246,16 @@ function walker(c, x, y, s, a) {
 
 /* ---------- the tree ---------- */
 /* the time of day, laid over a finished picture */
+const stars = (c, W, H, kind, light) => {
+  if (!light || light.night < .3 || kind !== 'hills') return; const r = rng(12); c.fillStyle = '#fff';
+  for (let i = 0; i < 90; i++) { const x = r() * W, f = r(), s = H * (.0012 + .0022 * r() * r()); c.globalAlpha = (light.night - .3) / .7 * (1 - f * .8); c.beginPath(); c.arc(x, f * H * .5, s, 0, TAU); c.fill(); }
+  c.globalAlpha = 1;
+};
 function shade(c, W, H, light) {
   if (!light) return;
   c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'multiply'; c.fillStyle = css(light.tint); c.fillRect(0, 0, W, H);
-  if (light.night > 0) { const g = c.createRadialGradient(W * .7, H * .12, 0, W * .7, H * .12, Math.max(W, H) * .6); g.addColorStop(0, css('#a9c4ff', .32 * light.night)); g.addColorStop(1, css('#a9c4ff', 0)); c.globalCompositeOperation = 'screen'; c.fillStyle = g; c.fillRect(0, 0, W, H); }
+  const { color, x, y, strength } = light.glow;
+  if (strength > 0) { const g = c.createRadialGradient(W * x, H * y, 0, W * x, H * y, Math.max(W, H) * .7); g.addColorStop(0, css(color, strength)); g.addColorStop(.35, css(color, strength * .45)); g.addColorStop(1, css(color, 0)); c.globalCompositeOperation = 'screen'; c.fillStyle = g; c.fillRect(0, 0, W, H); }
   c.restore();
 }
 
@@ -261,6 +267,7 @@ export function draw(cv, o = {}) {
   /* the camera pulls back as the tree grows */
   const z = lerp(1.45, 1, Math.pow(g, .6));
   if (o.bare) c.clearRect(0, 0, W, H); else c.drawImage(backdrop(P, T.kind, W, H, gy), cx - cx * z, gy - gy * z, W * z, H * z);
+  if (!o.bare) stars(c, W, H, T.kind, o.light);
   if (h < 1 && !o.bare) { c.fillStyle = `rgba(74,72,70,${(1 - h) * .42})`; c.fillRect(0, 0, W, H); }
 
   const layers = [[], [], [], []], clumps = [];
@@ -389,7 +396,7 @@ function stand(tree, w, h) {
 export function drawForest(cv, { tree, season, trees, light }) {
   const T = TREES[tree] || TREES.rainforest, P = look(T, season), W = cv.width, H = cv.height, c = cv.getContext('2d'), gy = H * .83;
   c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1;
-  c.drawImage(backdrop(P, T.kind, W, H, gy), 0, 0); c.drawImage(ground(P, W, H, gy), 0, 0);
+  c.drawImage(backdrop(P, T.kind, W, H, gy), 0, 0); stars(c, W, H, T.kind, light); c.drawImage(ground(P, W, H, gy), 0, 0);
   const spots = forestSpots(trees.length), w1 = Math.round(Math.min(H, W / trees.length * 1.7)), h1 = Math.round(H * .95), places = [];
   trees.forEach(({ planted = [] }, i) => planted.slice(-PLANTED_SHOWN).forEach((kind, k) => {
     const one = stand({ tree: kind, season, growth: 1, health: 1 }, w1, h1), size = .36 - k * .03, side = k % 2 ? -1 : 1;

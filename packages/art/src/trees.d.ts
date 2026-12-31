@@ -11,6 +11,8 @@ export interface Light {
   tint: readonly [number, number, number];
   /** From 0 by day to 1 at night. */
   night: number;
+  /** Low sun or moonlight. The place is in fractions of the picture. */
+  glow: { color: readonly [number, number, number]; x: number; y: number; strength: number };
 }
 export interface Point {
   x: number;

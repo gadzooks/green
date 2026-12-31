@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, computeProgress, computeTree, DEFAULT_SETTINGS, isDate, leafHealth, replay, surpriseOn, type Logs, type SettingsVersion } from "../src/index.ts";
+import { addDays, CONFIG, computeProgress, computeTree, DEFAULT_SETTINGS, giftsAt, isDate, leafHealth, replay, surpriseOn, untilReward, type Logs, type SettingsVersion } from "../src/index.ts";
 
 const LA = "America/Los_Angeles";
 // 2026-06-01 is a Monday.
@@ -28,7 +28,8 @@ describe("the required fixture", () => {
       v: 1, tree: "sequoia", season: "home", stage: 1, cond: "thriving", growth: 3, health: 80, next: 6, asOf: at("2026-06-15T12:00Z") / 1000,
     });
     expect(computeProgress(versions, fixture, at("2026-06-15T12:00Z"))).toEqual({
-      week: { done: 0, target: 3 }, weight: { startKg: 100, trendKg: 98, goalKg: 90 }, daily: null, resting: false, welcomeBack: false,
+      week: { done: 0, target: 3 }, weight: { startKg: 100, trendKg: 98, goalKg: 90 }, daily: null, resting: false, welcomeBack: false, activeWeeks: 2, month: 3,
+      weeks: [{ start: june(1), workouts: 2, met: false }, { start: june(8), workouts: 1, met: false }, { start: june(15), workouts: 0, met: false }],
     });
   });
 });
@@ -151,6 +152,34 @@ describe("timezones", () => {
 it("recognizes real dates", () => {
   expect(["2026-02-28", "2028-02-29"].every(isDate)).toBe(true);
   expect(["2026-02-29", "2026-13-01", "2026-6-1", "", null].some(isDate)).toBe(false);
+});
+
+describe("weeks", () => {
+  const on = (days: string[], versions = [settings()], now = "2026-07-08T13:00Z") => computeProgress(versions, logs({ workouts: days.map((d) => workout(d)) }), at(now))!;
+  it("counts active weeks without starting over after a quiet one", () => {
+    const progress = on([june(1), june(2), june(3), june(22), "2026-07-07"]);
+    expect(progress.weeks.map((w) => [w.workouts, w.met])).toEqual([[3, true], [0, false], [0, false], [1, false], [0, false], [1, false]]);
+    expect(progress).toMatchObject({ activeWeeks: 3, month: 1 });
+  });
+  it("keeps only the latest weeks, but counts them all", () => {
+    const progress = on([june(1)], [settings()], "2026-12-01T13:00Z");
+    expect(progress.weeks).toHaveLength(CONFIG.vineWeeks);
+    expect(progress.activeWeeks).toBe(1);
+  });
+  it("judges a week by the target of its time", () => {
+    const versions = [settings({ weeklyWorkoutTarget: 1 }), settings({ weeklyWorkoutTarget: 5, effectiveFrom: june(8) })];
+    expect(on([june(1), june(9)], versions, "2026-06-10T13:00Z").weeks.map((w) => w.met)).toEqual([true, false]);
+  });
+});
+
+describe("the first weeks", () => {
+  it("brings something new with every workout until the sapling", () => {
+    const sapling = CONFIG.stages[3];
+    for (let growth = 0; growth < sapling; growth++) expect(untilReward(growth)).toBe(1);
+    expect(untilReward(20)).toBe(8);
+    expect(untilReward(80)).toBeNull();
+    expect(giftsAt(5)).toEqual(["stones", "birdhouse", "sunflowers", "birdbath"]);
+  });
 });
 
 describe("planting a finished tree", () => {

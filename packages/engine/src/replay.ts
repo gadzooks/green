@@ -136,7 +136,22 @@ export function replay(settingsVersions: readonly SettingsVersion[], logs: Logs,
   return days;
 }
 
+export interface Week {
+  /** First day of the week. */
+  start: string;
+  /** Days with a workout. */
+  workouts: number;
+  /** Whether it reached the target that was set at the time. */
+  met: boolean;
+}
+
 export interface Progress {
+  /** The latest weeks, oldest first and including this one. */
+  weeks: Week[];
+  /** Weeks with any workout, ever. It never falls or starts over, unlike a streak. */
+  activeWeeks: number;
+  /** Workout days this calendar month. */
+  month: number;
   week: { done: number; target: number };
   /** Null unless weight fills out the leaves. */
   weight: WeightProgress | null;
@@ -148,17 +163,35 @@ export interface Progress {
   welcomeBack: boolean;
 }
 
+/** Weeks since the start, by the day that starts a week now. */
+function weeksOf(days: readonly Day[], versions: readonly SettingsVersion[], weekStartsOn: number): Week[] {
+  const weeks: Week[] = [];
+  for (const { date, workout } of days) {
+    if (weeks.length === 0 || weekday(date) === weekStartsOn) weeks.push({ start: date, workouts: 0, met: false });
+    const week = weeks.at(-1)!;
+    if (workout) week.workouts += 1;
+    // The last day decides, so changing the target doesn't rescore earlier weeks.
+    week.met = week.workouts > 0 && week.workouts >= versionOn(versions, date).weeklyWorkoutTarget;
+  }
+  return weeks;
+}
+
 /** What the app shows beside the tree. Null before the first settings are saved. */
 export function computeProgress(settingsVersions: readonly SettingsVersion[], logs: Logs, now: number): Progress | null {
   const days = replay(settingsVersions, logs, now);
   const today = days.at(-1);
-  const settings = settingsVersions.toSorted(byDate((v) => v.effectiveFrom)).at(-1);
+  const versions = settingsVersions.toSorted(byDate((v) => v.effectiveFrom));
+  const settings = versions.at(-1);
   if (!today || !settings) return null;
   const goal = settings.leafGoal;
+  const weeks = weeksOf(days, versions, settings.weekStartsOn);
   const [latest, previous] = days.filter((d) => d.workout).slice(-2).reverse();
   return {
     resting: latest !== undefined && daysBetween(latest.date, today.date) >= CONFIG.restDays,
     welcomeBack: latest?.date === today.date && previous !== undefined && daysBetween(previous.date, latest.date) >= CONFIG.restDays,
+    weeks: weeks.slice(-CONFIG.vineWeeks),
+    activeWeeks: weeks.filter((w) => w.workouts > 0).length,
+    month: days.filter((d) => d.workout && d.date.slice(0, 7) === today.date.slice(0, 7)).length,
     week: { done: today.weekWorkouts, target: settings.weeklyWorkoutTarget },
     weight: goal === "weight" ? weightProgress(logs.weights.toSorted(byDate((w) => w.date)), settings.goalWeightKg, today.date) : null,
     daily: goal === "water" || goal === "steps"

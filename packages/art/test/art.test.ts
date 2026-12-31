@@ -1,7 +1,7 @@
 import { CONFIG, TREE_KINDS } from "@grow/engine";
 import { createCanvas } from "@napi-rs/canvas";
 import { beforeAll, expect, it } from "vitest";
-import { AT, draw, drawForest, forestSpots, lightAt, PICTURE_HEALTH, sizeFor, stageName, useCanvas } from "../src/index.ts";
+import { AT, DAY_PARTS, draw, drawForest, forestSpots, lightAt, PICTURE_HEALTH, sizeFor, stageName, useCanvas } from "../src/index.ts";
 
 beforeAll(() => useCanvas(createCanvas));
 
@@ -51,7 +51,16 @@ it("shows finished trees behind the one that is growing", () => {
 });
 
 it("darkens at night and is untouched by day", () => {
-  expect(lightAt(12)).toEqual({ tint: [255, 255, 255], night: 0 });
+  expect(lightAt(12)).toMatchObject({ tint: [255, 255, 255], night: 0, glow: { strength: 0 } });
+  const looks = Object.values(DAY_PARTS).map((hour) => {
+    const canvas = createCanvas(120, 120);
+    draw(canvas, { tree: "oak", season: "home", growth: 0.5, health: 1, light: lightAt(hour) });
+    return canvas.toBuffer("image/png").toString("base64");
+  });
+  expect(new Set(looks).size).toBe(4);
+  // The sun rises on the left and sets on the right.
+  expect(lightAt(DAY_PARTS.morning).glow.x).toBeLessThan(0.3);
+  expect(lightAt(DAY_PARTS.evening).glow.x).toBeGreaterThan(0.7);
   expect(lightAt(23.99).night).toBe(1);
   for (let h = 0; h < 24; h += 0.1) {
     const { tint, night } = lightAt(h);
