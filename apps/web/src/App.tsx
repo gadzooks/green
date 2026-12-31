@@ -1,5 +1,6 @@
 import { dateIn, type Progress, type SettingsVersion, surpriseOn } from "@grow/engine";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { AdminPanel } from "./AdminPanel.tsx";
 import { client } from "./api.ts";
 import { Connect } from "./Connect.tsx";
 import { ForestScreen } from "./ForestScreen.tsx";
@@ -11,9 +12,10 @@ import type { Place } from "./Menu.tsx";
 import { healthSource, tellApp, useHealthStatus } from "./native.ts";
 import { People } from "./People.tsx";
 import { RecentDays } from "./RecentDays.tsx";
+import { createSandbox, type Sandbox } from "./sandbox.ts";
 import { SettingsScreen } from "./SettingsScreen.tsx";
 import { Disconnect, Page, ReadToken } from "./SmallScreens.tsx";
-import { keepStorage, loadForestCopy, loadSnapshot, loadToken, saveForestCopy, saveSnapshot, saveTokens, signOut } from "./storage.ts";
+import { keepStorage, loadForestCopy, loadSnapshot, loadToken, saveForestCopy, saveSnapshot, saveTokens, setTesting, signOut } from "./storage.ts";
 import { TreeScreen } from "./TreeScreen.tsx";
 import { newsFrom } from "./words.ts";
 
@@ -35,7 +37,22 @@ export function App() {
     else tellApp({ type: "disconnect" });
   }, [token]);
 
-  if (token) return <Grow key={token} token={token} onLeave={leave} />;
+  const [sandbox, setSandbox] = useState<Sandbox | null>(null);
+  // Storage switches first, because the new screens read it as they start.
+  const admin = (on: boolean) => {
+    setTesting(on);
+    setSandbox(on ? createSandbox() : null);
+  };
+
+  if (token && sandbox) {
+    return (
+      <>
+        <Grow key="admin" token={token} sandbox={sandbox} onLeave={leave} />
+        <AdminPanel sandbox={sandbox} onLeave={() => admin(false)} />
+      </>
+    );
+  }
+  if (token) return <Grow key={token} token={token} onLeave={leave} onAdmin={() => admin(true)} />;
   return (
     <Connect
       problem={rejected ? "The server rejected that token. Check it, or ask for a new invite code." : null}
@@ -50,8 +67,17 @@ export function App() {
 /** Undefined while loading, null before first-run setup. */
 type SettingsState = SettingsVersion | null | undefined | "view only";
 
-function Grow({ token, onLeave }: { token: string; onLeave: (rejected: boolean) => void }) {
-  const api = useMemo(() => client(token), [token]);
+const never = () => () => {};
+
+function Grow({ token, sandbox, onLeave, onAdmin }: {
+  token: string;
+  /** A pretend account to use instead of the server. */
+  sandbox?: Sandbox;
+  onLeave: (rejected: boolean) => void;
+  onAdmin?: () => void;
+}) {
+  const api = useMemo(() => sandbox?.api ?? client(token), [token, sandbox]);
+  const changes = useSyncExternalStore(sandbox?.subscribe ?? never, () => sandbox?.version() ?? 0);
   const [screen, setScreen] = useState<"tree" | "days" | "forest" | Place>("forest");
   /** Where Back goes: the last screen that shows trees. */
   const [home, setHome] = useState<"forest" | "tree">("forest");
@@ -63,17 +89,24 @@ function Grow({ token, onLeave }: { token: string; onLeave: (rejected: boolean) 
   const [news, setNews] = useState<string | null>(null);
   const [burst, setBurst] = useState<Burst | null>(null);
   const latest = useRef(snapshot);
+  const gone = useRef(false);
+  useEffect(() => {
+    gone.current = false;
+    return () => {
+      gone.current = true;
+    };
+  }, []);
 
   const refresh = useCallback(async () => {
     if (document.visibilityState !== "visible") return;
     const [tree, saved, current, family] = await Promise.all([api.tree(), api.settings(), api.progress(), api.forest()]);
     // A slow reply must not bring back a token that has since been removed.
-    if (loadToken() !== token) return;
+    if (gone.current || loadToken() !== token) return;
     if (tree.kind === "unauthorized") {
       // Check twice before asking for the token again.
       await new Promise((resolve) => setTimeout(resolve, RECHECK_MS));
       const again = await api.tree();
-      if (loadToken() !== token) return;
+      if (gone.current || loadToken() !== token) return;
       if (again.kind === "unauthorized") return onLeave(true);
       return setProblem("The server didn't recognize this device for a moment. Reopen the app to refresh");
     }
@@ -86,7 +119,11 @@ function Grow({ token, onLeave }: { token: string; onLeave: (rejected: boolean) 
     }
     if (tree.kind !== "ok") return setProblem(tree.kind === "failed" ? tree.message : "No access");
     const next = { tree: tree.data, fetchedAt: Date.now() };
-    setNews(latest.current && newsFrom(latest.current.tree, next.tree, current.kind === "ok" && current.data.progress?.welcomeBack));
+    // A second refresh, such as after a health sync, must not wipe news that was just shown.
+    const fresh = latest.current && newsFrom(latest.current.tree, next.tree, current.kind === "ok" && current.data.progress?.welcomeBack);
+    if (fresh) setNews(fresh);
+    // However a workout arrives, even through a health sync, it gets its sunlight.
+    if (latest.current && next.tree.growth > latest.current.tree.growth) setBurst({ kind: "sun", at: performance.now() });
     latest.current = next;
     saveSnapshot(next);
     setSnapshot(next);
@@ -103,13 +140,16 @@ function Grow({ token, onLeave }: { token: string; onLeave: (rejected: boolean) 
       window.removeEventListener("online", refresh);
     };
   }, [refresh]);
+  useEffect(() => {
+    if (changes > 0) refresh();
+  }, [changes, refresh]);
 
   const editable = settings && settings !== "view only" ? settings : null;
   // After first-run setup, so the phone app asks for Health access once there is a tree to grow.
   const ready = editable !== null;
   useEffect(() => {
-    if (ready) tellApp({ type: "connect", token });
-  }, [ready, token]);
+    if (ready && !sandbox) tellApp({ type: "connect", token });
+  }, [ready, token, sandbox]);
   const health = useHealthStatus();
   useEffect(() => {
     if (health?.state === "ok") refresh();
@@ -127,6 +167,7 @@ function Grow({ token, onLeave }: { token: string; onLeave: (rejected: boolean) 
   }, [news]);
 
   const open = (next: typeof screen) => {
+    if (next === "admin") return onAdmin?.();
     setNews(null);
     if (next === "forest" || next === "tree") setHome(next);
     setScreen(next);
@@ -146,7 +187,8 @@ function Grow({ token, onLeave }: { token: string; onLeave: (rejected: boolean) 
     if (what !== "calories") setBurst({ kind: what === "workout" ? "sun" : "rain", at: performance.now() });
     refresh();
   };
-  const surprise = surpriseOn(dateIn(editable?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone, Date.now()));
+  const chosen = sandbox?.surprise();
+  const surprise = chosen !== undefined ? chosen : surpriseOn(dateIn(editable?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone, Date.now()));
 
   const back = () => open(home);
   if (settings === null || (screen === "goals" && editable)) {

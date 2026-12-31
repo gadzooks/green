@@ -58,7 +58,7 @@ Growth and leaves are separate on purpose. A hard week for one shouldn't undo th
 ## Reasons to come back
 
 - **Animals:** each stage brings a visitor: butterflies, a rabbit, a songbird, a squirrel, a baby deer, then an owl. **(Owner asked for animals)** They never leave or look sad. In an early prototype they left when health dropped. In the app that could mean losing a deer for gaining a pound, so it was removed.
-- **A clearing that fills up:** nearly every workout up to the sapling adds something around the tree: a path, a birdhouse, a pond, a campfire, fairy lights. **(Owner asked for more pull in the first weeks)** Stages alone come at workouts 2, 6 and 14, which left most early workouts with nothing to show.
+- **A clearing that fills up:** nearly every workout up to the sapling adds something around the tree: a path, a birdhouse, a pond, a campfire, fairy lights. **(Owner asked for more pull in the first weeks)** Stages alone come at workouts 2, 6 and 14, which left most early workouts with nothing to show. The two that glow at night come early, because they change the scene most.
 - **A surprise to look forward to:** a wrapped present says how many workouts until something new arrives, but never what. **(Owner)** An early version showed an outline of the next gift, which gave it away. My tree previews the tree at any size, but not the gifts or animals still to come.
 - **Welcome back:** after a week without workouts, the next one brings your animals walking up to greet you. The time after a lapse is when people most often give up.
 - **The real time of day:** pink morning, clear midday, golden afternoon, red evening, and night with stars and fireflies. **(Owner)**
@@ -88,6 +88,7 @@ A streak turns one missed day into a loss, so there are none. **(Owner)** Instea
 - Tapping the ball or pressing Enter does the same as flicking it, so nobody needs the gesture.
 - The last workout is remembered, so repeating it is one flick.
 - The sheet leaves the tree in view, because watching it react is the point.
+- A workout that arrives through Apple Health gets the same sun sparks as one that was flicked.
 
 ## Motion and accessibility
 

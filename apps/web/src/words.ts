@@ -42,7 +42,7 @@ export const RESTING = "Your tree has been resting. Any workout wakes it up.";
 export function newsFrom(before: TreeState, after: TreeState, welcomeBack = false): string | null {
   if (welcomeBack && after.growth > before.growth) return "Welcome back! Your tree is glad to see you.";
   // Planting a finished tree starts a new one.
-  if (after.stage < before.stage && after.growth === 0) return "Planted for good. Here's your new seed.";
+  if (before.next === null && after.growth === 0) return "Planted for good. Here's your new seed.";
   if (after.stage > before.stage) return `Your tree is now ${stageName(after.tree, after.stage) === "General Sherman" ? "General Sherman" : toBecome({ ...after, stage: after.stage - 1 })}! ${newVisitor(after.stage)}`.trim();
   const gift = giftsAt(after.growth).slice(giftsAt(before.growth).length).at(-1);
   if (gift) return `${capital(GIFT_NAMES[gift])} for your clearing!`;

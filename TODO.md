@@ -14,6 +14,7 @@ Saved 2026-12-30. Milestones are in `CLAUDE.md`. This is what's waiting, in sugg
 - [ ] **Put the iPhone app on the phone** and check Health sync, also in the background (`docs/iphone.md`).
 - [ ] Garmin is on hold (owner, 2026-12-30).
 - [ ] Only if the app falls short: on the iPhone, check how Shortcuts shows a workout's start and duration ("Check first" in `docs/shortcut.md`). This decides whether workouts can sync.
+- [ ] Walk through Admin mode on the iPhone, from a new person to a planted tree.
 - [ ] Check the forest on the iPhone: smooth animation, battery use, flicking a workout, and sharing the "Seed to today" clip.
 - [ ] Only if the app falls short: build the Shortcut and its automation (`docs/shortcut.md`).
 

@@ -6,6 +6,16 @@ export interface Snapshot {
   fetchedAt: number;
 }
 
+/** In admin mode nothing here is read or written, so made-up trees never replace the real copies. */
+let testing = false;
+export const isTesting = () => testing;
+export const setTesting = (on: boolean) => {
+  testing = on;
+};
+const save = (key: string, value: unknown) => {
+  if (!testing) localStorage.setItem(key, JSON.stringify(value));
+};
+
 const TOKEN = "grow.token";
 /** Kept only so it can be copied into the widget. The server stores just its hash. */
 const READ_TOKEN = "grow.readToken";
@@ -37,19 +47,20 @@ export function signOut() {
   for (const key of [TOKEN, READ_TOKEN, SNAPSHOT, OLD_SNAPSHOT, FOREST, OLD_FOREST, LAST_WORKOUT]) localStorage.removeItem(key);
 }
 
-export const saveSnapshot = (s: Snapshot) => localStorage.setItem(SNAPSHOT, JSON.stringify(s));
+export const saveSnapshot = (s: Snapshot) => save(SNAPSHOT, s);
 
 /** What to offer first next time. */
 export interface LastWorkout {
   type: string;
   minutes: number;
 }
-export const saveLastWorkout = (workout: LastWorkout) => localStorage.setItem(LAST_WORKOUT, JSON.stringify(workout));
+export const saveLastWorkout = (workout: LastWorkout) => save(LAST_WORKOUT, workout);
 export const loadLastWorkout = () => load<LastWorkout>(LAST_WORKOUT);
 
-export const saveForestCopy = (forest: Forest) => localStorage.setItem(FOREST, JSON.stringify(forest));
+export const saveForestCopy = (forest: Forest) => save(FOREST, forest);
 
 function load<T>(key: string): T | null {
+  if (testing) return null;
   try {
     return JSON.parse(localStorage.getItem(key) ?? "null");
   } catch {

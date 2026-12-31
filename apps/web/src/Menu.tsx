@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { Client } from "./api.ts";
 import { healthSource } from "./native.ts";
-import { loadReadToken } from "./storage.ts";
+import { isTesting, loadReadToken } from "./storage.ts";
 
-export type Place = "look" | "goals" | "health" | "widget" | "people" | "device";
+export type Place = "look" | "goals" | "health" | "widget" | "people" | "device" | "admin";
 
 interface Props {
   api: Client;
@@ -20,13 +20,16 @@ export function Menu({ api, editable, onOpen }: Props) {
     api.me().then((me) => setOwner(me.kind === "ok" && me.data.owner));
   }, [api]);
 
+  // Admin mode has no real account, phone or token to manage.
+  const real = !isTesting();
   const planks: [Place, string, string, boolean][] = [
     ["look", "My tree", "Kind, season and a peek ahead", true],
     ["goals", "Goals", "Workouts, weight, units and timezone", editable],
-    ["health", healthSource() ?? "Health", "Workouts, steps, water, food and weight", editable && healthSource() !== null],
-    ["widget", "Widget and watch", "Copy the token they need", editable && loadReadToken() !== null],
+    ["health", healthSource() ?? "Health", "Workouts, steps, water, food and weight", editable && real && healthSource() !== null],
+    ["widget", "Widget and watch", "Copy the token they need", editable && real && loadReadToken() !== null],
     ["people", "People", "Invite someone to grow their own", editable && owner],
-    ["device", "This device", "Disconnect from your tree", true],
+    ["admin", "Admin mode", "Try everything with made-up data", editable && owner],
+    ["device", "This device", "Disconnect from your tree", real],
   ];
 
   return (
