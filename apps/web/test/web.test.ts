@@ -6,7 +6,7 @@ import { MOST_STEPS, sinceSummary, stepsBetween } from "../src/comeback.ts";
 import { workoutStart } from "../src/LogButtons.tsx";
 import { hintFor, nextReward, REWARD_HINTS } from "../src/hints.ts";
 import { GIFT_NAMES } from "../src/gifts.ts";
-import { VISITOR_NAMES } from "../src/wildlife.ts";
+import { VISITOR_NAMES, visitorsAt } from "../src/wildlife.ts";
 import { hang, memoriesOf } from "../src/memories.ts";
 import { createSandbox, type Sandbox } from "../src/sandbox.ts";
 import { fromKg, fromMl, toKg, toMl } from "../src/units.ts";
@@ -102,6 +102,19 @@ describe("encouragement", () => {
   });
 });
 
+describe("animals", () => {
+  it("shares six with every tree, and adds two of its own that no other tree has", () => {
+    const all = TREE_KINDS.map((kind) => visitorsAt(kind, 6));
+    for (const animals of all) expect(animals).toHaveLength(8);
+    expect(new Set(all.flat()).size).toBe(6 + 2 * TREE_KINDS.length);
+    for (const kind of TREE_KINDS) for (let stage = 0; stage < 6; stage++) expect(visitorsAt(kind, stage + 1).slice(0, visitorsAt(kind, stage).length)).toEqual(visitorsAt(kind, stage));
+  });
+  it("announces them together", () => {
+    expect(newsFrom(tree({ stage: 3, growth: 27 }), tree({ stage: 4, growth: 28 }))).toMatch(/A squirrel and Bigfoot moved in\.$/);
+    expect(sinceSummary({ before: tree({ tree: "banyan", stage: 3, growth: 27 }), after: tree({ tree: "banyan", stage: 4, growth: 28 }) }).brought).toContain("a tiger");
+  });
+});
+
 describe("hints", () => {
   it("never name what is coming", () => {
     const small = new Set(["a", "an", "the", "in", "of", "on", "up", "like", "shaped", "baby", "tiny", "lit", "ring"]);
@@ -111,17 +124,19 @@ describe("hints", () => {
     }
   });
   it("know the next reward at every size", () => {
-    expect([0, 1, 2, 13, 14, 79].map(nextReward)).toEqual(["stones", "butterfly", "campfire", "bird", "door", "owl"]);
-    expect(nextReward(CONFIG.stages.at(-1)!)).toBeNull();
+    expect([0, 1, 2, 13, 14, 79].map((growth) => nextReward(growth, "sequoia"))).toEqual(["stones", "butterfly", "campfire", "cub", "door", "owl"]);
+    const stars = { sequoia: "bigfoot", rainforest: "jaguar", oak: "dragon", cypress: "pegasus", banyan: "tiger" };
+    for (const kind of TREE_KINDS) expect(nextReward(27, kind)).toBe(stars[kind]);
+    expect(nextReward(CONFIG.stages.at(-1)!, "oak")).toBeNull();
   });
   it("move on with each tap, and come around again", () => {
-    const seed = { growth: 0, stage: 0 };
+    const seed = { tree: "oak", growth: 0, stage: 0 } as const;
     expect(hintFor(seed, 0, false)).toMatch(/One more workout/);
-    expect(hintFor({ growth: 14, stage: 3 }, 0, false)).toMatch(/3 workouts to go/);
+    expect(hintFor({ tree: "oak", growth: 14, stage: 3 }, 0, false)).toMatch(/3 workouts to go/);
     expect(hintFor(seed, 1, false)).not.toBe(hintFor(seed, 0, false));
     expect(hintFor(seed, 2, true)).toMatch(/lantern/);
     expect(hintFor(seed, 2, false)).toBe(hintFor(seed, 0, false));
-    expect(hintFor({ growth: 200, stage: 6 }, 0, false)).toBeTruthy();
+    expect(hintFor({ tree: "oak", growth: 200, stage: 6 }, 0, false)).toBeTruthy();
   });
 });
 

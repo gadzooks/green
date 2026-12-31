@@ -188,7 +188,7 @@ function Grove({ trees, scene: { tree, season }, burst, surprise, guest, wrapped
             arrived.current.set(key, share);
             if (one.you) posy(c, place, one.growth, 1 / place.scale, t);
             if (one.you) newestGift(c, place, wrapped ? NOTHING_YET : one.growth, 1 / place.scale, t, light);
-            companion(c, place, one.stage, share, 1 / place.scale, t + i * 3.7);
+            companion(c, place, one.tree, one.stage, share, 1 / place.scale, t + i * 3.7);
             if (one.you && guest) guestBeside(c, place, guest, guestIn(dt), 1 / place.scale, t);
           });
           dusk(c, w, h, light);

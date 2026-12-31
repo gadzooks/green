@@ -25,19 +25,22 @@ export function NextStep(props: Props) {
   const from = CONFIG.stages[tree.stage] ?? 0;
   const share = tree.next === null ? 1 : (tree.growth - from) / (tree.next - from);
   // Even an empty one shows a little, so it reads as something that fills.
-  const level = 58 - (0.1 + 0.9 * share) * 36;
+  const level = 57 - (0.24 + 0.76 * share) * 33;
   return (
     <div className="lead">
       <p>{progress?.resting ? RESTING : nextStep(tree)}</p>
       <button className={untilReward(tree.growth) === 1 ? "acorn ready" : "acorn"} aria-haspopup="dialog" aria-label="Your goals" onClick={() => setOpen(true)}>
         <svg viewBox="0 0 64 64" aria-hidden="true">
-          <clipPath id="acorn-nut"><path d="M14 26C13 42 22 52 32 58C42 52 51 42 50 26Z" /></clipPath>
+          <clipPath id="acorn-nut"><path d="M13 25C11 41 19 51 28 54.500Q32 60 36 54.500C45 51 53 41 51 25Z" /></clipPath>
           <g clipPath="url(#acorn-nut)">
             <rect className="nut" x="10" y="20" width="44" height="40" />
             <rect className="full" x="10" y={level} width="44" height="40" />
-            <path className="gleam" d="M20 30C20 38 23 44 27 48" />
+            <path className="shade" d="M44 24C46 38 40 50 30 57L56 60V24Z" />
+            <path className="gleam" d="M20 33C20 38 21.500 41 23.500 44" />
           </g>
-          <path className="cap" d="M9 27C8 14 20 10 32 10S56 14 55 27C48 31 16 31 9 27Z" />
+          <path className="cap" d="M8 26C7 14 19 9 32 9S57 14 56 26C48 31.500 16 31.500 8 26Z" />
+          <path className="scales" d="M12 20q5 4 10 0q5 4 10 0q5 4 10 0q5 4 10 0M17 14q5 3.500 10 0q5 3.500 10 0q5 3.500 10 0M11 25.500q5 4 10.500 1.500q5 3.500 10.500 0q5 3.500 10.500 0q5.500 2 10.500 -1.500" />
+          <path className="leaf" d="M35 7C40 0 50 0 56 5C51 11 42 12 35 7Z" />
           <path className="stem" d="M32 11C32 7 34 5 37 4" />
         </svg>
       </button>

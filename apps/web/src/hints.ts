@@ -1,5 +1,5 @@
-import { CONFIG, type Gift, type TreeState, untilReward } from "@grow/engine";
-import { VISITORS, type Visitor } from "./wildlife.ts";
+import { CONFIG, type Gift, type TreeKind, type TreeState, untilReward } from "@grow/engine";
+import { newAt, type Visitor } from "./wildlife.ts";
 import { plural } from "./words.ts";
 
 /** Teases what the next reward is like, and never names it. A test checks that. */
@@ -32,6 +32,16 @@ export const REWARD_HINTS: Record<Gift | Visitor, string> = {
   squirrel: "Somebody has been eyeing your branches.",
   fawn: "Someone shy is watching from the edge of the clearing.",
   owl: "Someone wise only visits the biggest trees.",
+  cub: "Something has been at the berries again.",
+  bigfoot: "Those are very large footprints.",
+  capuchin: "Who keeps dropping banana peels?",
+  langur: "Who keeps dropping banana peels?",
+  jaguar: "Two golden eyes are watching from the ferns.",
+  tiger: "The reeds have stripes today. Or do they?",
+  badger: "Somebody has been digging in the bluebells.",
+  dragon: "Was that a puff of smoke?",
+  goat: "You can hear hooves on the rocks.",
+  pegasus: "A white feather just floated down.",
 };
 
 /** What the tree itself feels like at each stage. */
@@ -45,17 +55,17 @@ const TREE_HINTS = [
   "It has seen every one of your workouts.",
 ];
 
-/** What arrives next: a gift, or an animal with the next stage. Null when there is nothing left. */
-export function nextReward(growth: number): Gift | Visitor | null {
+/** What arrives next: a gift, or an animal with the next stage. The tree's own animal comes before a shared one. Null when there is nothing left. */
+export function nextReward(growth: number, tree: TreeKind): Gift | Visitor | null {
   const away = untilReward(growth);
   if (away === null) return null;
   const at = growth + away;
-  return VISITORS[CONFIG.stages.findIndex((min) => min === at) - 1] ?? CONFIG.gifts.find((gift) => gift.at === at)?.name ?? null;
+  return newAt(tree, CONFIG.stages.findIndex((min) => min === at)).at(-1) ?? CONFIG.gifts.find((gift) => gift.at === at)?.name ?? null;
 }
 
 /** What the tree tells someone who taps it. Each tap moves on to the next thing. */
-export function hintFor({ growth, stage }: Pick<TreeState, "growth" | "stage">, tap: number, lanterns: boolean): string {
-  const reward = nextReward(growth);
+export function hintFor({ tree, growth, stage }: Pick<TreeState, "tree" | "growth" | "stage">, tap: number, lanterns: boolean): string {
+  const reward = nextReward(growth, tree);
   const away = untilReward(growth);
   const hints = [
     ...(reward && away ? [`${REWARD_HINTS[reward]} ${away === 1 ? "One more workout and you'll know." : `${plural(away, "workout")} to go.`}`] : []),

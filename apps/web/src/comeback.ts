@@ -44,7 +44,7 @@ export function sinceSummary({ before, after }: Since): { grew: string; brought:
   return {
     grew: `${plural(workouts, "workout")} grew your tree.${became}`,
     brought: [
-      ...visitorsAt(after.stage).slice(before.stage).map((name) => VISITOR_NAMES[name]),
+      ...visitorsAt(after.tree, after.stage).slice(visitorsAt(after.tree, before.stage).length).map((name) => VISITOR_NAMES[name]),
       ...giftsAt(after.growth).slice(giftsAt(before.growth).length).map((name) => GIFT_NAMES[name]),
       ...(after.health > before.health ? ["fuller leaves"] : []),
       workouts === 1 ? "a new flower" : `${workouts} new flowers`,
