@@ -1,5 +1,5 @@
 import { draw, leavesFor, sizeFor, stageName } from "@grow/art";
-import { TREE_KINDS, type Season, type TreeKind } from "@grow/engine";
+import { ENDLESS_TREE, TREE_KINDS, type Season, type TreeKind } from "@grow/engine";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { Client } from "./api.ts";
 import type { Memory } from "./memories.ts";
@@ -9,7 +9,7 @@ const day = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "short"
 const short = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
 export const weekName = (week: string) => `Week of ${short.format(new Date(week))}`;
 
-function Popup({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Popup({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => dialog.current?.showModal(), []);
   return (
@@ -45,7 +45,7 @@ export function PlantDialog({ api, tree, season, onClose }: { api: Client; tree:
   };
   return (
     <Popup title="Plant it for good" onClose={() => onClose(false)}>
-      <p>{stageName(tree, 6)} will stand in the forest from now on, and you'll start again from a seed. This can't be undone. What will you grow next?</p>
+      <p>{stageName(tree, 6)} will stand in the forest from now on, and you'll start again from a seed. {tree === ENDLESS_TREE && "A banyan never has to stop spreading, so there's no hurry. "}This can't be undone. What will you grow next?</p>
       <div className="trees">
         {TREE_KINDS.map((kind) => (
           <button key={kind} disabled={busy} onClick={() => plant(kind)}>

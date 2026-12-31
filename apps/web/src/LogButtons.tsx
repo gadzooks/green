@@ -5,8 +5,8 @@ import { calm } from "./Living.tsx";
 import { loadLastWorkout, saveLastWorkout } from "./storage.ts";
 import { fromKg, fromMl, GLASS_ML, toKg, waterUnit } from "./units.ts";
 
-type Sheet = "workout" | "calories" | "weight" | "steps";
-export type Logged = Sheet | "water";
+type Sheet = "workout" | "weight" | "steps";
+export type Logged = Sheet | "water" | "calories";
 
 interface Props {
   api: Client;
@@ -18,7 +18,7 @@ interface Props {
 export function LogButtons({ api, settings, daily, onSaved }: Props) {
   const [open, setOpen] = useState<Sheet | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const Dialog = open && { workout: WorkoutSheet, weight: WeighSheet, calories: CaloriesDialog, steps: StepsSheet }[open];
+  const Dialog = open && { workout: WorkoutSheet, weight: WeighSheet, steps: StepsSheet }[open];
   const start = (what: Sheet) => {
     // The sheet covers the lower half, so the tree above it stays in view.
     scrollTo(0, 0);
@@ -45,13 +45,28 @@ export function LogButtons({ api, settings, daily, onSaved }: Props) {
         {leafGoals.includes("steps") && <button className="leafy" onClick={() => start("steps")}>Log steps<small>Fills out its leaves</small></button>}
         {/* One tap, no form: the easiest habit gets the easiest button. */}
         {leafGoals.includes("water") && <button className="water" onClick={drink}>Drink a glass<small>{fromMl(GLASS_ML, units)} {waterUnit(units)}, waters its leaves</small></button>}
-        <button className="quiet" onClick={() => setOpen("calories")}>Log calories</button>
       </div>
       <p role="alert">{error}</p>
       {Dialog && (
         <Dialog api={api} settings={settings} onClose={(saved) => {
           setOpen(null);
           if (saved) onSaved(open);
+        }} />
+      )}
+    </>
+  );
+}
+
+/** Kept apart from the other habits, because calories never change the tree. */
+export function CaloriesButton({ api, settings, onSaved }: Pick<Props, "api" | "settings" | "onSaved">) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button className="secondary" onClick={() => setOpen(true)}>Log calories</button>
+      {open && (
+        <CaloriesDialog api={api} settings={settings} onClose={(saved) => {
+          setOpen(false);
+          if (saved) onSaved("calories");
         }} />
       )}
     </>

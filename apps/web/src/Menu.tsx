@@ -3,7 +3,7 @@ import type { Client } from "./api.ts";
 import { healthSource } from "./native.ts";
 import { isTesting, loadReadToken } from "./storage.ts";
 
-export type Place = "look" | "goals" | "health" | "widget" | "people" | "device" | "admin";
+export type Place = "family" | "look" | "goals" | "health" | "widget" | "people" | "device" | "admin";
 
 interface Props {
   api: Client;
@@ -23,6 +23,7 @@ export function Menu({ api, editable, onOpen }: Props) {
   // Admin mode has no real account, phone or token to manage.
   const real = !isTesting();
   const planks: [Place, string, string, boolean][] = [
+    ["family", "Family forest", "Who is here, and what you share", editable],
     ["look", "My tree", "Kind, season and a peek ahead", true],
     ["goals", "Goals", "Workouts, weight, units and timezone", editable],
     ["health", healthSource() ?? "Health", "Workouts, steps, water, food and weight", editable && real && healthSource() !== null],
@@ -34,7 +35,9 @@ export function Menu({ api, editable, onOpen }: Props) {
 
   return (
     <>
-      <button className="plank menu-button" aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>Settings</button>
+      <button className="menu-button" aria-haspopup="dialog" aria-label="Settings" onClick={() => dialog.current?.showModal()}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.500v19M5 5h11l3 2.500-3 2.500H5ZM19 12.500H8L5 15l3 2.500h11Z" /></svg>
+      </button>
       <dialog
         ref={dialog}
         className="signpost"
@@ -56,5 +59,14 @@ export function Menu({ api, editable, onOpen }: Props) {
         <button className="quiet" onClick={() => dialog.current?.close()}>Close</button>
       </dialog>
     </>
+  );
+}
+
+/** On the other corner, so both planks sit where a thumb expects them. */
+export function BackToForest({ onBack }: { onBack: () => void }) {
+  return (
+    <button className="plank back-plank" onClick={onBack} aria-label="Back to the forest">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 5.500 8 12l6.500 6.500" /></svg>Forest
+    </button>
   );
 }

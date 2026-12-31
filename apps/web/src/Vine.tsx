@@ -3,19 +3,20 @@ import { vineSummary } from "./words.ts";
 
 /** Newcomers see a whole month of room to grow, not a single leaf. */
 const FEWEST = 4;
-const STEP = 40;
+/** Wide enough to fill the page, however few weeks there are. */
+const stepFor = (count: number) => Math.max(40, 224 / count);
 
 /** Weeks as a vine: a leaf for any workout, a flower for reaching the target. A quiet week is only a bud. */
 export function Vine({ weeks, activeWeeks, month }: Pick<Progress, "weeks" | "activeWeeks" | "month">) {
   const count = Math.max(FEWEST, weeks.length);
+  const STEP = stepFor(count);
   const width = count * STEP;
   const y = (i: number) => 26 + Math.sin(i * 1.3) * 4;
   const stem = Array.from({ length: count * 4 + 1 }, (_, i) => `${i ? "L" : "M"}${(i * STEP) / 4} ${y(i / 4 - 0.5).toFixed(1)}`).join("");
   const grown = ((weeks.length - 0.5) / count) * 100;
   return (
     <div className="vine">
-      <span>Your weeks</span>
-      <span>{vineSummary(activeWeeks, month)}</span>
+      <p>{vineSummary(activeWeeks, month)}</p>
       <svg viewBox={`0 0 ${width} 52`} role="img" aria-label={weeks.map((w) => `Week of ${w.start}: ${w.workouts} workouts${w.met ? ", goal met" : ""}`).join(". ")}>
         <path className="stem ahead" d={stem} />
         <path className="stem" d={stem} pathLength={100} strokeDasharray={`${grown} 100`} />

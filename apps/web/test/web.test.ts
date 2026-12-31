@@ -1,9 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { addDays, dateIn, type Day, type TreeState } from "@grow/engine";
+import { addDays, CONFIG, dateIn, type Day, TREE_KINDS, type TreeState } from "@grow/engine";
 import { age } from "../src/age.ts";
 import { appInviteLink, client, codeFromHash, inviteLink, readCredential, type Result } from "../src/api.ts";
 import { MOST_STEPS, sinceSummary, stepsBetween } from "../src/comeback.ts";
 import { workoutStart } from "../src/LogButtons.tsx";
+import { hintFor, nextReward, REWARD_HINTS } from "../src/hints.ts";
+import { GIFT_NAMES } from "../src/gifts.ts";
+import { VISITOR_NAMES } from "../src/wildlife.ts";
 import { hang, memoriesOf } from "../src/memories.ts";
 import { createSandbox, type Sandbox } from "../src/sandbox.ts";
 import { fromKg, fromMl, toKg, toMl } from "../src/units.ts";
@@ -96,6 +99,29 @@ describe("encouragement", () => {
     expect(newsFrom(tree(), tree())).toBeNull();
     expect(newsFrom(tree(), tree({ growth: 2 }), true)).toMatch(/^Welcome back/);
     expect(newsFrom(tree({ stage: 6, growth: 81, next: null }), tree({ growth: 0 }))).toMatch(/^Planted/);
+  });
+});
+
+describe("hints", () => {
+  it("never name what is coming", () => {
+    const small = new Set(["a", "an", "the", "in", "of", "on", "up", "like", "shaped", "baby", "tiny", "lit", "ring"]);
+    for (const [key, name] of Object.entries({ ...GIFT_NAMES, ...VISITOR_NAMES })) {
+      const said = REWARD_HINTS[key as keyof typeof REWARD_HINTS].toLowerCase();
+      for (const word of name.toLowerCase().split(/[^a-z]+/).filter((w) => w && !small.has(w))) expect(said).not.toMatch(new RegExp(`\\b${word}s?\\b`));
+    }
+  });
+  it("know the next reward at every size", () => {
+    expect([0, 1, 2, 13, 14, 79].map(nextReward)).toEqual(["stones", "butterfly", "campfire", "bird", "door", "owl"]);
+    expect(nextReward(CONFIG.stages.at(-1)!)).toBeNull();
+  });
+  it("move on with each tap, and come around again", () => {
+    const seed = { growth: 0, stage: 0 };
+    expect(hintFor(seed, 0, false)).toMatch(/One more workout/);
+    expect(hintFor({ growth: 14, stage: 3 }, 0, false)).toMatch(/3 workouts to go/);
+    expect(hintFor(seed, 1, false)).not.toBe(hintFor(seed, 0, false));
+    expect(hintFor(seed, 2, true)).toMatch(/lantern/);
+    expect(hintFor(seed, 2, false)).toBe(hintFor(seed, 0, false));
+    expect(hintFor({ growth: 200, stage: 6 }, 0, false)).toBeTruthy();
   });
 });
 
@@ -315,6 +341,19 @@ describe("admin mode", () => {
     const { trees } = await data(sandbox.api.forest());
     expect(trees).toHaveLength(3);
     expect(trees[0]).toMatchObject({ you: true, growth: 9, planted: ["sequoia"] });
+  });
+
+  it("grows every kind of tree side by side", async () => {
+    const sandbox = createSandbox();
+    sandbox.setLook({ tree: "oak", season: "winter" });
+    sandbox.setLineup(true);
+    sandbox.grow(40);
+    const forest = async () => (await data(sandbox.api.forest())).trees;
+    expect((await forest()).map((t) => t.tree).sort()).toEqual([...TREE_KINDS].sort());
+    expect((await forest()).every((t) => t.growth === 40 && t.season === "winter")).toBe(true);
+    expect((await forest()).filter((t) => t.you).map((t) => t.tree)).toEqual(["oak"]);
+    sandbox.setFriends(2);
+    expect((await forest()).map((t) => t.name)).toEqual(["You", "Maya", "Theo"]);
   });
 
   it("can start over before first-run setup", async () => {

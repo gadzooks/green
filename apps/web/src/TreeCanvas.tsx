@@ -18,8 +18,10 @@ interface Props extends Look {
   label: string;
   /** How long to take when growth or health changes. */
   duration: number;
-  /** Workouts that decide which gifts and animals show. A preview passes the real number, to keep the rest a surprise. */
+  /** Workouts that decide which animals, flowers and gifts show. A preview passes the real number, to keep the rest a surprise. */
   workouts: number;
+  /** Workouts that decide which gifts show, if not all of those. On a friend's tree, yours do. */
+  gifts?: number;
   /** An hour to show instead of the real one. */
   hour?: number;
   burst?: Burst | null;
@@ -42,7 +44,7 @@ const SLOW_MS = 4000;
 const stageAt = (growth: number) => Math.max(0, AT.findLastIndex((min) => growth >= min - 1e-6));
 
 /** The living picture. It animates from whatever it showed last to the new growth and health. */
-export function TreeCanvas({ tree, season, growth, health, label, duration, workouts, hour, burst, surprise, guest, welcome, lanterns, onSpots }: Props) {
+export function TreeCanvas({ tree, season, growth, health, label, duration, workouts, gifts: earned = workouts, hour, burst, surprise, guest, welcome, lanterns, onSpots }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const shown = useRef({ growth, health });
   const look = useRef<Look>({ tree, season, growth, health });
@@ -52,7 +54,7 @@ export function TreeCanvas({ tree, season, growth, health, label, duration, work
   const drawn = useRef<Drawn | null>(null);
   const arrivals = useRef<Arrivals>(settled(stageFor(workouts)));
   const guestIn = useArrival(guest);
-  const open = useRef(unwrapped(workouts));
+  const open = useRef(unwrapped(earned));
   const flowers = useRef({ count: Math.max(0, workouts) });
   const report = useRef(onSpots);
   report.current = onSpots;
@@ -117,7 +119,7 @@ export function TreeCanvas({ tree, season, growth, health, label, duration, work
         if (!info) return;
         const base = { x: w / 2, y: info.gy * (w / info.W) };
         if (surprise) drawSurprise(c, w, h, t, surprise, light);
-        const gifts = (glowing: boolean) => clearing(c, w, h, info, workouts, open.current, t, calm() ? 1 : dt, light, glowing);
+        const gifts = (glowing: boolean) => clearing(c, w, h, info, earned, open.current, t, calm() ? 1 : dt, light, glowing);
         meadow(c, w, h, info, Math.max(0, workouts), flowers.current, t, calm() ? 100 : dt);
         gifts(false);
         arrive(arrivals.current, Math.min(stageAt(shown.current.growth), stageFor(workouts)), dt);
