@@ -25,6 +25,10 @@ Steps and details are in `docs/iphone.md`. In order:
 - [ ] The forest: smooth animation, battery use, flicking a workout, and sharing the "Seed to today" clip.
 - [ ] The replay: open the app after a few workouts have synced, and see whether it runs smoothly and at a good pace.
 
+## Turn on the database check
+
+- [ ] **Owner:** create a Cloudflare token that can only read analytics, and save it and the account ID as GitHub secrets. The steps are under "Watching database use" in `docs/deploy.md`. Until then the daily check does nothing.
+
 ## On hold or only if needed
 
 - [ ] Garmin is on hold (owner, 2026-12-30). When it resumes:

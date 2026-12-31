@@ -43,7 +43,7 @@ The setup is in `apps/api/wrangler.jsonc`.
 | Watch face | Monkey C, Connect IQ, for the Forerunner 970 |
 | Android app | Planned: Kotlin with Health Connect |
 
-**Tooling:** pnpm workspaces, Vitest with coverage targets, and Playwright for screenshots. GitHub Actions checks every pull request but never deploys. `pnpm release` deploys the Worker and web app, and `pnpm release:ios` uploads to TestFlight.
+**Tooling:** pnpm workspaces, Vitest with coverage targets, and Playwright for screenshots. GitHub Actions checks every pull request but never deploys. Once a day it also checks database use, and opens an issue before a limit gets close (`deploy.md`). `pnpm release` deploys the Worker and web app, and `pnpm release:ios` uploads to TestFlight.
 
 ## Why, and what it costs
 
@@ -109,7 +109,7 @@ The setup is in `apps/api/wrangler.jsonc`.
 
 | If this happens | Consider |
 |---|---|
-| D1's daily reads get close to the limit | A saved copy of the computed tree, then the paid plan |
+| D1's daily reads get close to the limit (18,625 of 5 million on 2026-12-31) | A saved copy of the computed tree, then the paid plan |
 | People expect live updates, such as cheers appearing at once | Push notifications first, then Durable Objects |
 | People upload photos or other large files | R2 |
 | Something must run on a schedule | Cron Triggers |
