@@ -21,6 +21,7 @@ When a choice is unclear, pick the one that makes someone more likely to want to
 1. **End to end before depth.** Get an ugly tree onto all three screens before improving any one of them.
 2. **Free to run.** No paid services or Garmin Connect+. The Apple Developer membership is the one exception (owner has it, 2026-12-30).
 3. **The server owns the tree.** Clients only draw what `/v1/tree` returns. No game rules in clients.
+   **Progress is data, and a screen only draws it** (owner, 2026-12-30). `packages/engine` says which stage, animals and gifts someone has and what comes next, never how they look. The web app asks it, and never decides who has arrived.
 4. **Targets are settings, not constants.**
 
 Not in v1: open sign-up, social features beyond the family forest and its cheers, App Store or Connect IQ store release, food database, barcode scanning.
@@ -55,11 +56,11 @@ These are defaults. Check current docs and free-tier limits before starting, and
 apps/api/        Hono routes, D1 migrations
 apps/web/        React PWA
 packages/engine/ Pure game rules, no I/O
-packages/art/    SVG tree generator and PNG export script
+packages/art/    Trees and habitats drawn on a canvas, and the picture export script
 widget/          Scriptable script
 ios/             iPhone app. `project.yml` generates `Grow.xcodeproj` with XcodeGen; commit both
 garmin/          Connect IQ project
-docs/            Design decisions, deploying, and setup steps for the Shortcut, widget and watch
+docs/            Architecture, design decisions, deploying, and setup steps for the Shortcut, widget and watch
 ```
 
 ## Settings
@@ -222,9 +223,7 @@ The forest is the first screen, and shows only your own tree until you join. Tap
 
 - `packages/art/src/trees.js` draws the owner's four canvas trees and the banyan at any growth and leaf health. The PWA draws them live and animates changes.
 - Every tree stands in its natural habitat, recolored for autumn and winter: the Sierra Nevada, an Amazon valley, English parkland, the Aegean coast, an Indian monsoon forest. Two trees must never share one (owner, 2026-12-30). Look up where a tree grows wild before adding one.
-- **Each habitat can be changed on its own** (owner, 2026-12-30). `packages/art/src/habitats/<name>.js` has its colors, landscape and foreground. `apps/web/src/habitats/<name>.ts` has its animals: name, hint, drawing, and where they stand. Shared tools are in `paint.js`, `plants.js` and `brush.js`, and `animal.ts` and `sketch.ts`. Changing those affects every habitat.
-- **Progress is data, the screen only draws it.** The engine says which stage, gifts and animals someone has, and what comes next (`nextReward`). It never says how they look, and `apps/web` never decides who has arrived.
-- Seeds are in `seeds.js`, one for each tree.
+- **Each habitat can be changed on its own** (owner, 2026-12-30): `packages/art/src/habitats/<name>.js` is its landscape and `apps/web/src/habitats/<name>.ts` its animals. Tools they share affect every habitat. `docs/architecture.md` has the details, and the steps to add a tree.
 - What moves on top (shared animals, light, surprises, rewards) is in `apps/web/src/effects.ts` and `wildlife.ts`, at 30 frames a second and only while visible. It stands still under reduced motion.
 - The light follows the device's clock (`lightAt`): morning, midday, afternoon, evening and night, with the sun rising on the left and setting on the right. My tree can preview each. Gifts are in `gifts.ts`. Exported pictures are always in daylight.
 - `pnpm art` uses the same code to export JPGs for clients that can't draw. The Worker serves `/art/{tree}-{season}-{stage}-{cond}.jpg` (420 files) as public static files, with no token.
@@ -244,7 +243,7 @@ Two things to know when working outside `ios/`:
 
 ## Milestones
 
-Open items and pending decisions are in `TODO.md`. The reasons behind the look and the rules are in `docs/design.md`.
+Open items and pending decisions are in `TODO.md`. How the code fits together, and which file to open for a change, is in `docs/architecture.md`. Read it before changing the engine, habitats or animals, and keep it current. The reasons behind the look and the rules are in `docs/design.md`.
 
 Finish and demo each one before starting the next. Exception, decided 2026-12-30: M1 comes before the M0 watch face, so the app is usable sooner.
 

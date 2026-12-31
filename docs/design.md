@@ -1,6 +1,6 @@
 # Design
 
-Why FitGrove looks and behaves the way it does. Exact rules and numbers live in `CLAUDE.md` and `packages/engine/src/config.ts`. If they disagree with this file, they win.
+Why FitGrove looks and behaves the way it does. Exact rules and numbers live in `CLAUDE.md` and `packages/engine/src/config.ts`. If they disagree with this file, they win. How the code is organized is in `architecture.md`.
 
 Decided 2026-12-30. **Owner** marks a decision the owner asked for. The rest were proposed by Claude and merged in PR #1, so they are open to change.
 
@@ -147,6 +147,11 @@ The data matters more than the pictures. **(Owner)**
 - They see your leaves only if you share them, because leaves hint at your goal.
 - They never see weight, water, steps, calories, goals or workout details.
 - A cheer shows your name to the one person you sent it to, for two days.
+
+### Progress and pictures are separate
+
+- **What someone has earned is worked out apart from how it looks. (Owner)** Rules can then be tested without a screen, and a landscape or animal can be redrawn without any risk to someone's progress.
+- **Each habitat stands alone. (Owner)** One can be reworked, or handed to someone else, without touching the other four.
 
 ## Considered and left out
 
