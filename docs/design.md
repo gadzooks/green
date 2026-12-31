@@ -1,0 +1,118 @@
+# Design
+
+Why Grow looks and behaves the way it does. Exact rules and numbers live in `CLAUDE.md` and `packages/engine/src/config.ts`. If they disagree with this file, they win.
+
+Decided 2026-12-30. **Owner** marks a decision the owner asked for. The rest were proposed by Claude and merged in PR #1, so they are open to change.
+
+## The idea
+
+A healthy habit grows a tree from a seed into a giant. The app should make someone want to see what happens next, and never make them feel bad for resting.
+
+Four principles settle most questions:
+
+1. **Reward, don't punish.** Missed days cost nothing and are never mentioned.
+2. **Anyone can thrive.** Not everyone is losing weight, so a tree looks lush from the first day.
+3. **Logging is the fun part.** The easiest habits get the fewest taps.
+4. **Health numbers stay private.** Friends see trees, not weights.
+
+## The forest is home
+
+- The forest of friends who joined is the main view. Your own tree is one tap away. **(Owner)**
+- Your tree sets the scenery for everyone's trees on your screen.
+- In a full forest, seeds and seedlings are drawn larger than life. At true scale nobody could find them.
+- The phone comes first. The buttons people use most sit below the picture, within reach of a thumb. **(Owner: mobile first)**
+
+## Trees
+
+| Tree | Look | Scenery |
+|---|---|---|
+| Giant sequoia | Modeled on General Sherman: rust-red trunk, bare lower half, dead top, fire scar | Sierra grove |
+| Rainforest tree | Vines, blossom, spreading roots | Rainforest at dawn |
+| Oak | Acorn, lobed leaves, heavy limbs, wide crown | Wildflower meadow |
+| Cypress | Tall, narrow Italian cypress | Tuscan hills |
+
+- People choose from these four, and can switch without losing progress. **(Owner)**
+- The inspiration is the Amazon and Narnia-like woods, without copying anything from the books or films. **(Owner)**
+- Trees are drawn in code on a canvas, not stored as images. That allows a little growth with every workout, any leaf health, and any light, with no drawing library to load.
+- The same code exports still pictures for the widget and the watch.
+
+### Color
+
+- **Autumn** has a cool blue sky behind red and gold leaves. The first version was orange all over, which made a healthy tree look like it was dying. **(Owner)**
+- **Wilting** is grey-green, never brown or orange, so it can't be mistaken for autumn.
+- Sequoia and cypress stay green in autumn, as they do in life.
+- The app's own colors are a dark forest green, cream text, sun yellow for growth, and leaf green for leaves. Settings are planks on a wooden signpost.
+- Type is Young Serif for headings and Figtree for everything else.
+
+## What grows, and what fills out
+
+Growth and leaves are separate on purpose. A hard week for one shouldn't undo the other.
+
+- **Workouts grow the tree.** It never shrinks for missed workouts. The first idea was a tree that grows and shrinks, but losing months of progress to one bad week makes people quit.
+- **Each person chooses what fills out the leaves:** water, steps, weight loss or nothing. **(Owner)**
+- **Everyone starts lush,** even before any progress. **(Owner)** Extra progress shows as fuller leaves and more flowers.
+- Water and steps can only add leaves. Five good days in seven earn everything, so nobody has to be perfect.
+- Weight uses a 7-day average, and losing faster than a safe pace earns nothing extra.
+- The leaves follow one goal at a time. Following several at once is an open question.
+
+## Reasons to come back
+
+- **Animals:** each stage brings a visitor: butterflies, a rabbit, a songbird, a squirrel, a baby deer, then an owl. **(Owner asked for animals)** They never leave or look sad. In an early prototype they left when health dropped. In the app that could mean losing a deer for gaining a pound, so it was removed.
+- **Welcome back:** after a week without workouts, the next one brings your animals walking up to greet you. The time after a lapse is when people most often give up.
+- **The real time of day:** dawn, day, sunset, and night with fireflies.
+- **Rare surprises:** a fox, a rainbow or shooting stars, about one day in six. They depend only on the date, so the whole family sees the same one, and nobody can earn or lose it.
+- **Planting:** a fully grown tree can stand in the forest for good while a new seed starts, so finishing is never the end.
+- **Memories:** each lantern on your own tree holds a week of workouts. "Seed to today" plays the tree's life and makes a clip to share.
+
+There are no streaks in any of this. A streak turns one missed day into a loss.
+
+## Logging
+
+| Habit | How | Reward |
+|---|---|---|
+| Workout | Pick a kind, set the minutes, flick a ball of sunlight at your tree | Sun sparks |
+| Water | One tap per glass, no form | Rain |
+| Steps | Type the day's total | Rain |
+| Weigh-in | Starts at your last weight, so it takes a tap or two | Rain |
+| Calories | A plain form, because they never change the tree | None |
+
+- Tapping the ball or pressing Enter does the same as flicking it, so nobody needs the gesture.
+- The last workout is remembered, so repeating it is one flick.
+- The sheet leaves the tree in view, because watching it react is the point.
+
+## Motion and accessibility
+
+- Everything that moves runs at 30 frames a second, and only while it is on screen, to save battery.
+- With "reduce motion" on, the scene stands still and the tree changes at once.
+- Pictures have text descriptions, and lanterns are real buttons with names.
+
+## Data
+
+The data matters more than the pictures. **(Owner)**
+
+- **Logs are the truth.** Growth and leaves are worked out from the logs every time. No totals are stored, so late syncs and corrections always come out right. Planting stores only a date and a kind of tree.
+- **Totals, not deltas.** Water, steps and calories are saved as the day's total, so sending one twice does no harm.
+- **Checked at every edge.** Requests are validated, stored settings are validated again when read, and the newer tables reject bad dates, kinds and amounts. Damaged settings cause an error instead of a wrong score.
+- **No zod for now.** The hand-written checks already cover every request, with messages written for Shortcuts. Reconsider if the number of input types grows a lot.
+- **One definition of the forest response,** shared by the API and the app.
+
+### Privacy
+
+- Friends see your name, tree, season, workout count and planted trees.
+- They see your leaves only if you share them, because leaves hint at your goal.
+- They never see weight, water, steps, calories, goals or workout details.
+
+## Considered and left out
+
+- **A banyan that keeps spreading.** It was in the first list of ideas but not the final four. It would suit people who want no end point.
+- **EZ-Tree, for 3D trees.** Smooth growth would take extra work, and the flat style suits a small screen.
+- **Rive or Lottie.** They need an animator to make the art.
+- **Cheering for a friend's workout.** Not asked for yet. It would need its own table and a privacy decision.
+
+## Still to prove
+
+- Smooth animation, battery use, the flick and sharing a clip on a real iPhone. So far they have only been tried in a desktop browser at phone size.
+- Whether one surprise in six days feels rare enough.
+- Whether a week is the right wait before "welcome back".
+
+Tasks are tracked in `TODO.md`.
