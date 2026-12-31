@@ -42,7 +42,67 @@ final class HealthSyncTests: XCTestCase {
     XCTAssertTrue(found)
   }
 
-  /// Needs a new install, so `ios/test.sh` runs it on its own.
+  /// Adds the widget to the Home Screen, the way a person does.
+  func testTheWidgetShowsTheTree() throws {
+    continueAfterFailure = false
+    let token = try XCTUnwrap(ProcessInfo.processInfo.environment["GROW_TOKEN"])
+    let app = XCUIApplication()
+    app.launchArguments = ["-server", "http://localhost:8798"]
+    app.launch()
+    let field = app.secureTextFields.firstMatch
+    XCTAssertTrue(field.waitForExistence(timeout: 30))
+    field.tap()
+    field.typeText(token)
+    app.buttons["Connect"].tap()
+    let turnOn = app.staticTexts["Turn On All"].firstMatch
+    XCTAssertTrue(turnOn.waitForExistence(timeout: 30))
+    turnOn.tap()
+    app.buttons["Allow"].firstMatch.tap()
+    sleep(2)
+
+    XCUIDevice.shared.press(.home)
+    let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+    defer {
+      let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+      shot.name = "widget"
+      shot.lifetime = .keepAlways
+      add(shot)
+    }
+    func tap(_ element: XCUIElement, _ name: String) {
+      if !element.waitForExistence(timeout: 10) { print(home.debugDescription) }
+      XCTAssertTrue(element.exists, name)
+      element.tap()
+    }
+    // Not the search field, or the app and widgets behind the list.
+    let others = [XCUIElement.ElementType.icon, .searchField].map(\.rawValue)
+    let result = home.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'FitGrove' AND NOT elementType IN %@", others))
+    for size in ["small", "medium"] {
+      sleep(1)
+      if size == "small" { home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.65)).press(forDuration: 2) }
+      sleep(1)
+      // The first tap sometimes only settles the icons.
+      for _ in 0..<3 where !home.buttons["Add Widget"].firstMatch.waitForExistence(timeout: 2) { home.buttons["Edit"].firstMatch.tap() }
+      tap(home.buttons["Add Widget"].firstMatch, "Add Widget")
+      tap(home.searchFields.firstMatch, "search")
+      home.searchFields.firstMatch.typeText("FitGrove")
+      tap(result.firstMatch, "FitGrove")
+      let add = home.buttons.matching(NSPredicate(format: "label CONTAINS 'Add Widget'")).firstMatch
+      XCTAssertTrue(add.waitForExistence(timeout: 10))
+      if size == "medium" { home.swipeLeft() }
+      sleep(1)
+      add.tap()
+    }
+    sleep(1)
+    tap(home.buttons["Done"].firstMatch, "Done")
+    // iOS shows a widget's words to tests only once editing is over.
+    let words = home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS ' of 2 workouts'"))
+    let found = words.firstMatch.waitForExistence(timeout: 20)
+    sleep(2)
+    if !found { print(home.debugDescription) }
+    XCTAssertTrue(found)
+  }
+
+  /// Needs a new install, like the others, so `ios/test.sh` gives each test its own simulator.
   func testAnInvitationJoins() throws {
     let code = try XCTUnwrap(ProcessInfo.processInfo.environment["GROW_CODE"])
     let app = XCUIApplication()

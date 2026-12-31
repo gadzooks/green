@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Runs the app in two simulators, one per test, against a throwaway local server. Run `pnpm build` first.
+# Runs the app in three simulators, one per test, against a throwaway local server. Run `pnpm build` first.
 # Usage: ios/test.sh [device type]
+# Set KEEP to a folder to keep the logs and screenshots.
 set -euo pipefail
 cd "$(dirname "$0")"
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
@@ -10,6 +11,7 @@ data=$(mktemp -d)
 # New simulators each time, because Health data outlives the app that added it.
 phone1=$(xcrun simctl create "Grow test 1" "${1:-iPhone 17}")
 phone2=$(xcrun simctl create "Grow test 2" "${1:-iPhone 17}")
+phone3=$(xcrun simctl create "Grow test 3" "${1:-iPhone 17}")
 token="test-$(uuidgen)"
 api=http://localhost:8798
 wrangler() { pnpm --silent --dir ../apps/api exec wrangler "$@"; }
@@ -17,7 +19,7 @@ wrangler() { pnpm --silent --dir ../apps/api exec wrangler "$@"; }
 wrangler d1 migrations apply DB --local --persist-to "$data" >/dev/null
 wrangler dev --port 8798 --persist-to "$data" --var "WRITE_TOKEN:$token" --var "READ_TOKEN:$token-read" >"$data/server.log" 2>&1 &
 server=$!
-trap 'xcrun simctl delete $phone1 $phone2; pkill -P $server 2>/dev/null; kill $server 2>/dev/null; rm -rf "$data"' EXIT
+trap 'xcrun simctl delete $phone1 $phone2 $phone3; pkill -P $server 2>/dev/null; kill $server 2>/dev/null; rm -rf "$data"' EXIT
 curl -sS --retry 30 --retry-delay 1 --retry-connrefused -o /dev/null "$api/v1/tree"
 
 curl -fsS -o /dev/null -X PUT "$api/v1/settings" -H "Authorization: Bearer $token" -d '{
@@ -37,9 +39,12 @@ run() {
 }
 run testAnInvitationJoins "$phone1" & first=$!
 run testConnectingSyncsHealthData "$phone2" & second=$!
+run testTheWidgetShowsTheTree "$phone3" & third=$!
 failed=0
 wait $first || failed=1
 wait $second || failed=1
+wait $third || failed=1
+[ -z "${KEEP-}" ] || cp -R "$data"/*.xcresult "$data"/*.log "$KEEP"
 [ $failed = 0 ] || exit 1
 
 echo "The server received:"

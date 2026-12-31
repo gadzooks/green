@@ -8,7 +8,9 @@ You need the address, https://grow.karwande.workers.dev, and an invitation link.
 2. Open FitGrove **from the Home Screen**. It joins by itself. If it asks for a code, enter the one shown in Safari. The owner enters the **write** token.
 3. Choose a tree and goals, and check the timezone.
 
-## Widget
+## Widget without the app
+
+The iPhone app has its own widget, which needs no setup (see `iphone.md`). Use this one only without the app.
 
 Copy your read token first: in FitGrove, open Settings, Widget and watch, then choose **Copy read token**. The owner copies `READ_TOKEN` as shown in `deploy.md`.
 

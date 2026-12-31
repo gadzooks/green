@@ -37,7 +37,7 @@ These are defaults. Check current docs and free-tier limits before starting, and
 - Web: React + Vite PWA, served by the same Worker so there is one origin and one deploy
 - iPhone app: Swift, in `ios/`. The live web app in a web view, plus Apple Health sync
 - Android app: planned after the iPhone one, built the same way in Kotlin with Health Connect
-- iPhone widget: one Scriptable JS file, until the app has its own
+- iPhone widget: part of the app, in `ios/Widget`. People without the app can use one Scriptable JS file
 - Worker tests: `@cloudflare/vitest-plugin`, the new name for `@cloudflare/vitest-pool-workers`
 - Watch: Monkey C, Connect IQ SDK 9.3.1, product ID `fr970` (confirmed in the installed SDK)
 
@@ -208,7 +208,7 @@ The forest is the first screen, and shows only your own tree until you join. Tap
 
 ## Client notes
 
-**Scriptable widget**
+**Scriptable widget** (the fallback for people without the app)
 - API docs are at `https://scriptable.app/docs/`. The old `docs.scriptable.app` page links are dead.
 - iOS cannot show a PWA as a widget. Scriptable runs JS that builds a native one.
 - It does not draw SVG directly, so load the picture.
@@ -231,6 +231,7 @@ The forest is the first screen, and shows only your own tree until you join. Tap
 - `HealthSync` sends the last 7 days when the app opens and when iOS wakes it for new data. It never writes to Health in release builds.
 - One value out of range makes the server refuse the whole request, so `GrowKit` skips those. Keep its limits the same as `validate.ts`.
 - iOS never says whether reading was refused. It looks like there is no data.
+- The widget (`ios/Widget`) reads the app's token from a shared Keychain group, so there is nothing to set up. It only calls `/v1/tree` and the pictures, and keeps the last tree for when it is offline. The app asks iOS to refresh it after a sync and when it closes.
 - `ios/test.sh` runs the whole path in a new simulator against a throwaway local server. CI only builds the app.
 
 **Apple Health sync with a Shortcut** (the fallback for people without the app)

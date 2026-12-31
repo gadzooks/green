@@ -1,5 +1,6 @@
 import GrowKit
 import SwiftUI
+import WidgetKit
 
 @main
 struct GrowApp: App {
@@ -19,26 +20,17 @@ struct GrowApp: App {
     }
     .onChange(of: phase) {
       if phase == .active { HealthSync.shared.sync() }
+      // Shows anything logged by hand while the app was open.
+      if phase == .background { WidgetCenter.shared.reloadAllTimelines() }
     }
   }
 }
 
 final class AppDelegate: NSObject, UIApplicationDelegate {
   func application(_: UIApplication, didFinishLaunchingWithOptions _: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+    Server.shareWithWidget()
     // iOS also launches the app in the background for new Health data, and expects this right away.
     HealthSync.shared.observe()
     return true
   }
-}
-
-enum Server {
-  static let live = URL(string: "https://grow.karwande.workers.dev")!
-
-  /// Debug builds can use another server: launch with `-server http://localhost:8797`.
-  static let url: URL = {
-    #if DEBUG
-    if let text = UserDefaults.standard.string(forKey: "server"), let url = URL(string: text) { return url }
-    #endif
-    return live
-  }()
 }

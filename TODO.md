@@ -24,7 +24,8 @@ Saved 2026-12-30. Milestones are in `CLAUDE.md`. This is what's waiting, in sugg
 - [ ] Stop a synced workout from coming back after it is deleted in FitGrove.
 - [ ] Let someone undo a planting made by mistake.
 - [ ] Add database checks to the older tables (dates, sources). They need rebuilding, so take a backup first.
-- [ ] iPhone app: a native widget and reminders.
+- [ ] iPhone app: reminders.
+- [ ] Check the native widget on the real iPhone, including offline and after a Health sync.
 - [ ] Android app with Health Connect, after the iPhone app works on a real phone.
 - [ ] M3: history, weight trend, data export. The always-on watch view is already built.
 - [ ] After the beta: reset both owner tokens (the write token was shown in chat on 2026-12-30).

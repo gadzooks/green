@@ -1,6 +1,7 @@
 import Foundation
 import GrowKit
 import HealthKit
+import WidgetKit
 
 /// Sends the last week of Health data to the server. Sending the same data again is safe.
 @MainActor
@@ -33,6 +34,7 @@ final class HealthSync {
   func connect(_ token: String) {
     if token != self.token {
       TokenStore.save(token)
+      WidgetCenter.shared.reloadAllTimelines()
       self.token = token
       sent = nil
     }
@@ -53,6 +55,7 @@ final class HealthSync {
   func disconnect() {
     guard token != nil else { return }
     TokenStore.save(nil)
+    WidgetCenter.shared.reloadAllTimelines()
     token = nil
     sent = nil
     if let observer { store.stop(observer) }
@@ -103,6 +106,7 @@ final class HealthSync {
       let payload = try await HealthReader(store: store).read()
       if payload != sent {
         try await send(payload, token)
+        WidgetCenter.shared.reloadAllTimelines()
         // The person may have changed while this was being sent.
         if token == self.token { sent = payload }
       }

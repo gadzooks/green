@@ -17,6 +17,10 @@ FitGrove in a full-screen app that also syncs Apple Health. Web changes reach it
 
 As the owner, open Settings, Admin mode. It is the real app on made-up data: jump to any number of workouts, skip days, change the time of day, add friends, or play the whole story. Nothing reaches the server or Apple Health, and leaving brings your own tree back.
 
+## Add the widget
+
+Hold down on the Home Screen, tap Edit, Add Widget, and search for FitGrove. Pick small or medium. It needs no token, because it uses the app's sign-in. iOS decides when it refreshes, usually within the hour, and it also updates after a Health sync or when you close the app. Offline, it shows the last tree and when it arrived.
+
 ## Check background sync
 
 Close the app, record a short workout or add one in the Health app, and unlock the phone. Without opening FitGrove, check the live site on another device. iOS decides when to wake the app, so allow an hour or so. Swiping the app away in the app switcher can stop it from being woken.
