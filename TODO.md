@@ -1,10 +1,6 @@
 # To do
 
-Updated 2026-12-30. Milestones are in `CLAUDE.md`. This is what's waiting, in suggested order.
-
-## First: confirm the blank screen is fixed
-
-- [ ] On the iPhone, close FitGrove fully, open it, wait 10 seconds, close it and open it again. If it is still blank, don't delete the app: its saved state is needed to find the cause.
+Updated 2026-12-31. Milestones are in `CLAUDE.md`. This is what's waiting, in suggested order.
 
 ## Next: get the app to family through TestFlight
 
@@ -20,6 +16,7 @@ Steps and details are in `docs/iphone.md`. In order:
 
 ## Check on the iPhone
 
+- [ ] The new habitats, animals and seeds, after the next `pnpm release`: they draw quickly, and the clearing doesn't feel crowded.
 - [ ] Log a first workout and weigh-in on the live site.
 - [ ] Health sync, also in the background.
 - [ ] The native widget in both sizes, including offline and after a Health sync. It needs a build made after 2026-12-30 21:40.
