@@ -1,4 +1,4 @@
-// Grow: shows the tree on the iPhone Home Screen. Paste this whole file into Scriptable.
+// FitGrove: shows the tree on the iPhone Home Screen. Paste this whole file into Scriptable.
 // Run it once in the app to enter the server address and read token.
 
 const URL_KEY = "grow.url";
@@ -24,7 +24,7 @@ async function tell(title, message) {
 /** Returns whether new details were saved. */
 async function setUp() {
   const alert = new Alert();
-  alert.title = "Connect to Grow";
+  alert.title = "Connect to FitGrove";
   alert.message = "Enter the server address and the read token.";
   alert.addTextField("https://grow.example.workers.dev", Keychain.contains(URL_KEY) ? Keychain.get(URL_KEY) : "");
   alert.addSecureTextField("Read token", "");
@@ -110,7 +110,7 @@ async function buildWidget() {
     const rejected = error instanceof Error && error.message === "Token rejected";
     const cached = readCache();
     if (!cached) {
-      addLine(widget, rejected ? "Token rejected. Run the script in Scriptable to fix it." : "Can't reach Grow yet", 13);
+      addLine(widget, rejected ? "Token rejected. Run the script in Scriptable to fix it." : "Can't reach FitGrove yet", 13);
       return widget;
     }
     shown = cached;
@@ -129,7 +129,7 @@ async function buildWidget() {
 async function runInApp() {
   if (isSetUp()) {
     const menu = new Alert();
-    menu.title = "Grow";
+    menu.title = "FitGrove";
     menu.addAction("Preview widget");
     menu.addAction("Change address or token");
     menu.addCancelAction("Cancel");

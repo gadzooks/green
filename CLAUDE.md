@@ -1,6 +1,8 @@
-# Grow: a tree that tracks workouts and calories
+# FitGrove: a tree that tracks workouts and calories
 
 A small private app: the owner and people they invite, each with a separate tree. Family members show theirs in a shared forest, and can leave it. Workouts grow a tree from a seed, and a goal each person chooses (water, steps, weight loss or none) fills out its leaves. It can always recover. The same tree appears in a React PWA, an iPhone app, an iPhone Home Screen widget and a Garmin Forerunner 970 watch face.
+
+Renamed from Grow on 2026-12-30. People see FitGrove. Internal names keep `grow`: the web address, bundle ID, `grow://`, packages and Xcode project, because changing them would break sign-ins and links.
 
 The owner is a senior software engineer. Be direct, and skip the basics except for Monkey C and iOS Shortcuts.
 

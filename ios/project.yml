@@ -22,6 +22,7 @@ targets:
     info:
       path: Grow/Info.plist
       properties:
+        CFBundleDisplayName: FitGrove
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         # Invitations open the app with grow://join?code=...
@@ -31,7 +32,7 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         NSHealthShareUsageDescription: Workouts grow your tree. Steps, water or weight can fill out its leaves, if you choose that goal.
         # iOS requires this for the sample data that debug builds can add. The released app only reads.
-        NSHealthUpdateUsageDescription: Adds sample data for testing. Grow never changes your Health data otherwise.
+        NSHealthUpdateUsageDescription: Adds sample data for testing. FitGrove never changes your Health data otherwise.
         # Needed for the service worker, which opens the app offline.
         WKAppBoundDomains: [grow.karwande.workers.dev]
         # Only used by debug builds that point at a server on this computer.

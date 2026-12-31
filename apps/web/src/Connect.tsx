@@ -64,8 +64,8 @@ export function Connect({ problem, onConnect }: Props) {
           {TESTFLIGHT_URL ? (
             <>
               <p>Install the app first, then come back to this page to join.</p>
-              <a className="button" href={TESTFLIGHT_URL}>1. Install Grow</a>
-              <a className="button" href={appInviteLink(invited)}>2. Open Grow and join</a>
+              <a className="button" href={TESTFLIGHT_URL}>1. Install FitGrove</a>
+              <a className="button" href={appInviteLink(invited)}>2. Open FitGrove and join</a>
               <details>
                 <summary>Use it without the app</summary>
                 <HomeScreenSteps />
@@ -73,9 +73,9 @@ export function Connect({ problem, onConnect }: Props) {
             </>
           ) : (
             <>
-              <p>Add Grow to your Home Screen, then open it from there. It joins for you.</p>
+              <p>Add FitGrove to your Home Screen, then open it from there. It joins for you.</p>
               <HomeScreenSteps />
-              <p><a href={appInviteLink(invited)}>I already have the Grow app</a></p>
+              <p><a href={appInviteLink(invited)}>I already have the FitGrove app</a></p>
             </>
           )}
           <p className="note">If it asks for a code, enter {invited}</p>
@@ -91,10 +91,10 @@ export function Connect({ problem, onConnect }: Props) {
       <form onSubmit={submit}>
         <h1>Grow a tree with your workouts and meals</h1>
         {inIosBrowser() && (
-          <p><strong>First, add Grow to your Home Screen</strong> with Share, then Add to Home Screen. Open it from there and enter your code there.</p>
+          <p><strong>First, add FitGrove to your Home Screen</strong> with Share, then Add to Home Screen. Open it from there and enter your code there.</p>
         )}
         {/* A name and password field let the browser's password manager save and refill the token. */}
-        <input className="unseen" name="username" autoComplete="username" value="Grow" readOnly tabIndex={-1} aria-hidden="true" />
+        <input className="unseen" name="username" autoComplete="username" value="FitGrove" readOnly tabIndex={-1} aria-hidden="true" />
         <label>
           Invite code or token
           <input key={invited} name="credential" defaultValue={invited ?? ""} type={visible ? "text" : "password"} autoComplete="current-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} required />
@@ -105,7 +105,7 @@ export function Connect({ problem, onConnect }: Props) {
         </label>
         <p role="alert">{error}</p>
         <button disabled={busy}>Connect</button>
-        <p className="note">No code? Ask the person who runs this Grow to invite you. They run the server, so they could see what you log.</p>
+        <p className="note">No code? Ask the person who runs this FitGrove to invite you. They run the server, so they could see what you log.</p>
       </form>
     </main>
   );
@@ -115,6 +115,6 @@ const HomeScreenSteps = () => (
   <ol className="steps">
     <li>Tap Share in Safari</li>
     <li>Tap Add to Home Screen</li>
-    <li>Open Grow from your Home Screen</li>
+    <li>Open FitGrove from your Home Screen</li>
   </ol>
 );

@@ -16,7 +16,7 @@ Connect with the `WRITE_TOKEN` from `apps/api/.dev.vars`, then log something to 
 
 ## First deploy
 
-Already done: Grow runs at https://grow.karwande.workers.dev. These steps are for starting over.
+Already done: FitGrove runs at https://grow.karwande.workers.dev. These steps are for starting over.
 
 Run these from `apps/api`, after `pnpm build`.
 

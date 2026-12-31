@@ -1,7 +1,7 @@
 import SwiftUI
 import WebKit
 
-/// The Grow web app, full screen. It hands over the token and shows how the Health sync went.
+/// The FitGrove web app, full screen. It hands over the token and shows how the Health sync went.
 struct WebScreen: UIViewRepresentable {
   let invitation: URL?
 
@@ -73,7 +73,7 @@ struct WebScreen: UIViewRepresentable {
     /// Only happens before the service worker has saved the app, so mostly on a first launch without a connection.
     func webView(_ view: WKWebView, didFailProvisionalNavigation _: WKNavigation!, withError error: Error) {
       guard (error as? URLError)?.code != .cancelled else { return }
-      let alert = UIAlertController(title: "Can't reach Grow", message: error.localizedDescription, preferredStyle: .alert)
+      let alert = UIAlertController(title: "Can't reach FitGrove", message: error.localizedDescription, preferredStyle: .alert)
       alert.addAction(UIAlertAction(title: "Try again", style: .default) { [weak self] _ in self?.load() })
       view.window?.rootViewController?.present(alert, animated: true)
     }

@@ -13,8 +13,8 @@ export default defineConfig({
       // so they are set below.
       injectRegister: false,
       manifest: {
-        name: "Grow",
-        short_name: "Grow",
+        name: "FitGrove",
+        short_name: "FitGrove",
         description: "A tree that grows with your workouts and meals",
         display: "standalone",
         background_color: NIGHT,

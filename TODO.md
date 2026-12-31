@@ -4,7 +4,7 @@ Saved 2026-12-30. Milestones are in `CLAUDE.md`. This is what's waiting, in sugg
 
 ## Needs the owner's decision
 
-- [ ] **Choose the Garmin signing key.** `~/garmin-key/developer_key.der` exists (created 2026-12-27) but hasn't been used for Grow. Simulator builds used a temporary key.
+- [ ] **Choose the Garmin signing key.** `~/garmin-key/developer_key.der` exists (created 2026-12-27) but hasn't been used for FitGrove. Simulator builds used a temporary key.
 
 ## Needs the owner's devices
 
@@ -22,7 +22,7 @@ Saved 2026-12-30. Milestones are in `CLAUDE.md`. This is what's waiting, in sugg
 
 - [ ] Add a privacy policy, before TestFlight review.
 - [ ] Let the owner remove a person, and let people delete their own data. Do this before inviting more than one or two people.
-- [ ] Stop a synced workout from coming back after it is deleted in Grow.
+- [ ] Stop a synced workout from coming back after it is deleted in FitGrove.
 - [ ] Let someone undo a planting made by mistake.
 - [ ] Add database checks to the older tables (dates, sources). They need rebuilding, so take a backup first.
 - [ ] iPhone app: a native widget and reminders.

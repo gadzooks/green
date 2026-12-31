@@ -28,7 +28,7 @@ export function People({ api }: { api: Client }) {
     form.reset();
   };
 
-  const message = invite && `Grow a tree with me! Open this link to join: ${inviteLink(location.origin, invite.code)}`;
+  const message = invite && `Grow a tree with me on FitGrove! Open this link to join: ${inviteLink(location.origin, invite.code)}`;
 
   const send = async (text: string) => {
     if (navigator.share) return navigator.share({ text }).catch(() => {}); // Closing the share sheet also rejects.
