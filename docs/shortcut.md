@@ -35,6 +35,14 @@ Repeat over the workouts in the same way, with:
 - `minutes`: the duration as a plain number of minutes
 - `type`: the workout type
 
+## Water and steps (optional)
+
+Only useful to people who chose water or steps as their leaf goal. Build each like calories, with **Find Health Samples** grouped by day, and two text values per day:
+- `date`: `yyyy-MM-dd`
+- `amount`: water in milliliters, or the number of steps. Always the day's total.
+
+Send them as `water` and `steps`. A total typed into Grow wins over a synced one.
+
 ## Send
 
 Add **Get Contents of URL**:

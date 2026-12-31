@@ -1,6 +1,7 @@
+import { DAILY_KINDS } from "@grow/engine";
 import { Hono } from "hono";
 import { type App, canWrite, signedIn } from "./auth.ts";
-import { type Body, fail, instant, loggableDate, number, readBody, text } from "./validate.ts";
+import { type Body, DAILY_MAX, fail, instant, loggableDate, number, readBody, text } from "./validate.ts";
 
 /** Far more than the 7 days a Shortcut sends, but keeps one request within the free CPU limit. */
 const MAX_ITEMS = 100;
@@ -36,6 +37,9 @@ ingest.post("/ingest/health", signedIn, canWrite, async (c) => {
     type: isBlank(item.type) ? "Workout" : text(item, "type", 80, at),
   }));
 
+  const dailies = DAILY_KINDS.flatMap((kind) => each(body, kind, (item, at) =>
+    isBlank(item.amount) ? null : { kind, date: loggableDate(item.date, now, at), amount: number(item, "amount", 0, DAILY_MAX[kind], { at }) }));
+
   const { id } = c.var.person;
   // Unchanged rows are skipped, because each resend would otherwise use up the daily write limit.
   const statements = [
@@ -45,6 +49,10 @@ ingest.post("/ingest/health", signedIn, canWrite, async (c) => {
       ON CONFLICT DO UPDATE SET minutes = excluded.minutes, type = excluded.type
       WHERE minutes != excluded.minutes OR type != excluded.type`).bind(id, start, minutes, type)),
   ];
+  for (const { kind, date, amount } of dailies) {
+    statements.push(c.env.DB.prepare(`INSERT INTO dailies (person_id, kind, date, source, amount) VALUES (?, ?, ?, 'health', ?)
+      ON CONFLICT DO UPDATE SET amount = excluded.amount WHERE amount != excluded.amount`).bind(id, kind, date, amount));
+  }
   if (statements.length > 0) await c.env.DB.batch(statements);
-  return c.json({ calories: calories.length, workouts: workouts.length });
+  return c.json({ calories: calories.length, workouts: workouts.length, ...Object.fromEntries(DAILY_KINDS.map((kind) => [kind, dailies.filter((d) => d.kind === kind).length])) });
 });
