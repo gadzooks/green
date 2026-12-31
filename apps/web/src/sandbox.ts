@@ -45,6 +45,7 @@ export function createSandbox() {
   let world: World = { versions: [], workouts: [], weights: [], calories: [], dailies: [], plantings: [], friends: 0, sharing: "none", name: "You" };
   let ids = 0;
   let version = 0;
+  let away = false;
   let surprise: Surprise | null | undefined;
   const listeners = new Set<() => void>();
 
@@ -56,24 +57,26 @@ export function createSandbox() {
   };
   const today = () => dateIn(settings().timezone, Date.now());
   const tree = () => computeTree(world.versions, world, Date.now());
-  const change = (next: Partial<World>) => {
+  const change = (next: Partial<World>, wasAway = false) => {
+    away = wasAway;
     world = { ...world, ...next };
     version += 1;
     for (const listener of listeners) listener();
   };
   const workout = (start: number): Workout => ({ id: ++ids, start, minutes: 30, type: KINDS[ids % KINDS.length]! });
   /** Moving the past back is the same as time passing, without a pretend clock. */
-  const pass = (days: number) => {
+  const shifted = (days: number) => {
     const back = (date: string) => addDays(date, -days);
-    change({
+    return {
       versions: world.versions.map((v) => ({ ...v, effectiveFrom: back(v.effectiveFrom) })),
       workouts: world.workouts.map((w) => ({ ...w, start: w.start - days * DAY_MS })),
       weights: world.weights.map((w) => ({ ...w, date: back(w.date) })),
       calories: world.calories.map((c) => ({ ...c, date: back(c.date) })),
       dailies: world.dailies.map((d) => ({ ...d, date: back(d.date) })),
       plantings: world.plantings.map((p) => ({ ...p, through: back(p.through) })),
-    });
+    };
   };
+  const pass = (days: number) => change(shifted(days));
   const save = (next: Settings): SettingsVersion => {
     const saved = { ...next, effectiveFrom: dateIn(next.timezone, Date.now()) };
     change({ versions: put(world.versions.map((v) => ({ ...v, date: v.effectiveFrom })), { ...saved, date: saved.effectiveFrom }).map(({ date: _, ...v }) => v) });
@@ -163,6 +166,14 @@ export function createSandbox() {
       change({ workouts: [...world.workouts, workout(Date.now())] });
     },
     pass,
+    /** Whether the last change was `comeBack`, so the app replays it. Other controls jump straight there. */
+    away: () => away,
+    /** Opening the app after a week in which Apple Health brought in four workouts. */
+    comeBack: () => {
+      const at = Date.now();
+      const before = shifted(8);
+      change({ ...before, workouts: [...before.workouts, ...[6, 5, 3, 1].map((days) => workout(at - days * DAY_MS))] }, true);
+    },
     /** A full day of water, which also brings a small guest. */
     drink: () => void api.setDaily("water", today(), settings().waterTargetMl),
     leaves: (how: "full" | "starting" | "thin") => {

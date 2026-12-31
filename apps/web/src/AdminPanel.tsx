@@ -64,6 +64,10 @@ export function AdminPanel({ sandbox, onLeave }: { sandbox: Sandbox; onLeave: ()
             <button onClick={act(() => sandbox.pass(7))}>Skip a week</button>
             <button onClick={act(sandbox.drink)}>Drink water</button>
           </>)}
+          {row(<button onClick={act(() => {
+            sandbox.comeBack();
+            setOpen(false);
+          })}>Come back after a week, 4 workouts synced</button>)}
           <Choice<DayPart | undefined> label="Time of day" value={part} onPick={setPart}
             options={[["Now", undefined], ...(Object.keys(DAY_PARTS) as DayPart[]).map((name): [string, DayPart] => [capital(name), name])]} />
           <Choice<"full" | "starting" | "thin" | undefined> label="Leaves" value={health >= 100 ? "full" : health < 45 ? "thin" : health === 75 ? "starting" : undefined} onPick={(how) => how && sandbox.leaves(how)}

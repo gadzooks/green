@@ -1,7 +1,7 @@
 import { AT, draw, type Drawn, lightAt, sceneOf } from "@grow/art";
 import { type Guest, type Season, stageFor, type Surprise, type TreeKind } from "@grow/engine";
 import { useEffect, useMemo, useRef } from "react";
-import { clearing, unwrapped } from "./gifts.ts";
+import { clearing, meadow, unwrapped } from "./gifts.ts";
 import { calm, Living, useLight } from "./Living.tsx";
 import { air, BURST_MS, burst as drawBurst, type Burst, dusk, lantern, type Point, surprise as drawSurprise } from "./effects.ts";
 import { type Arrivals, guest as drawGuest, VISITORS, visitors, visitorsAt } from "./wildlife.ts";
@@ -34,6 +34,11 @@ interface Props extends Look {
   onSpots?: (spots: Point[]) => void;
 }
 
+/** How far a tree swells before it settles at its new size. Without it, one workout on a big tree is too small to see. */
+export const SWELL = 0.035;
+/** Longer than this is a whole life being played, which needs no swelling. */
+const SLOW_MS = 4000;
+
 const stageAt = (growth: number) => Math.max(0, AT.findLastIndex((min) => growth >= min - 1e-6));
 
 /** The living picture. It animates from whatever it showed last to the new growth and health. */
@@ -48,6 +53,7 @@ export function TreeCanvas({ tree, season, growth, health, label, duration, work
   const arrivals = useRef<Arrivals>(settled(stageFor(workouts)));
   const guestIn = useArrival(guest);
   const open = useRef(unwrapped(workouts));
+  const flowers = useRef({ count: Math.max(0, workouts) });
   const report = useRef(onSpots);
   report.current = onSpots;
   useEffect(() => {
@@ -64,6 +70,7 @@ export function TreeCanvas({ tree, season, growth, health, label, duration, work
     const from = { ...shown.current };
     const changed = from.growth !== growth || from.health !== health;
     const ms = changed && !calm() ? duration : 0;
+    const swell = growth > from.growth && duration < SLOW_MS ? SWELL : 0;
     let frame = 0;
 
     // Half resolution while moving keeps phones smooth, then full sharpness at rest.
@@ -81,7 +88,7 @@ export function TreeCanvas({ tree, season, growth, health, label, duration, work
       const t = ms ? Math.min(1, (now - start) / ms) : 1;
       const eased = t < 1 ? 1 - (1 - t) ** 3 : 1;
       shown.current = {
-        growth: from.growth + (growth - from.growth) * eased,
+        growth: Math.min(1, from.growth + (growth - from.growth) * eased + (t < 1 ? swell * Math.sin(Math.PI * t) : 0)),
         health: from.health + (health - from.health) * eased,
       };
       paint(t < 1);
@@ -111,6 +118,7 @@ export function TreeCanvas({ tree, season, growth, health, label, duration, work
         const base = { x: w / 2, y: info.gy * (w / info.W) };
         if (surprise) drawSurprise(c, w, h, t, surprise, light);
         const gifts = (glowing: boolean) => clearing(c, w, h, info, workouts, open.current, t, calm() ? 1 : dt, light, glowing);
+        meadow(c, w, h, info, Math.max(0, workouts), flowers.current, t, calm() ? 100 : dt);
         gifts(false);
         arrive(arrivals.current, Math.min(stageAt(shown.current.growth), stageFor(workouts)), dt);
         visitors(c, w, h, info, arrivals.current, t);

@@ -10,6 +10,7 @@ import { hang, type Memory, memoriesOf } from "./memories.ts";
 import { Menu, type Place } from "./Menu.tsx";
 import { NextUp, WelcomeGift } from "./NextUp.tsx";
 import type { Snapshot } from "./storage.ts";
+import { SinceCard, type SinceProps } from "./SinceCard.tsx";
 import { TreeCanvas } from "./TreeCanvas.tsx";
 import { ClipDialog, MemoryCard, PlantDialog, weekName } from "./TreeExtras.tsx";
 import { Vine } from "./Vine.tsx";
@@ -31,6 +32,7 @@ interface Props {
   surprise: Surprise | null;
   /** Undefined once a newcomer has opened their first gift. */
   onUnwrap: (() => void) | undefined;
+  since: SinceProps | null;
   onLogged: (what: Logged) => void;
   onChanged: () => void;
   onOpen: (screen: Place | "days") => void;
@@ -38,7 +40,7 @@ interface Props {
   onBack: (() => void) | null;
 }
 
-export function TreeScreen({ api, snapshot, settings, progress, problem, news, burst, surprise, onUnwrap, onLogged, onChanged, onOpen, onBack }: Props) {
+export function TreeScreen({ api, snapshot, settings, progress, problem, news, burst, surprise, onUnwrap, since, onLogged, onChanged, onOpen, onBack }: Props) {
   const { growth, health, stage, next } = snapshot.tree;
   // A new choice shows at once, without waiting for the server.
   const { tree, season } = settings ?? snapshot.tree;
@@ -51,7 +53,10 @@ export function TreeScreen({ api, snapshot, settings, progress, problem, news, b
   const [spots, setSpots] = useState<Point[]>([]);
   const [dialog, setDialog] = useState<Memory | "plant" | "clip" | null>(null);
   const { timezone, weekStartsOn } = settings ?? {};
+  const playing = since?.playing ?? false;
   useEffect(() => {
+    // A replay changes the growth every moment. Once is enough, at the end.
+    if (playing) return;
     if (!timezone || weekStartsOn === undefined) return;
     const today = dateIn(timezone, Date.now());
     let wanted = true;
@@ -61,7 +66,7 @@ export function TreeScreen({ api, snapshot, settings, progress, problem, news, b
     return () => {
       wanted = false;
     };
-  }, [api, timezone, weekStartsOn, growth]);
+  }, [api, timezone, weekStartsOn, growth, playing]);
   const hung = useCallback((found: Point[]) => {
     const { clientWidth, clientHeight } = stageBox.current!;
     setSpots(hang(found, memories.length, clientWidth, clientHeight));
@@ -91,6 +96,7 @@ export function TreeScreen({ api, snapshot, settings, progress, problem, news, b
         {problem && <p className="problem" role="status">{problem}. Showing your tree from {age(snapshot.fetchedAt, Date.now())}.</p>}
 
         {settings && <LogButtons api={api} settings={settings} daily={progress?.daily ?? null} onSaved={onLogged} />}
+        {since && <SinceCard {...since} />}
         {onUnwrap ? <WelcomeGift onOpen={onUnwrap} /> : <NextUp growth={growth} />}
         {settings && next === null && (
           <section>

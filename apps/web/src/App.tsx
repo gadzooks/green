@@ -1,12 +1,14 @@
-import { dateIn, type Guest, type Progress, type SettingsVersion, surpriseOn } from "@grow/engine";
+import { dateIn, type Guest, type Progress, type SettingsVersion, surpriseOn, type TreeState } from "@grow/engine";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AdminPanel } from "./AdminPanel.tsx";
 import { client } from "./api.ts";
+import { LOOK_MS, type Since, STEP_MS, stepsBetween } from "./comeback.ts";
 import { Connect } from "./Connect.tsx";
 import { ForestScreen } from "./ForestScreen.tsx";
 import type { Burst } from "./effects.ts";
 import { HealthPage } from "./HealthPage.tsx";
 import type { Logged } from "./LogButtons.tsx";
+import { calm } from "./Living.tsx";
 import { LookScreen } from "./LookScreen.tsx";
 import type { Place } from "./Menu.tsx";
 import { healthSource, tellApp, useHealthStatus } from "./native.ts";
@@ -91,6 +93,15 @@ function Grow({ token, sandbox, onLeave, onAdmin }: {
   /** A newcomer's first gift waits to be opened. It is only in memory, so after a reload it is simply there. */
   const [wrapped, setWrapped] = useState(false);
   const latest = useRef(snapshot);
+  /** The tree on screen. While a replay runs, it is still catching up with the real one. */
+  const [shown, setShown] = useState(snapshot?.tree ?? null);
+  const onScreen = useRef(shown);
+  const [since, setSince] = useState<Since | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const player = useRef<ReturnType<typeof setTimeout>>(undefined);
+  /** The tree a running replay will end at. */
+  const target = useRef<TreeState | null>(null);
+  useEffect(() => () => clearTimeout(player.current), []);
   /** Undefined until progress has loaded once, so a guest who was already here isn't news. */
   const lastGuest = useRef<Guest | null>(undefined);
   const gone = useRef(false);
@@ -100,6 +111,34 @@ function Grow({ token, sandbox, onLeave, onAdmin }: {
       gone.current = true;
     };
   }, []);
+
+  const show = useCallback((tree: TreeState) => {
+    onScreen.current = tree;
+    setShown(tree);
+  }, []);
+  const stop = useCallback(() => {
+    clearTimeout(player.current);
+    target.current = null;
+    setPlaying(false);
+  }, []);
+  /** Grows the tree one workout after another, each with its own sunlight and news. */
+  const play = useCallback((before: TreeState, after: TreeState, last: string | null) => {
+    clearTimeout(player.current);
+    target.current = after;
+    scrollTo(0, 0);
+    const steps = stepsBetween(before, after);
+    show(before);
+    setPlaying(true);
+    const next = (i: number) => {
+      const [from, to] = [steps[i - 1] ?? before, steps[i]!];
+      show(to);
+      if (to.growth > from.growth) setBurst({ kind: "sun", at: performance.now() });
+      setNews((i === steps.length - 1 && last) || newsFrom(from, to));
+      if (i + 1 < steps.length) player.current = setTimeout(next, STEP_MS, i + 1);
+      else stop();
+    };
+    player.current = setTimeout(next, LOOK_MS, 0);
+  }, [show, stop]);
 
   const refresh = useCallback(async () => {
     if (document.visibilityState !== "visible") return;
@@ -124,22 +163,41 @@ function Grow({ token, sandbox, onLeave, onAdmin }: {
     if (tree.kind !== "ok") return setProblem(tree.kind === "failed" ? tree.message : "No access");
     const next = { tree: tree.data, fetchedAt: Date.now() };
     // A second refresh, such as after a health sync, must not wipe news that was just shown.
-    const fresh = latest.current && newsFrom(latest.current.tree, next.tree, current.kind === "ok" && current.data.progress?.welcomeBack);
+    const back = current.kind === "ok" && current.data.progress?.welcomeBack;
+    const fresh = latest.current && newsFrom(latest.current.tree, next.tree, back);
     const visitor = current.kind === "ok" ? current.data.progress?.guest ?? null : lastGuest.current;
     const arrived = visitor && lastGuest.current !== undefined && visitor !== lastGuest.current ? guestNews(visitor) : null;
     lastGuest.current = visitor;
     const grew = latest.current && next.tree.growth > latest.current.tree.growth;
     // A bigger tree is bigger news than a guest, and a guest is bigger than a few leaves.
     const best = grew ? fresh : arrived ?? fresh;
-    if (best) setNews(best);
+    const seen = onScreen.current;
+    const count = latest.current && seen ? next.tree.growth - seen.growth : 0;
+    const away = latest.current !== null && new Date(latest.current.fetchedAt).toDateString() !== new Date().toDateString();
+    // Several workouts at once, or any since another day, would be easy to miss.
+    const catchUp = seen !== null && count > 0 && (count > 1 || away) && (!sandbox || sandbox.away());
+    const busy = target.current?.growth === next.tree.growth;
+    // A sync that finishes just after opening must not restart what is already playing.
+    if (!busy && catchUp) {
+      setSince((old) => ({ before: old?.after.growth === seen.growth ? old.before : seen, after: next.tree }));
+      if (calm()) show(next.tree);
+      else play(seen, next.tree, back ? fresh : null);
+    } else if (!busy) {
+      stop();
+      show(next.tree);
+      // Planting starts over, so there is nothing to look back on.
+      if (count < 0) setSince(null);
+    }
+    const told = target.current !== null;
+    if (best && !told) setNews(best);
     // However a workout arrives, even through a health sync, it gets its sunlight.
-    if (grew) setBurst({ kind: "sun", at: performance.now() });
+    if (grew && !told) setBurst({ kind: "sun", at: performance.now() });
     latest.current = next;
     saveSnapshot(next);
     setSnapshot(next);
     // Without settings there is nothing to log with, so say why the buttons are missing.
     setProblem(saved.kind === "failed" ? `Can't load your settings. ${saved.message}` : family.kind === "failed" ? `Can't load the family forest. ${family.message}` : null);
-  }, [api, token, onLeave]);
+  }, [api, token, onLeave, sandbox, play, show, stop]);
 
   useEffect(() => {
     refresh();
@@ -171,7 +229,8 @@ function Grow({ token, sandbox, onLeave, onAdmin }: {
   }, [screen]);
   useEffect(() => {
     if (!news) return;
-    scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    // A replay scrolls up once as it starts, then leaves the page alone.
+    if (!target.current) scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     const timer = setTimeout(() => setNews(null), 7000);
     return () => clearTimeout(timer);
   }, [news]);
@@ -236,18 +295,31 @@ function Grow({ token, sandbox, onLeave, onAdmin }: {
       {settings !== "view only" && <DeleteMe api={api} onLeave={() => onLeave(false)} />}
     </Page>
   );
-  if (!snapshot) return <main className="message" role="status">{problem ?? "Loading your tree"}</main>;
+  if (!snapshot || !shown) return <main className="message" role="status">{problem ?? "Loading your tree"}</main>;
   if (screen === "look") {
     const { tree, season } = editable ?? snapshot.tree;
     return <LookScreen real={{ ...snapshot.tree, tree, season }} leafGoal={editable?.leafGoal ?? "none"} problem={problem} onPick={editable && pick} onBack={back} />;
   }
+  const visible = { ...snapshot, tree: shown };
+  const card = since && {
+    since, playing,
+    onReplay: () => {
+      scrollTo(0, 0);
+      play(since.before, since.after, null);
+    },
+    onSkip: () => {
+      stop();
+      show(snapshot.tree);
+    },
+    onClose: () => setSince(null),
+  };
   if (home === "forest" && settings !== "view only") {
-    return <ForestScreen api={api} snapshot={snapshot} settings={editable} forest={forest} progress={progress} problem={problem} news={news} burst={burst} surprise={surprise} onUnwrap={unwrap} onLogged={logged} onChanged={refresh} onOpen={open} />;
+    return <ForestScreen api={api} snapshot={visible} settings={editable} forest={forest} progress={progress} problem={problem} news={news} burst={burst} surprise={surprise} onUnwrap={unwrap} since={card} onLogged={logged} onChanged={refresh} onOpen={open} />;
   }
   return (
     <TreeScreen
       api={api}
-      snapshot={snapshot}
+      snapshot={visible}
       settings={editable}
       progress={progress}
       problem={problem}
@@ -255,6 +327,7 @@ function Grow({ token, sandbox, onLeave, onAdmin }: {
       burst={burst}
       surprise={surprise}
       onUnwrap={unwrap}
+      since={card}
       onLogged={logged}
       onChanged={refresh}
       onOpen={open}
