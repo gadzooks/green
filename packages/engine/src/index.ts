@@ -2,8 +2,11 @@ import { CONFIG, DEFAULT_SETTINGS, type Season, type TreeKind } from "./config.t
 import { replay, type Logs, type SettingsVersion } from "./replay.ts";
 
 export * from "./config.ts";
+export * from "./daily.ts";
 export * from "./dates.ts";
+export * from "./forest.ts";
 export * from "./replay.ts";
+export * from "./surprise.ts";
 export * from "./weight.ts";
 
 export type Condition = (typeof CONFIG.conditions)[number]["name"];
@@ -15,7 +18,7 @@ export interface TreeState {
   season: Season;
   stage: number;
   cond: Condition;
-  /** Leaf health from weight progress, 25 to 100. */
+  /** Leaf health from the person's own leaf goal, 25 to 100. */
   health: number;
   /** Workouts that have grown the tree. */
   growth: number;
@@ -32,6 +35,9 @@ export function stageFor(growth: number): number {
 export function conditionFor(health: number): Condition {
   return CONFIG.conditions.find((c) => health >= c.minHealth)?.name ?? "wilting";
 }
+
+/** Whether the tree is fully grown, so it can be planted for good. */
+export const canPlant = (growth: number): boolean => stageFor(growth) === CONFIG.stages.length - 1;
 
 /** `now` is Unix ms. Before the first settings are saved, this is a new seed. */
 export function computeTree(settingsVersions: readonly SettingsVersion[], logs: Logs, now: number): TreeState {

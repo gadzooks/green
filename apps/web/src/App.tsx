@@ -1,8 +1,10 @@
-import type { Progress, SettingsVersion } from "@grow/engine";
+import { dateIn, type Progress, type SettingsVersion, surpriseOn } from "@grow/engine";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { client, type Forest } from "./api.ts";
+import { client } from "./api.ts";
 import { Connect } from "./Connect.tsx";
 import { ForestScreen } from "./ForestScreen.tsx";
+import type { Burst } from "./effects.ts";
+import type { Logged } from "./LogButtons.tsx";
 import { LookScreen } from "./LookScreen.tsx";
 import type { Place } from "./Menu.tsx";
 import { People } from "./People.tsx";
@@ -56,6 +58,7 @@ function Grow({ token, onLeave }: { token: string; onLeave: (rejected: boolean) 
   const [progress, setProgress] = useState<Progress | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [news, setNews] = useState<string | null>(null);
+  const [burst, setBurst] = useState<Burst | null>(null);
   const latest = useRef(snapshot);
 
   const refresh = useCallback(async () => {
@@ -80,7 +83,7 @@ function Grow({ token, onLeave }: { token: string; onLeave: (rejected: boolean) 
     }
     if (tree.kind !== "ok") return setProblem(tree.kind === "failed" ? tree.message : "No access");
     const next = { tree: tree.data, fetchedAt: Date.now() };
-    setNews(latest.current && newsFrom(latest.current.tree, next.tree));
+    setNews(latest.current && newsFrom(latest.current.tree, next.tree, current.kind === "ok" && current.data.progress?.welcomeBack));
     latest.current = next;
     saveSnapshot(next);
     setSnapshot(next);
@@ -126,6 +129,12 @@ function Grow({ token, onLeave }: { token: string; onLeave: (rejected: boolean) 
     setProblem(`Couldn't change your tree. ${result.kind === "failed" ? result.message : "Your token no longer works"}`);
   };
 
+  const logged = (what: Logged) => {
+    if (what !== "calories") setBurst({ kind: what === "workout" ? "sun" : "rain", at: performance.now() });
+    refresh();
+  };
+  const surprise = surpriseOn(dateIn(editable?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone, Date.now()));
+
   const back = () => open(home);
   if (settings === null || (screen === "goals" && editable)) {
     return (
@@ -147,10 +156,10 @@ function Grow({ token, onLeave }: { token: string; onLeave: (rejected: boolean) 
   if (!snapshot) return <main className="message" role="status">{problem ?? "Loading your tree"}</main>;
   if (screen === "look") {
     const { tree, season } = editable ?? snapshot.tree;
-    return <LookScreen real={{ ...snapshot.tree, tree, season }} problem={problem} onPick={editable && pick} onBack={back} />;
+    return <LookScreen real={{ ...snapshot.tree, tree, season }} leafGoal={editable?.leafGoal ?? "none"} problem={problem} onPick={editable && pick} onBack={back} />;
   }
   if (home === "forest" && settings !== "view only") {
-    return <ForestScreen api={api} snapshot={snapshot} settings={editable} forest={forest} problem={problem} news={news} onChanged={refresh} onOpen={open} />;
+    return <ForestScreen api={api} snapshot={snapshot} settings={editable} forest={forest} progress={progress} problem={problem} news={news} burst={burst} surprise={surprise} onLogged={logged} onChanged={refresh} onOpen={open} />;
   }
   return (
     <TreeScreen
@@ -160,6 +169,9 @@ function Grow({ token, onLeave }: { token: string; onLeave: (rejected: boolean) 
       progress={progress}
       problem={problem}
       news={news}
+      burst={burst}
+      surprise={surprise}
+      onLogged={logged}
       onChanged={refresh}
       onOpen={open}
       onBack={settings === "view only" ? null : () => open("forest")}

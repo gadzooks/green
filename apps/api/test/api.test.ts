@@ -7,7 +7,7 @@ const OWNER = "test-write";
 const SETTINGS = {
   tree: "sequoia", season: "home",
   calorieTarget: 2000, calorieTolerancePct: 10, weeklyWorkoutTarget: 3, minWorkoutMinutes: 20,
-  goalWeightKg: null, units: "lb", weekStartsOn: 1, timezone: "UTC",
+  leafGoal: "weight", goalWeightKg: null, waterTargetMl: 2000, stepTarget: 8000, units: "lb", weekStartsOn: 1, timezone: "UTC",
 };
 const today = () => dateIn("UTC", Date.now());
 
@@ -50,8 +50,8 @@ describe("auth", () => {
     expect((await call("GET", "/tree", "test-read")).status).toBe(200);
     for (const [method, path] of [
       ["GET", "/settings"], ["PUT", "/settings"], ["GET", "/progress"], ["GET", "/history"], ["POST", "/workouts"], ["DELETE", "/workouts/1"],
-      ["PUT", `/calories/${today()}`], ["PUT", `/weight/${today()}`], ["GET", "/people"], ["POST", "/invites"],
-      ["POST", "/ingest/health"], ["GET", "/forest"], ["PUT", "/forest"],
+      ["PUT", `/calories/${today()}`], ["PUT", `/weight/${today()}`], ["PUT", `/daily/water/${today()}`], ["GET", "/people"], ["POST", "/invites"],
+      ["POST", "/ingest/health"], ["GET", "/forest"], ["PUT", "/forest"], ["POST", "/plantings"],
     ] as const) {
       expect((await call(method, path, "test-read")).status, `${method} ${path}`).toBe(403);
       expect((await call(method, path)).status, `${method} ${path}`).toBe(401);
@@ -107,7 +107,7 @@ describe("the tree", () => {
     const start = addDays(today(), -70);
     await startOn(start);
     await call("PUT", "/settings", OWNER, { ...SETTINGS, goalWeightKg: 90 });
-    expect((await call("GET", "/progress", OWNER)).body.progress).toEqual({ week: { done: 0, target: 3 }, weight: null });
+    expect((await call("GET", "/progress", OWNER)).body.progress).toEqual({ week: { done: 0, target: 3 }, weight: null, daily: null, resting: false, welcomeBack: false });
     await call("PUT", `/weight/${start}`, OWNER, { kg: 100 });
     await call("PUT", `/weight/${today()}`, OWNER, { kg: 95 });
     const tree = (await call("GET", "/tree", "test-read")).body;
@@ -223,7 +223,7 @@ describe("health ingest", () => {
 
   it("treats missing or zero calories as not logged, and accepts empty requests", async () => {
     const calories = [0, "0", "", null, undefined].map((kcal) => ({ date: "2026-12-26", kcal }));
-    expect((await ingest({ calories })).body).toEqual({ calories: 0, workouts: 0 });
+    expect((await ingest({ calories })).body).toEqual({ calories: 0, workouts: 0, water: 0, steps: 0 });
     expect((await ingest({})).status).toBe(200);
   });
 
@@ -246,6 +246,75 @@ describe("health ingest", () => {
     const sam = await join("Sam");
     await ingest({ workouts: [{ start: "2026-12-26T08:00:00Z", minutes: 30 }] }, sam.writeToken);
     expect(await rows("workouts")).toEqual([expect.objectContaining({ person_id: 2 })]);
+  });
+});
+
+describe("water and steps", () => {
+  const start = () => startOn(addDays(today(), -10)).then(() => call("PUT", "/settings", OWNER, { ...SETTINGS, leafGoal: "water" }));
+  const drink = (amount: unknown, day = today()) => call("PUT", `/daily/water/${day}`, OWNER, { amount });
+  const daily = async () => (await call("GET", "/progress", OWNER)).body.progress.daily;
+
+  it("keeps the day's total, replaces it, and clears it with zero", async () => {
+    await start();
+    expect((await drink(250)).status).toBe(204);
+    await drink("2000");
+    expect(await daily()).toEqual({ kind: "water", today: 2000, target: 2000 });
+    expect((await call("GET", "/tree", OWNER)).body.health).toBe(80);
+    await drink(0);
+    expect(await daily()).toMatchObject({ today: 0 });
+    expect((await call("GET", "/tree", OWNER)).body).toMatchObject({ health: 75, cond: "thriving" });
+  });
+
+  it("syncs totals, and leaves a manual one in charge", async () => {
+    await start();
+    const water = [{ date: today(), amount: 900 }, { date: addDays(today(), -1), amount: 0 }];
+    for (let i = 0; i < 2; i++) expect((await call("POST", "/ingest/health", OWNER, { water })).body).toMatchObject({ water: 1, steps: 0 });
+    expect(await daily()).toMatchObject({ today: 900 });
+    await drink(1500);
+    await call("POST", "/ingest/health", OWNER, { water });
+    expect(await daily()).toMatchObject({ today: 1500 });
+    expect(await call("POST", "/ingest/health", OWNER, { steps: [{ date: today(), amount: -5 }] })).toMatchObject({ status: 400, body: { error: expect.stringContaining("steps[0].amount") } });
+  });
+
+  it.each([["juice", 1], ["water", -1], ["water", 20_001], ["water", "lots"], ["steps", null]])("rejects %s of %s", async (kind, amount) => {
+    expect((await call("PUT", `/daily/${kind}/${today()}`, OWNER, { amount })).status).toBe(400);
+  });
+});
+
+describe("stored data", () => {
+  it("gives back exactly the settings that were saved", async () => {
+    const all = { ...SETTINGS, tree: "oak", season: "winter", leafGoal: "steps", stepTarget: 12000, waterTargetMl: 1800, goalWeightKg: 81.4, calorieTarget: null, units: "kg", weekStartsOn: 0, timezone: "Europe/Paris" };
+    await call("PUT", "/settings", OWNER, all);
+    const { settings } = (await call("GET", "/settings", OWNER)).body;
+    const { effectiveFrom, ...saved } = settings;
+    expect(saved).toEqual(all);
+    expect(effectiveFrom).toBe(dateIn("Europe/Paris", Date.now()));
+  });
+
+  it("reads settings from before leaf goals, with weight as the goal only if one was set", async () => {
+    const { leafGoal: _, waterTargetMl: __, stepTarget: ___, ...old } = SETTINGS;
+    const save = (day: number, data: unknown) => env.DB.prepare("INSERT INTO settings VALUES (1, ?, ?)").bind(addDays(today(), day), JSON.stringify(data)).run();
+    await save(-2, old);
+    expect((await call("GET", "/settings", OWNER)).body.settings).toMatchObject({ leafGoal: "none", waterTargetMl: 2000, stepTarget: 8000 });
+    await save(-1, { ...old, goalWeightKg: 80 });
+    expect((await call("GET", "/settings", OWNER)).body.settings).toMatchObject({ leafGoal: "weight", goalWeightKg: 80 });
+  });
+
+  it("fails loudly on damaged settings instead of scoring with them", async () => {
+    await env.DB.prepare("INSERT INTO settings VALUES (1, ?, ?)").bind(today(), JSON.stringify({ ...SETTINGS, weeklyWorkoutTarget: "often" })).run();
+    expect((await call("GET", "/tree", OWNER)).status).toBe(500);
+  });
+
+  it.each([
+    ["a made-up date", "INSERT INTO plantings VALUES (1, '2026-02-31', 'oak')"],
+    ["an unknown tree", "INSERT INTO plantings VALUES (1, '2026-02-01', 'palm')"],
+    ["an unknown kind", "INSERT INTO dailies VALUES (1, 'juice', '2026-02-01', 'manual', 5)"],
+    ["an unknown source", "INSERT INTO dailies VALUES (1, 'water', '2026-02-01', 'guess', 5)"],
+    ["a total of zero", "INSERT INTO dailies VALUES (1, 'water', '2026-02-01', 'manual', 0)"],
+    ["a total in words", "INSERT INTO dailies VALUES (1, 'water', '2026-02-01', 'manual', 'lots')"],
+    ["an unknown person", "INSERT INTO dailies VALUES (99, 'water', '2026-02-01', 'manual', 5)"],
+  ])("refuses to store %s", async (_, sql) => {
+    await expect(env.DB.prepare(sql).run()).rejects.toThrow();
   });
 });
 
@@ -335,7 +404,7 @@ describe("the family forest", () => {
 
   it("includes invited people from the start, and shows members only to members", async () => {
     const [sam, kim] = [await join("Sam"), await join("Kim")];
-    expect((await call("GET", "/forest", OWNER)).body).toEqual({ name: "Owner", sharing: "none", trees: [] });
+    expect((await call("GET", "/forest", OWNER)).body).toEqual({ name: "Owner", sharing: "none", trees: [], planted: [] });
     expect((await call("GET", "/forest", kim.writeToken)).body).toMatchObject({ name: "Kim", sharing: "growth" });
     expect((await call("GET", "/forest", kim.writeToken)).body.trees.map((t: { name: string; you: boolean }) => [t.name, t.you])).toEqual([["Sam", false], ["Kim", true]]);
     await share(sam.writeToken, "Sam", "none");
@@ -367,9 +436,29 @@ describe("the family forest", () => {
     const { trees } = (await call("GET", "/forest", OWNER)).body;
     // The exact shape, so nothing private is ever added by accident.
     expect(trees).toEqual([
-      { id: 1, name: "Alex", you: true, tree: "sequoia", season: "home", stage: 0, growth: 0, health: null },
-      { id: 2, name: "Sam", you: false, tree: "sequoia", season: "home", stage: own.stage, growth: 1, health: own.health },
+      { id: 1, name: "Alex", you: true, tree: "sequoia", season: "home", stage: 0, growth: 0, health: null, planted: [] },
+      { id: 2, name: "Sam", you: false, tree: "sequoia", season: "home", stage: own.stage, growth: 1, health: own.health, planted: [] },
     ]);
+  });
+
+  it("plants a fully grown tree for good and starts a new seed", async () => {
+    await startOn(addDays(today(), -400));
+    await share(OWNER, "Alex", "growth");
+    const logWorkouts = (from: number, count: number) => env.DB.batch(Array.from({ length: count }, (_, i) =>
+      env.DB.prepare("INSERT INTO workouts (person_id, source, start, minutes, type) VALUES (1, 'health', ?, 30, 'Run')")
+        .bind(Date.parse(`${addDays(today(), -from + i * 3)}T12:00Z`))));
+    await logWorkouts(399, 79);
+    expect(await call("POST", "/plantings", OWNER, { tree: "oak" })).toMatchObject({ status: 400, body: { error: expect.stringContaining("fully grown") } });
+    await logWorkouts(100, 1);
+    expect((await call("GET", "/tree", OWNER)).body).toMatchObject({ stage: 6, growth: 80 });
+    expect((await call("POST", "/plantings", OWNER, { tree: "palm" })).status).toBe(400);
+    expect((await call("POST", "/plantings", OWNER, { tree: "oak" })).status).toBe(204);
+    expect((await call("GET", "/tree", OWNER)).body).toMatchObject({ tree: "oak", stage: 0, growth: 0 });
+    expect((await call("GET", "/forest", OWNER)).body.trees[0]).toMatchObject({ tree: "oak", growth: 0, planted: ["sequoia"] });
+    // A second tap must not plant the new seed.
+    expect((await call("POST", "/plantings", OWNER, { tree: "oak" })).status).toBe(400);
+    await call("POST", "/workouts", OWNER, { start: new Date().toISOString(), minutes: 30 });
+    expect((await call("GET", "/tree", OWNER)).body.growth).toBe(1);
   });
 
   it("rejects a missing name or an unknown choice", async () => {

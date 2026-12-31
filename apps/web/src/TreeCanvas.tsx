@@ -1,8 +1,9 @@
-import { draw, sceneOf } from "@grow/art";
-import type { Season, TreeKind } from "@grow/engine";
+import { AT, draw, type Drawn, sceneOf } from "@grow/art";
+import type { Season, Surprise, TreeKind } from "@grow/engine";
 import { useEffect, useRef } from "react";
-
-const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+import { calm, Living, useLight } from "./Living.tsx";
+import { air, BURST_MS, burst as drawBurst, type Burst, lantern, type Point, surprise as drawSurprise } from "./effects.ts";
+import { type Arrivals, VISITORS, visitors, visitorsAt } from "./wildlife.ts";
 
 interface Look {
   tree: TreeKind;
@@ -16,14 +17,36 @@ interface Props extends Look {
   label: string;
   /** How long to take when growth or health changes. */
   duration: number;
+  burst?: Burst | null;
+  surprise?: Surprise | null;
+  /** Everyone walks up again, to greet someone who has been away. */
+  welcome?: boolean;
+  /** Fractions of the picture. */
+  lanterns?: Point[];
+  /** Called at rest, with places to hang lanterns as fractions of the picture. */
+  onSpots?: (spots: Point[]) => void;
 }
 
+const stageAt = (growth: number) => Math.max(0, AT.findLastIndex((min) => growth >= min - 1e-6));
+
 /** The living picture. It animates from whatever it showed last to the new growth and health. */
-export function TreeCanvas({ tree, season, growth, health, label, duration }: Props) {
+export function TreeCanvas({ tree, season, growth, health, label, duration, burst, surprise, welcome, lanterns, onSpots }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const shown = useRef({ growth, health });
   const look = useRef<Look>({ tree, season, growth, health });
   look.current = { tree, season, growth, health };
+  const light = useLight();
+  const drawn = useRef<Drawn | null>(null);
+  const arrivals = useRef<Arrivals>(settled(stageAt(growth)));
+  const report = useRef(onSpots);
+  report.current = onSpots;
+  useEffect(() => {
+    const info = drawn.current;
+    if (info) onSpots?.(info.spots.map(({ x, y }) => ({ x: x / info.W, y: y / info.H })));
+  }, [onSpots]);
+  useEffect(() => {
+    if (welcome) arrivals.current = {};
+  }, [welcome]);
 
   useEffect(() => {
     const element = canvas.current!;
@@ -39,7 +62,8 @@ export function TreeCanvas({ tree, season, growth, health, label, duration }: Pr
       const [width, height] = [Math.round(box.clientWidth * scale), Math.round(box.clientHeight * scale)];
       if (!width || !height) return;
       if (element.width !== width || element.height !== height) Object.assign(element, { width, height });
-      draw(element, { tree, season, ...shown.current });
+      drawn.current = draw(element, { tree, season, light, ...shown.current });
+      if (!moving) report.current?.(drawn.current.spots.map(({ x, y }) => ({ x: x / width, y: y / height })));
     };
     let start: number | undefined;
     const step = (now: number) => {
@@ -66,62 +90,35 @@ export function TreeCanvas({ tree, season, growth, health, label, duration }: Pr
       cancelAnimationFrame(frame);
       resized.disconnect();
     };
-  }, [tree, season, growth, health, duration]);
+  }, [tree, season, growth, health, duration, light]);
 
   return (
     <>
       <canvas ref={canvas} role="img" aria-label={label} />
-      <Air tree={tree} season={season} />
+      <Living paint={(c, w, h, t, dt) => {
+        const info = drawn.current;
+        if (!info) return;
+        const base = { x: w / 2, y: info.gy * (w / info.W) };
+        if (surprise) drawSurprise(c, w, h, t, surprise, light);
+        arrive(arrivals.current, stageAt(shown.current.growth), dt);
+        visitors(c, w, h, info, arrivals.current, t);
+        lanterns?.forEach((at, i) => lantern(c, { x: at.x * w, y: at.y * h }, t, i, light));
+        air(c, w, h, t, sceneOf(tree, season), light);
+        if (burst && performance.now() - burst.at < BURST_MS && !calm()) drawBurst(c, performance.now(), burst, base, w * 0.38);
+      }} />
     </>
   );
 }
 
-const MOTES = Array.from({ length: 32 }, () => ({ x: Math.random(), y: Math.random(), k: Math.random() }));
-const wrap = (n: number) => ((n % 1) + 1) % 1;
+/** How long an animal takes to walk in. */
+const ARRIVE_S = 1.6;
 
-/** Drifting specks of light, or falling snow. */
-function Air({ tree, season }: { tree: TreeKind; season: Season }) {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    if (calm()) return;
-    const element = canvas.current!;
-    const c = element.getContext("2d")!;
-    const scene = sceneOf(tree, season);
-    let frame = 0;
-    const tick = (now: number) => {
-      const [w, h] = [element.clientWidth, element.clientHeight];
-      if (element.width !== w || element.height !== h) Object.assign(element, { width: w, height: h });
-      c.clearRect(0, 0, w, h);
-      c.fillStyle = scene.mote;
-      const t = now / 1000;
-      for (const { x, y, k } of MOTES) {
-        const px = wrap(x + Math.sin(t * 0.2 + k * 9) * 0.03 + t * 0.004 * k) * w;
-        const py = wrap(scene.snow ? y + t * (0.03 + k * 0.05) : y - t * (0.006 + k * 0.012)) * h;
-        const alpha = scene.snow ? 0.85 : 0.35 + 0.5 * Math.sin(t * 1.4 + k * 30);
-        if (alpha <= 0) continue;
-        const r = h * (0.0018 + 0.003 * k);
-        for (const [size, strength] of [[3, 0.22], [1, 1]] as const) {
-          c.globalAlpha = alpha * strength;
-          c.beginPath();
-          c.arc(px, py, r * size, 0, 7);
-          c.fill();
-        }
-      }
-      frame = requestAnimationFrame(tick);
-    };
-    // Rest the battery while the tree is scrolled out of sight.
-    const visible = new IntersectionObserver(([entry]) => {
-      cancelAnimationFrame(frame);
-      if (entry!.isIntersecting) frame = requestAnimationFrame(tick);
-    });
-    visible.observe(element);
-    return () => {
-      cancelAnimationFrame(frame);
-      visible.disconnect();
-    };
-  }, [tree, season]);
-  return <canvas ref={canvas} aria-hidden="true" />;
+/** Moves each animal toward the tree. With `from`, those at later stages than it walk in. */
+export function arrive(on: Arrivals, stage: number, dt: number) {
+  for (const name of visitorsAt(stage)) on[name] = Math.min(1, (on[name] ?? 0) + (calm() ? 1 : dt / ARRIVE_S));
+  for (const name of VISITORS.slice(stage)) delete on[name];
 }
+export const settled = (stage: number): Arrivals => Object.fromEntries(visitorsAt(stage).map((name) => [name, 1]));
 
 // Small pictures are drawn one at a time, so a row of them never freezes the page.
 const queue: (() => void)[] = [];

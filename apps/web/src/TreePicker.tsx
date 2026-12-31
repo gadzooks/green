@@ -2,7 +2,7 @@ import { TREES } from "@grow/art";
 import { type Season, SEASONS, TREE_KINDS, type TreeKind } from "@grow/engine";
 import { Thumbnail } from "./TreeCanvas.tsx";
 
-const SEASON_NAMES: Record<Season, string> = { home: "Natural", golden: "Golden", winter: "Winter" };
+const SEASON_NAMES: Record<Season, string> = { home: "Natural", golden: "Autumn", winter: "Winter" };
 
 interface Props {
   tree: TreeKind;

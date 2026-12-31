@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { addDays, computeProgress, computeTree, DEFAULT_SETTINGS, isDate, leafHealth, replay, type Logs, type SettingsVersion } from "../src/index.ts";
+import { addDays, computeProgress, computeTree, DEFAULT_SETTINGS, isDate, leafHealth, replay, surpriseOn, type Logs, type SettingsVersion } from "../src/index.ts";
 
 const LA = "America/Los_Angeles";
 // 2026-06-01 is a Monday.
 const settings = (over: Partial<SettingsVersion> = {}): SettingsVersion => ({
-  ...DEFAULT_SETTINGS, calorieTarget: 2000, timezone: "UTC", effectiveFrom: "2026-06-01", ...over,
+  ...DEFAULT_SETTINGS, calorieTarget: 2000, leafGoal: "weight", timezone: "UTC", effectiveFrom: "2026-06-01", ...over,
 });
 const at = (iso: string) => Date.parse(iso);
 const workout = (date: string, minutes = 30) => ({ start: at(`${date}T12:00Z`), minutes });
@@ -28,7 +28,7 @@ describe("the required fixture", () => {
       v: 1, tree: "sequoia", season: "home", stage: 1, cond: "thriving", growth: 3, health: 80, next: 6, asOf: at("2026-06-15T12:00Z") / 1000,
     });
     expect(computeProgress(versions, fixture, at("2026-06-15T12:00Z"))).toEqual({
-      week: { done: 0, target: 3 }, weight: { startKg: 100, trendKg: 98, goalKg: 90 },
+      week: { done: 0, target: 3 }, weight: { startKg: 100, trendKg: 98, goalKg: 90 }, daily: null, resting: false, welcomeBack: false,
     });
   });
 });
@@ -151,4 +151,68 @@ describe("timezones", () => {
 it("recognizes real dates", () => {
   expect(["2026-02-28", "2028-02-29"].every(isDate)).toBe(true);
   expect(["2026-02-29", "2026-13-01", "2026-6-1", "", null].some(isDate)).toBe(false);
+});
+
+describe("planting a finished tree", () => {
+  const workouts = [1, 3, 8, 10].map((d) => workout(june(d)));
+  const growthOn = (now: string, plantings: Logs["plantings"], extra: Logs["workouts"] = []) =>
+    last([settings()], { workouts: [...workouts, ...extra], plantings }, now).growth;
+  it("starts the next tree after the last workout of the finished one", () => {
+    expect(growthOn("2026-06-10T13:00Z", [])).toBe(4);
+    expect(growthOn("2026-06-10T13:00Z", [{ tree: "oak", through: june(10) }])).toBe(0);
+    expect(growthOn("2026-06-12T13:00Z", [{ tree: "oak", through: june(10) }], [workout(june(12))])).toBe(1);
+    expect(growthOn("2026-06-10T13:00Z", [{ tree: "oak", through: june(3) }])).toBe(2);
+  });
+  it("gives a late workout to the tree that was growing then", () => {
+    expect(growthOn("2026-06-12T13:00Z", [{ tree: "oak", through: june(10) }], [workout(june(5))])).toBe(0);
+  });
+});
+
+describe("other leaf goals", () => {
+  const now = "2026-06-10T13:00Z";
+  const water = (days: number[], amount = 2000) => days.map((d) => ({ kind: "water" as const, date: june(d), amount }));
+  const health = (over: Partial<SettingsVersion>, dailies: Logs["dailies"] = []) => last([settings(over)], { dailies }, now).health;
+  it("keeps full leaves without a goal", () => {
+    expect(health({ leafGoal: "none" })).toBe(100);
+    expect(last([settings({ leafGoal: "none", goalWeightKg: 90 })], { weights: [{ date: june(1), kg: 100 }, { date: june(9), kg: 110 }] }, now).health).toBe(100);
+  });
+  it("fills out with five good days in the last seven, and never drops below the start", () => {
+    const goal = { leafGoal: "water", waterTargetMl: 2000 } as const;
+    expect(health(goal)).toBe(75);
+    expect(health(goal, water([4]))).toBe(80);
+    expect(health(goal, water([3]))).toBe(75);
+    expect(health(goal, water([4, 5, 6, 7, 8]))).toBe(100);
+    expect(health(goal, water([4, 5, 6, 7, 8, 9, 10], 9000))).toBe(100);
+    expect(health(goal, water([4, 5], 1000))).toBe(80);
+  });
+  it("counts only the chosen kind", () => {
+    expect(health({ leafGoal: "steps", stepTarget: 1000 }, water([4, 5, 6]))).toBe(75);
+    expect(health({ leafGoal: "steps", stepTarget: 1000 }, [{ kind: "steps", date: june(10), amount: 1200 }])).toBe(80);
+  });
+  it("reports today's total, and weight only to those who chose it", () => {
+    const progress = computeProgress([settings({ leafGoal: "water", goalWeightKg: 90 })], logs({ dailies: water([10], 750), weights: [{ date: june(1), kg: 100 }] }), at(now));
+    expect(progress).toMatchObject({ weight: null, daily: { kind: "water", today: 750, target: 2000 } });
+  });
+});
+
+describe("coming back after a rest", () => {
+  const progress = (days: number[], now: number) => computeProgress([settings()], logs({ workouts: days.map((d) => workout(june(d))) }), at(`${june(now)}T13:00Z`))!;
+  it("rests after a week without workouts, and welcomes the next one", () => {
+    expect(progress([1], 7)).toMatchObject({ resting: false, welcomeBack: false });
+    expect(progress([1], 8)).toMatchObject({ resting: true, welcomeBack: false });
+    expect(progress([1, 8], 8)).toMatchObject({ resting: false, welcomeBack: true });
+    expect(progress([1, 8], 9)).toMatchObject({ resting: false, welcomeBack: false });
+  });
+  it("has nothing to welcome before the first workout or after a normal gap", () => {
+    expect(progress([], 20)).toMatchObject({ resting: false, welcomeBack: false });
+    expect(progress([9], 9)).toMatchObject({ welcomeBack: false });
+    expect(progress([1, 4], 4)).toMatchObject({ welcomeBack: false });
+  });
+});
+
+it("brings a surprise about one day in six, the same for everyone", () => {
+  const year = Array.from({ length: 365 }, (_, i) => surpriseOn(addDays("2027-01-01", i)));
+  for (const kind of ["fox", "sky"] as const) expect(year.filter((s) => s === kind).length).toBeGreaterThan(15);
+  expect(year.filter(Boolean).length).toBeLessThan(90);
+  expect(surpriseOn("2027-01-01")).toBe(year[0]);
 });

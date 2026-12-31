@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { TreeState } from "@grow/engine";
+import type { Day, TreeState } from "@grow/engine";
 import { age } from "../src/age.ts";
 import { client, codeFromHash, inviteLink, readCredential } from "../src/api.ts";
 import { workoutStart } from "../src/LogButtons.tsx";
-import { fromKg, toKg } from "../src/units.ts";
-import { leafSummary, newsFrom, nextStep, weightSummary } from "../src/words.ts";
+import { hang, memoriesOf } from "../src/memories.ts";
+import { fromKg, fromMl, toKg, toMl } from "../src/units.ts";
+import { dailySummary, leafSummary, newsFrom, nextStep, weightSummary } from "../src/words.ts";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -75,12 +76,14 @@ describe("encouragement", () => {
     expect(nextStep(tree({ stage: 6, growth: 90, next: null }))).toMatch(/^Fully grown/);
   });
   it("celebrates only what got better", () => {
-    expect(newsFrom(tree(), tree({ stage: 1, growth: 2, next: 6 }))).toBe("Your tree is now a sprout!");
-    expect(newsFrom(tree({ stage: 5 }), tree({ stage: 6 }))).toBe("Your tree is now General Sherman!");
+    expect(newsFrom(tree(), tree({ stage: 1, growth: 2, next: 6 }))).toBe("Your tree is now a sprout! Butterflies moved in.");
+    expect(newsFrom(tree({ stage: 5 }), tree({ stage: 6 }))).toBe("Your tree is now General Sherman! An owl moved in.");
     expect(newsFrom(tree(), tree({ growth: 2, next: 6 }))).toBe("Your tree grew. 4 more workouts to become a sprout.");
     expect(newsFrom(tree(), tree({ health: 80 }))).toBe("Your leaves are filling in.");
     expect(newsFrom(tree(), tree({ health: 60 }))).toBeNull();
     expect(newsFrom(tree(), tree())).toBeNull();
+    expect(newsFrom(tree(), tree({ growth: 2 }), true)).toMatch(/^Welcome back/);
+    expect(newsFrom(tree({ stage: 6, growth: 81, next: null }), tree({ growth: 0 }))).toMatch(/^Planted/);
   });
 });
 
@@ -98,7 +101,7 @@ it.each([
 });
 
 it.each([[25, "Above starting weight"], [75, "At starting weight"], [80, "20% of the way to goal"], [100, "At goal weight"]])(
-  "explains leaf health %i as %s", (health, words) => expect(leafSummary(health)).toBe(words));
+  "explains leaf health %i as %s", (health, words) => expect(leafSummary(health, "weight")).toBe(words));
 
 it("carries an invite code in a link, where the server never sees it", () => {
   const link = new URL(inviteLink("https://grow.test", "ABCD-EFGH-JK23"));
@@ -106,4 +109,26 @@ it("carries an invite code in a link, where the server never sees it", () => {
   expect(link.pathname + link.search).toBe("/");
   expect(codeFromHash("")).toBeNull();
   expect(codeFromHash("#join=no")).toBeNull();
+});
+
+it("shows water in the person's units", () => {
+  expect(fromMl(toMl(64, "lb"), "lb")).toBe(64);
+  expect(dailySummary({ kind: "water", today: 750, target: 2000 }, "kg").detail).toBe("750 of 2,000 ml");
+  expect(dailySummary({ kind: "water", today: 250, target: 2000 }, "lb").detail).toBe("8 of 68 oz");
+  expect(dailySummary({ kind: "steps", today: 9000, target: 8000 }, "lb")).toEqual({ detail: "9,000, goal met", value: 8000, max: 8000 });
+});
+
+describe("memories", () => {
+  const w = (id: number, date: string) => ({ id, date, minutes: 30, type: "Run" });
+  const day = (date: string, growth: number) => ({ date, growth }) as Day;
+  it("groups this tree's workouts by week, leaving out the last tree's", () => {
+    const days = [day("2026-06-01", 0), day("2026-06-03", 1), day("2026-06-08", 2)];
+    const memories = memoriesOf({ days, workouts: [w(3, "2026-06-08"), w(1, "2026-06-01"), w(2, "2026-06-03")] }, 1);
+    expect(memories.map((m) => [m.week, m.workouts.map((x) => x.id)])).toEqual([["2026-06-01", [2]], ["2026-06-08", [3]]]);
+  });
+  it("hangs lanterns apart, clear of the edges, and no more than needed", () => {
+    const spots = [{ x: 0.5, y: 0.5 }, { x: 0.52, y: 0.5 }, { x: 0.01, y: 0.5 }, { x: 0.3, y: 0.4 }, { x: 0.7, y: 0.4 }];
+    expect(hang(spots, 2, 390, 470)).toEqual([spots[0], spots[3]]);
+    expect(hang(spots, 9, 390, 470)).toEqual([spots[0], spots[3], spots[4]]);
+  });
 });

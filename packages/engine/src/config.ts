@@ -11,6 +11,10 @@ export const CONFIG = {
   ],
   /** Workout days beyond the weekly target that still count. */
   extraWorkoutDays: 2,
+  /** Days without a workout after which the tree is resting, and the next workout is a welcome back. */
+  restDays: 7,
+  /** One day in this many brings a surprise to the forest. */
+  surpriseEvery: 6,
   weight: {
     /** Leaf health at the starting weight, and with no weight or goal to go on. */
     startHealth: 75,
@@ -23,6 +27,13 @@ export const CONFIG = {
     /** Leaf health lost for each 1% above the starting weight. */
     healthPerPctGained: 10,
   },
+  /** For water and steps, which only ever add leaves. */
+  daily: {
+    /** Leaf health looks at this many days up to today. */
+    days: 7,
+    /** This many full days among them earn full leaves, so nobody has to be perfect. */
+    fullDays: 5,
+  },
 } as const;
 
 export const TREE_KINDS = ["sequoia", "rainforest", "oak", "cypress"] as const;
@@ -32,6 +43,14 @@ export type TreeKind = (typeof TREE_KINDS)[number];
 export const SEASONS = ["home", "golden", "winter"] as const;
 export type Season = (typeof SEASONS)[number];
 
+/** Goals that are a total for each day: water in ml, and steps. */
+export const DAILY_KINDS = ["water", "steps"] as const;
+export type DailyKind = (typeof DAILY_KINDS)[number];
+
+/** What fills out the leaves. With "none" they are always full. */
+export const LEAF_GOALS = ["none", "weight", ...DAILY_KINDS] as const;
+export type LeafGoal = (typeof LEAF_GOALS)[number];
+
 export const DEFAULT_SETTINGS = {
   tree: "sequoia",
   season: "home",
@@ -39,7 +58,10 @@ export const DEFAULT_SETTINGS = {
   calorieTolerancePct: 10,
   weeklyWorkoutTarget: 3,
   minWorkoutMinutes: 20,
+  leafGoal: "none",
   goalWeightKg: null,
+  waterTargetMl: 2000,
+  stepTarget: 8000,
   units: "lb",
   weekStartsOn: 1,
 } as const;

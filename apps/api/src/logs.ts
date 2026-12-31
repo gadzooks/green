@@ -1,11 +1,11 @@
-import { computeProgress, localDate, replay, type SettingsVersion } from "@grow/engine";
+import { computeProgress, DAILY_KINDS, localDate, replay } from "@grow/engine";
 import { Hono } from "hono";
 import { type App, canWrite, signedIn } from "./auth.ts";
-import { loadPerson, loadVersions } from "./store.ts";
-import { date, fail, instant, loggableDate, number, readBody, settings, text } from "./validate.ts";
+import { loadPerson, loadVersions, newVersion } from "./store.ts";
+import { date, fail, instant, loggableDate, number, oneOf, DAILY_MAX, readBody, settings, text } from "./validate.ts";
 
 export const logs = new Hono<App>();
-for (const path of ["/settings", "/progress", "/history", "/workouts", "/workouts/*", "/calories/*", "/weight/*"]) {
+for (const path of ["/settings", "/progress", "/history", "/workouts", "/workouts/*", "/calories/*", "/weight/*", "/daily/*"]) {
   logs.use(path, signedIn, canWrite);
 }
 
@@ -17,14 +17,8 @@ logs.get("/settings", async (c) => {
 logs.put("/settings", async (c) => {
   const { id } = c.var.person;
   const next = settings(await readBody(c.req));
-  const latest = (await loadVersions(c.env.DB, id)).at(-1);
-  // Starts today, so past days keep the settings they were scored with. After moving west,
-  // today can be earlier than the latest version, which is then replaced.
-  const today = localDate([{ ...next, effectiveFrom: "" }], Date.now());
-  const effectiveFrom = latest && latest.effectiveFrom > today ? latest.effectiveFrom : today;
-  await c.env.DB.prepare(`INSERT INTO settings (person_id, effective_from, data) VALUES (?, ?, ?)
-    ON CONFLICT DO UPDATE SET data = excluded.data`).bind(id, effectiveFrom, JSON.stringify(next)).run();
-  const saved: SettingsVersion = { ...next, effectiveFrom };
+  const { saved, save } = newVersion(c.env.DB, id, next, (await loadVersions(c.env.DB, id)).at(-1));
+  await save.run();
   return c.json({ settings: saved });
 });
 
@@ -83,5 +77,19 @@ logs.put("/weight/:date", async (c) => {
   const kg = number(await readBody(c.req), "kg", 20, 500);
   await c.env.DB.prepare(`INSERT INTO weights (person_id, date, kg) VALUES (?, ?, ?)
     ON CONFLICT DO UPDATE SET kg = excluded.kg`).bind(c.var.person.id, day, kg).run();
+  return c.body(null, 204);
+});
+
+/** Water in ml, or steps. Always the full total for the day. Zero clears the manual one. */
+logs.put("/daily/:kind/:date", async (c) => {
+  const kind = oneOf({ kind: c.req.param("kind") }, "kind", DAILY_KINDS);
+  const day = loggableDate(c.req.param("date"), Date.now());
+  const amount = number(await readBody(c.req), "amount", 0, DAILY_MAX[kind]);
+  const { id } = c.var.person;
+  await (amount === 0
+    ? c.env.DB.prepare("DELETE FROM dailies WHERE person_id = ? AND kind = ? AND date = ? AND source = 'manual'").bind(id, kind, day)
+    : c.env.DB.prepare(`INSERT INTO dailies (person_id, kind, date, source, amount) VALUES (?, ?, ?, 'manual', ?)
+        ON CONFLICT DO UPDATE SET amount = excluded.amount`).bind(id, kind, day, amount)
+  ).run();
   return c.body(null, 204);
 });

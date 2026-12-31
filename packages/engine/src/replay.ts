@@ -1,5 +1,6 @@
-import { CONFIG, type Season, type TreeKind } from "./config.ts";
-import { addDays, dateIn, weekday } from "./dates.ts";
+import { CONFIG, type LeafGoal, type Season, type TreeKind } from "./config.ts";
+import { dailyHealth, type DailyProgress, type DailyTotal } from "./daily.ts";
+import { addDays, dateIn, daysBetween, weekday } from "./dates.ts";
 import { leafHealth, weightProgress, type WeighIn, type WeightProgress } from "./weight.ts";
 
 export interface Settings {
@@ -10,7 +11,10 @@ export interface Settings {
   calorieTolerancePct: number;
   weeklyWorkoutTarget: number;
   minWorkoutMinutes: number;
+  leafGoal: LeafGoal;
   goalWeightKg: number | null;
+  waterTargetMl: number;
+  stepTarget: number;
   units: "lb" | "kg";
   /** 0 is Sunday. */
   weekStartsOn: number;
@@ -21,6 +25,13 @@ export interface SettingsVersion extends Settings {
   effectiveFrom: string;
 }
 
+/** A finished tree that now stands in the forest for good. */
+export interface Planting {
+  tree: TreeKind;
+  /** The day of its last workout. Later ones grow the next tree. */
+  through: string;
+}
+
 export interface Logs {
   /** `start` is Unix ms. */
   workouts: readonly { start: number; minutes: number }[];
@@ -28,6 +39,9 @@ export interface Logs {
   calories: readonly { date: string; kcal: number }[];
   /** At most one per date. */
   weights: readonly WeighIn[];
+  /** At most one total per kind and date. */
+  dailies?: readonly DailyTotal[];
+  plantings?: readonly Planting[];
 }
 
 export type CalorieResult = "in range" | "above" | "below" | "pending" | "no target" | "not logged";
@@ -42,7 +56,7 @@ export interface Day {
   weekWorkouts: number;
   kcal: number | null;
   calories: CalorieResult;
-  /** Workouts that have grown the tree so far. */
+  /** Workouts that have grown the current tree so far. */
   growth: number;
   /** Leaf health on this day. */
   health: number;
@@ -68,6 +82,15 @@ function calorieResult(kcal: number | undefined, s: Settings, settled: boolean):
   return "in range";
 }
 
+const targetOf = (s: Settings) => ({ water: s.waterTargetMl, steps: s.stepTarget });
+
+function healthOn(date: string, settings: Settings, weighIns: readonly WeighIn[], dailies: readonly DailyTotal[]): number {
+  const goal = settings.leafGoal;
+  if (goal === "none") return CONFIG.weight.goalHealth;
+  if (goal === "weight") return leafHealth(weighIns, settings.goalWeightKg, date);
+  return dailyHealth(dailies, goal, targetOf(settings)[goal], date);
+}
+
 const byDate = <T>(key: (item: T) => string) => (a: T, b: T) => (key(a) < key(b) ? -1 : 1);
 
 /** Replays every day from the first settings version to today. Nothing is carried between calls. */
@@ -84,6 +107,8 @@ export function replay(settingsVersions: readonly SettingsVersion[], logs: Logs,
     longestByDate.set(date, Math.max(minutes, longestByDate.get(date) ?? 0));
   }
 
+  const planted = new Set(logs.plantings?.map((p) => p.through));
+
   const days: Day[] = [];
   const today = localDate(versions, now);
   let growth = 0;
@@ -97,13 +122,15 @@ export function replay(settingsVersions: readonly SettingsVersion[], logs: Logs,
     if (workout) weekWorkouts += 1;
     const workoutScored = workout && weekWorkouts <= settings.weeklyWorkoutTarget + CONFIG.extraWorkoutDays;
     if (workoutScored) growth += 1;
+    // Counted from the logs like everything else, so a late sync still reaches the right tree.
+    if (planted.has(date)) growth = 0;
 
     const kcal = kcalByDate.get(date);
     days.push({
       date, workout, workoutScored, weekWorkouts, kcal: kcal || null,
       calories: calorieResult(kcal, settings, date < today),
       growth,
-      health: leafHealth(weighIns, settings.goalWeightKg, date),
+      health: healthOn(date, settings, weighIns, logs.dailies ?? []),
     });
   }
   return days;
@@ -111,16 +138,31 @@ export function replay(settingsVersions: readonly SettingsVersion[], logs: Logs,
 
 export interface Progress {
   week: { done: number; target: number };
+  /** Null unless weight fills out the leaves. */
   weight: WeightProgress | null;
+  /** Null unless water or steps do. */
+  daily: DailyProgress | null;
+  /** No workout for a while. Costs nothing. */
+  resting: boolean;
+  /** Today's workout ended a rest. */
+  welcomeBack: boolean;
 }
 
 /** What the app shows beside the tree. Null before the first settings are saved. */
 export function computeProgress(settingsVersions: readonly SettingsVersion[], logs: Logs, now: number): Progress | null {
-  const today = replay(settingsVersions, logs, now).at(-1);
+  const days = replay(settingsVersions, logs, now);
+  const today = days.at(-1);
   const settings = settingsVersions.toSorted(byDate((v) => v.effectiveFrom)).at(-1);
   if (!today || !settings) return null;
+  const goal = settings.leafGoal;
+  const [latest, previous] = days.filter((d) => d.workout).slice(-2).reverse();
   return {
+    resting: latest !== undefined && daysBetween(latest.date, today.date) >= CONFIG.restDays,
+    welcomeBack: latest?.date === today.date && previous !== undefined && daysBetween(previous.date, latest.date) >= CONFIG.restDays,
     week: { done: today.weekWorkouts, target: settings.weeklyWorkoutTarget },
-    weight: weightProgress(logs.weights.toSorted(byDate((w) => w.date)), settings.goalWeightKg, today.date),
+    weight: goal === "weight" ? weightProgress(logs.weights.toSorted(byDate((w) => w.date)), settings.goalWeightKg, today.date) : null,
+    daily: goal === "water" || goal === "steps"
+      ? { kind: goal, today: logs.dailies?.find((d) => d.kind === goal && d.date === today.date)?.amount ?? 0, target: targetOf(settings)[goal] }
+      : null,
   };
 }

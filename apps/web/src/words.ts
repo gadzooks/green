@@ -1,6 +1,7 @@
 import { stageName } from "@grow/art";
-import { CONFIG, type Progress, type TreeState } from "@grow/engine";
-import { fromKg } from "./units.ts";
+import { CONFIG, type LeafGoal, type Progress, type TreeState } from "@grow/engine";
+import { fromKg, fromMl, waterUnit } from "./units.ts";
+import { VISITOR_NAMES, VISITORS } from "./wildlife.ts";
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
@@ -12,22 +13,37 @@ function toBecome(tree: TreeState): string {
   return `${/^[aeiou]/.test(lower) ? "an" : "a"} ${lower}`;
 }
 
+/** Who arrives with a new stage. */
+function newVisitor(stage: number): string {
+  const visitor = VISITORS[stage - 1];
+  if (!visitor) return "";
+  const name = VISITOR_NAMES[visitor];
+  return `${name[0]!.toUpperCase()}${name.slice(1)} moved in.`;
+}
+
 export function nextStep(tree: TreeState): string {
   if (tree.next === null) return "Fully grown. Every workout still counts.";
   return `${plural(tree.next - tree.growth, "more workout")} to become ${toBecome(tree)}`;
 }
 
+/** Says nothing about days missed, because they cost nothing. */
+export const RESTING = "Your tree has been resting. Any workout wakes it up.";
+
 /** What to celebrate after a change, or null if nothing got better. */
-export function newsFrom(before: TreeState, after: TreeState): string | null {
-  if (after.stage > before.stage) return `Your tree is now ${stageName(after.tree, after.stage) === "General Sherman" ? "General Sherman" : toBecome({ ...after, stage: after.stage - 1 })}!`;
+export function newsFrom(before: TreeState, after: TreeState, welcomeBack = false): string | null {
+  if (welcomeBack && after.growth > before.growth) return "Welcome back! Your tree is glad to see you.";
+  // Planting a finished tree starts a new one.
+  if (after.stage < before.stage && after.growth === 0) return "Planted for good. Here's your new seed.";
+  if (after.stage > before.stage) return `Your tree is now ${stageName(after.tree, after.stage) === "General Sherman" ? "General Sherman" : toBecome({ ...after, stage: after.stage - 1 })}! ${newVisitor(after.stage)}`.trim();
   if (after.growth > before.growth) return `Your tree grew. ${nextStep(after)}.`;
   if (after.health > before.health) return "Your leaves are filling in.";
   return null;
 }
 
-/** What a leaf health value means in terms of weight. */
-export function leafSummary(health: number): string {
+/** What a leaf health value means for someone's leaf goal. */
+export function leafSummary(health: number, goal: LeafGoal): string {
   const { startHealth, goalHealth } = CONFIG.weight;
+  if (goal !== "weight") return health >= goalHealth ? "A great week" : `${Math.round(((health - startHealth) / (goalHealth - startHealth)) * 100)}% of a great week`;
   if (health < startHealth) return "Above starting weight";
   if (health === startHealth) return "At starting weight";
   if (health >= goalHealth) return "At goal weight";
@@ -38,6 +54,14 @@ export interface WeightSummary {
   detail: string;
   value: number;
   max: number;
+}
+
+export const LEAF_LABELS: Record<LeafGoal, string> = { none: "Leaves", weight: "Weight loss", water: "Water today", steps: "Steps today" };
+
+export function dailySummary({ kind, today, target }: NonNullable<Progress["daily"]>, units: "lb" | "kg"): WeightSummary {
+  const show = (n: number) => (kind === "water" ? fromMl(n, units) : n).toLocaleString();
+  const unit = kind === "water" ? ` ${waterUnit(units)}` : "";
+  return { detail: today >= target ? `${show(today)}${unit}, goal met` : `${show(today)} of ${show(target)}${unit}`, value: Math.min(today, target), max: target };
 }
 
 export function weightSummary(weight: NonNullable<Progress["weight"]>, units: "lb" | "kg"): WeightSummary {

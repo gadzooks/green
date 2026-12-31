@@ -16,10 +16,10 @@ export const SCENES = {
   sierra: { name: 'Sierra grove', sky: ['#3d7f9c', '#a9cfc4', '#fdeec2'], glow: '#fff4cf', far: '#d3b795', near: '#4b2116', canopy: ['#a9c0a0', '#12342c'], ground: ['#8b7a3c', '#4d3a20', '#1c140e'], tuft: ['#5a4a22', '#c9b65e'], fern: ['#1c3a22', '#6a9440'], mote: '#fff2c0', snow: 0 },
   meadow: { name: 'Meadow', sky: ['#3f93c8', '#a5d6e2', '#fdf2cf'], glow: '#fffbe0', far: '#a9cdb6', near: '#3f7434', ground: ['#86ad3e', '#3b6a28', '#15301a'], tuft: ['#3c6b26', '#d3dd6a'], fern: ['#1d4a22', '#77a83c'], flower: ['#ffffff', '#ffd23e'], mote: '#fffbd6', snow: 0 },
   hills: { name: 'Tuscan hills', sky: ['#5a86b8', '#f2b48a', '#ffe6ae'], glow: '#fff0c0', far: '#d2a994', near: '#8a8a3a', ground: ['#c9a548', '#7a6a2c', '#2e2814'], tuft: ['#7d6a26', '#f2d67c'], fern: ['#4a4a22', '#a8a048'], flower: ['#e2432e', '#8a6ac8'], mote: '#fff0b8', snow: 0 },
-  golden: { name: 'Golden wood', sky: ['#5b2f4a', '#e0825a', '#ffe0a0'], glow: '#fff0b8', far: '#e2a070', near: '#3a1a2a', ground: ['#a7903a', '#4d3a1e', '#1e1216'], tuft: ['#5a4a1e', '#f0c860'], leaf: ['#4a1a1c', '#9a3a1e', '#d8702a', '#f4ae3c', '#ffe890'], bark: ['#2a161a', '#6b4034', '#d09a6a'], fern: ['#2a1420', '#8a5a2c'], mote: '#ffe08a', snow: 0 },
+  golden: { name: 'Autumn', sky: ['#3b86c0', '#9fd0e2', '#fdf4d8'], glow: '#fffaf0', far: '#a9c9c0', near: '#1d3d3c', canopy: ['#d9b46a', '#4c3a26'], ground: ['#8fae42', '#46682c', '#16301f'], tuft: ['#4a7a2c', '#ffd24a'], leaf: ['#7a1c1c', '#cf3a1e', '#f57f17', '#ffc21f', '#fff2a0'], bark: ['#2b211f', '#6d5548', '#c0a68c'], fern: ['#1f4a30', '#a8b63a'], flower: ['#ffffff', '#ff7a3c'], mote: '#ffc53a', snow: 0 },
   winter: { name: 'Winter magic', sky: ['#101c44', '#3f5f9a', '#c4cdea'], glow: '#ffe2b0', far: '#7f95c4', near: '#101a38', ground: ['#f2f5ff', '#8fa3cf', '#2b3a68'], tuft: ['#7186ba', '#ffffff'], leaf: ['#12304a', '#235a66', '#4f9290', '#b9dcdc', '#ffffff'], bark: ['#1b1a2c', '#4b4358', '#a99bb0'], fern: ['#14224a', '#8ea6d6'], mote: '#ffffff', snow: 1 }
 };
-const SICK = ['#2e2417', '#5f4624', '#8f6c34', '#b8924c', '#d8bd7c'];
+const SICK = ['#2b2a28', '#524d44', '#7a7364', '#9e9685', '#bdb7a8'];
 export const AT = [0, .08, .19, .36, .54, .76, 1];
 /* unit = height of the trunk when fully grown; k0/k1 = young/old trunk width as a share of that */
 export const TREES = {
@@ -31,7 +31,7 @@ export const TREES = {
 export const stagesOf = id => { const t = TREES[id] || TREES.rainforest; return ['Seed', 'Sprout', 'Seedling', 'Sapling', 'Young ' + t.short, 'Mature ' + t.short, t.end].map((n, i) => [n, AT[i]]); };
 const look = (T, season) => { const S = SCENES[season === 'home' || !SCENES[season] ? T.home : season], own = S === SCENES[T.home];
   const blend = (a, b, k) => a.map((c, i) => mix(c, b[i], k));
-  return { ...S, id: own ? T.home : season, leaf: own ? T.leaf : T.evergreen ? blend(T.leaf, S.leaf, season === 'winter' ? .5 : .16) : S.leaf, bark: own ? T.bark : blend(T.bark, S.bark, .35), flower: S.flower || (S.snow ? ['#dfe8ff', '#b8c8f0'] : ['#ffd98a', '#e8663a']) }; };
+  return { ...S, id: own ? T.home : season, leaf: own ? T.leaf : T.evergreen ? (season === 'winter' ? blend(T.leaf, S.leaf, .5) : T.leaf.map((c, i) => mix(c, ['#0e3a2c', '#1f6a3c', '#4f9440', '#b8c840', '#fff0a0'][i], .7))) : S.leaf, bark: own ? T.bark : blend(T.bark, S.bark, .35), flower: S.flower || (S.snow ? ['#dfe8ff', '#b8c8f0'] : ['#ffd98a', '#e8663a']) }; };
 
 /* ---------- skeleton: every branch is born at a point in the growth curve ---------- */
 const skeletons = {};
@@ -245,6 +245,14 @@ function walker(c, x, y, s, a) {
 }
 
 /* ---------- the tree ---------- */
+/* the time of day, laid over a finished picture */
+function shade(c, W, H, light) {
+  if (!light) return;
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'multiply'; c.fillStyle = css(light.tint); c.fillRect(0, 0, W, H);
+  if (light.night > 0) { const g = c.createRadialGradient(W * .7, H * .12, 0, W * .7, H * .12, Math.max(W, H) * .6); g.addColorStop(0, css('#a9c4ff', .32 * light.night)); g.addColorStop(1, css('#a9c4ff', 0)); c.globalCompositeOperation = 'screen'; c.fillStyle = g; c.fillRect(0, 0, W, H); }
+  c.restore();
+}
+
 export function draw(cv, o = {}) {
   const g = clamp(o.growth ?? 1), h = clamp(o.health ?? 1), id = TREES[o.tree] ? o.tree : 'rainforest', T = TREES[id], season = o.season || 'home', P = look(T, season), con = T.conifer;
   const W = cv.width, H = cv.height, c = cv.getContext('2d'), gy = H * .83, cx = W / 2, r = rng(3);
@@ -308,6 +316,8 @@ export function draw(cv, o = {}) {
     /* moss climbing the lit side */
     if (h > .35 && T.moss) for (let i = 0; i < 170 * a * T.moss; i++) { const q = trunk[Math.pow(rr(), 2) * 9 | 0], f = -1 + rr() * rr() * 1.3, s = U * .03; c.globalAlpha = .8 * ease(.35, .7, h); c.drawImage(S.row[P.snow ? 8 : 3 + rr() * 3 | 0][i & 3], q.x + q.w * f - s / 2, q.y - rr() * u / 16 - s / 2, s, s); } c.globalAlpha = 1; }
 
+  if (T.limbs && g > .62) { const a = ease(.62, .85, g), q = trunk[id === 'oak' ? 4 : 5], w = q.w * a; c.save(); c.translate(q.x + q.w * .12, q.y); c.scale(1, 1.45); c.fillStyle = css(bark[0]); c.beginPath(); c.arc(0, 0, w * .4, 0, TAU); c.fill(); c.strokeStyle = css(bark[2], .8); c.lineWidth = w * .07; c.beginPath(); c.arc(0, 0, w * .4, .3, 2.6); c.stroke(); c.fillStyle = '#140c0a'; c.beginPath(); c.arc(w * .04, -w * .02, w * .29, 0, TAU); c.fill(); c.restore();
+    for (const [n, k] of [[2, 1], [2.6, .8], [3.1, .6]]) { const e = trunk[Math.round(n)], X = e.x - e.w * .72, Y = e.y - (n % 1) * u * .05, z = U * .042 * k * a; c.fillStyle = '#8c5a34'; c.beginPath(); c.ellipse(X, Y, z, z * .5, 0, 0, Math.PI); c.fill(); c.fillStyle = '#f0c98c'; c.beginPath(); c.ellipse(X, Y, z, z * .3, 0, 0, TAU); c.fill(); c.fillStyle = '#d3915a'; c.beginPath(); c.ellipse(X, Y, z * .6, z * .17, 0, 0, TAU); c.fill(); } }
   if (id === 'sequoia' && g > .6) {
     /* fire scar at the foot, and the dead snag at the top of an old giant */
     const a = ease(.6, .85, g), w = trunk[0].w, X = cx + w * .22, Y = gy + H * .012, q = u * .125 * a;
@@ -323,45 +333,76 @@ export function draw(cv, o = {}) {
     } });
   if (old > 0) for (const k of clumps) if (k.n.d === 3 && k.n.z > .6) { const s = U * .011 * old, a = k.n.wob[0] * 9; for (let i = 0; i < 5; i++) { c.fillStyle = season === 'golden' ? '#fff3cf' : '#ffd9e6'; c.beginPath(); c.arc(k.x + Math.cos(a + i * TAU / 5) * s, k.y + Math.sin(a + i * TAU / 5) * s, s * .7, 0, TAU); c.fill(); } c.fillStyle = '#ffb52e'; c.beginPath(); c.arc(k.x, k.y, s * .5, 0, TAU); c.fill(); }
 
+  if (id === 'oak' && g > .7 && h > .5) for (const k of clumps) if (k.n.d === 3 && k.n.z > .72) { const s = U * .019 * ease(.7, .9, g); c.fillStyle = '#c98a3c'; c.beginPath(); c.ellipse(k.x, k.y + s * .7, s * .55, s * .85, 0, 0, TAU); c.fill(); c.fillStyle = '#6b4a2a'; c.beginPath(); c.arc(k.x, k.y + s * .25, s * .62, Math.PI, TAU); c.fill(); }
+
   /* acorn and first leaves */
   const seed = 1 - ease(.12, .24, g), As = B * .17 * lerp(1.7, .6, ease(0, .16, g));
   if (seed > 0) { c.globalAlpha = seed; ({ oak: acorn, rainforest: nut, sequoia: cone, cypress: cone })[id](c, cx + ease(.01, .07, g) * B * .06, gy + As * .12, As, id === 'cypress'); c.globalAlpha = 1; }
   if (seed > 0) for (let i = 0; i < 34; i++) { const s = B * .05 * (.7 + rr() * .6); c.globalAlpha = seed; c.drawImage(S.row[P.snow ? 8 : 2 + rr() * 5 | 0][i & 3], cx + (rr() - .5) * As * 2.4 - s / 2, gy + As * (.12 + rr() * .28) - s / 2, s, s); } c.globalAlpha = 1;
-  const early = ease(.005, .1, g) * (1 - ease(.3, .46, g));
-  if (early > 0 && con) { const e = trunk[16], a = early * (1 - ease(.16, .3, g)); for (let i = 0; i < 7; i++) leaf(c, e.x, e.y, -Math.PI / 2 + (i - 3) * .42 * (1 + droop), B * .17 * a * (1 - Math.abs(i - 3) * .06), ramp(S.pal, .85 - i * .07), 0, 'thin'); }
+  const early = ease(.005, .1, g) * (1 - ease(.3, .46, g)), out = Math.min(trunk[16].y, gy - As * 1.02), tall = seed > 0 && early > 0 && out < trunk[16].y;
+  if (tall) { c.strokeStyle = css(ramp(S.pal, .6)); c.lineWidth = Math.max(1.5, B * .014); c.lineCap = 'round'; c.beginPath(); c.moveTo(cx + As * .3, gy - As * .45); c.quadraticCurveTo(cx + As * .42, gy - As * .85, cx + As * .3, out); c.stroke(); }
+  const tip = tall ? { x: cx + As * .3, y: out } : trunk[16];
+  if (early > 0 && con) { const e = tip, a = Math.max(early, tall ? .45 : 0) * (1 - ease(.16, .3, g)); for (let i = 0; i < 7; i++) leaf(c, e.x, e.y, -Math.PI / 2 + (i - 3) * .42 * (1 + droop), B * .17 * a * (1 - Math.abs(i - 3) * .06), ramp(S.pal, .85 - i * .07), 0, 'thin'); }
   else if (early > 0) for (const [at, born, k] of [[.36, .17, .7], [.56, .13, .8], [.78, .1, .85], [1, .005, 1]]) {
-    const e = ease(born, born + .07, g) * early; if (e <= 0) continue; const q = trunk[Math.round(at * 16)], l = U * .185 * k * e, lk = T.leafKind === 'lobed' ? 'lobed' : 0;
+    const e = ease(born, born + .07, g) * early; if (e <= 0) continue; const q = at === 1 ? tip : trunk[Math.round(at * 16)], l = U * .185 * k * (at === 1 && tall ? Math.max(e, .45) : e), lk = T.leafKind === 'lobed' ? 'lobed' : 0;
     for (const s of [-1, 1]) leaf(c, q.x, q.y, -Math.PI / 2 + s * (lerp(1.05, .85, at) + droop * 2.6 + k * .08), l * (s < 0 ? 1 : .9), ramp(S.pal, s < 0 ? .78 : .56), S.pal[4], lk);
     if (at === 1 && g > .1) leaf(c, q.x, q.y, -Math.PI / 2 + .1 + droop * 3, l * .7, ramp(S.pal, .9), S.pal[4], lk);
   }
 
-  if (o.bare) return;
+  let top = { x: trunk[16].x, y: trunk[16].y }; for (const k of clumps) if (k.y - k.R * .6 < top.y) top = { x: k.x, y: k.y - k.R * .6 };
+  const lk = root.kids.filter(k => k.p && k.ang > 0 && (id === 'sequoia' ? k.at > .45 : 1)).sort((a, b) => a.at - b.at)[id === 'sequoia' ? 1 : 0], lp = lk && lk.p[id === 'sequoia' ? 5 : 3];
+  const info = { W, H, gy, B, trunk: trunk.map(({ x, y, w }) => ({ x, y, w })), top, limb: lp ? { x: lp.x, y: lp.y - lp.w } : { x: cx + u * .06, y: gy - u * .42 }, climbTo: id === 'cypress' ? null : gy - u * (T.limbs ? .42 : .34),
+    /* places to hang something, oldest branches first */
+    spots: g < .3 ? [] : clumps.filter(k => k.n.d === 1 && k.y < gy - u * .2).sort((a, b) => a.n.birth - b.n.birth).map(({ x, y }) => ({ x, y })) };
+  if (o.bare) return info;
 
   /* undergrowth shrinks away as the camera pulls back, so the tree reads as huge */
   const k = lerp(1.7, T.under, Math.pow(g, .55));
   for (const [x, y, s] of [[-.62, .02, .3], [-.42, .06, .16], [.5, .03, .26], [.74, .07, .34], [-.95, .06, .36], [1.15, .05, .3], [-1.5, .06, .3], [1.7, .08, .36], [-2.1, .07, .34]]) { const im = plantSprite(T.kind, P, h, Math.round(s * 100) % 3), q = B * s * k * 3; c.drawImage(im, cx + x * B * k * 1.35 - q / 2, gy + H * y * Math.max(.6, k) - q * .75, q, q); }
   if (T.kind === 'forest') [[-.3, .055, .1], [-.23, .07, .065], [.34, .075, .085]].forEach(([x, y, s]) => { const X = cx + x * B * k * 1.35, Y = gy + H * y, q = B * s * k; c.fillStyle = '#eadfc6'; c.beginPath(); c.moveTo(X - q * .13, Y); c.quadraticCurveTo(X - q * .08, Y - q * .5, X - q * .1, Y - q * .8); c.lineTo(X + q * .1, Y - q * .8); c.quadraticCurveTo(X + q * .08, Y - q * .5, X + q * .16, Y); c.fill(); c.fillStyle = '#c9472f'; c.beginPath(); c.moveTo(X - q * .5, Y - q * .7); c.bezierCurveTo(X - q * .42, Y - q * 1.35, X + q * .42, Y - q * 1.35, X + q * .5, Y - q * .7); c.quadraticCurveTo(X, Y - q * .56, X - q * .5, Y - q * .7); c.fill(); c.fillStyle = 'rgba(255,240,215,.85)'; [[-.2, .86, .06], [.05, 1, .075], [.25, .82, .05]].forEach(([a, b, e]) => { c.beginPath(); c.arc(X + a * q, Y - b * q, e * q, 0, TAU); c.fill(); }); });
+  /* the meadow blooms with health */
+  const bloom = (.3 * ease(.6, .9, h) + .7 * ease(.9, 1, h)) * ease(.1, .8, g), fr = rng(88); for (let i = 0; i < 70; i++) { const X = W * (.1 + fr() * .8), f = fr(), Y = gy + H * (.03 + f * .1), z = B * (.011 + .012 * f), col = P.flower[fr() * 2 | 0], v = fr(); if (v > bloom || Math.abs(X - cx) < trunk[0].w) continue; c.strokeStyle = css(P.tuft[0]); c.lineWidth = z * .3; c.beginPath(); c.moveTo(X, Y); c.lineTo(X, Y - z * 3); c.stroke(); c.fillStyle = css(col); for (let m = 0; m < 5; m++) { c.beginPath(); c.arc(X + Math.cos(m * 1.257) * z * .75, Y - z * 3 + Math.sin(m * 1.257) * z * .6, z * .55, 0, TAU); c.fill(); } c.fillStyle = '#ffcf3f'; c.beginPath(); c.arc(X, Y - z * 3, z * .4, 0, TAU); c.fill(); }
   /* leaf litter when neglected */
   if (h < .75 && g > .15) for (let i = 0; i < 110 * (1 - h) * g; i++) leaf(c, cx + (rr() + rr() - 1) * u * T.shade * 1.15, gy + H * (.02 + rr() * .1), rr() * TAU, B * .03, ramp(S.pal, .3 + rr() * .6));
   if (g > .8) walker(c, cx - B * (con ? .42 : .62), gy + H * (id === 'sequoia' ? .03 : .06), U * T.person, ease(.8, .9, g));
 
   c.drawImage(framing(P, T.kind, W, H), 0, 0);
-  sh = c.createRadialGradient(W * .38, H * .28, 0, W * .38, H * .28, Math.max(W, H) * .5); sh.addColorStop(0, css(P.glow, .24 * h)); sh.addColorStop(1, css(P.glow, 0)); c.globalCompositeOperation = 'screen'; c.fillStyle = sh; c.fillRect(0, 0, W, H); c.globalCompositeOperation = 'source-over';
+  sh = c.createRadialGradient(W * .38, H * .28, 0, W * .38, H * .28, Math.max(W, H) * .5); sh.addColorStop(0, css(P.glow, (season === 'golden' ? .1 : .24) * h)); sh.addColorStop(1, css(P.glow, 0)); c.globalCompositeOperation = 'screen'; c.fillStyle = sh; c.fillRect(0, 0, W, H); c.globalCompositeOperation = 'source-over';
+  shade(c, W, H, o.light); return info;
 }
 
 /* ---------- the family forest ---------- */
 /* every other tree stands a little further back */
 export const forestSpots = count => Array.from({ length: count }, (_, i) => i % 2 ? { x: (i + .5) / count, y: .845, scale: .82 } : { x: (i + .5) / count, y: .9, scale: 1 });
 
-export function drawForest(cv, { tree, season, trees }) {
+/* Finished trees, small and pale behind the ones still growing. Only the latest few fit. */
+export const PLANTED_SHOWN = 4;
+/* single trees are kept, so when one grows the others aren't drawn again */
+const standing = new Map();
+function stand(tree, w, h) {
+  const key = [w, h, tree.tree, tree.season, tree.growth.toFixed(4), tree.health.toFixed(3)].join();
+  let one = standing.get(key);
+  if (!one) { const cv = canvas(w, h), info = draw(cv, { ...tree, bare: true }); one = { cv, info }; if (standing.size >= 40) standing.delete(standing.keys().next().value); } else standing.delete(key);
+  standing.set(key, one); return one;
+}
+
+export function drawForest(cv, { tree, season, trees, light }) {
   const T = TREES[tree] || TREES.rainforest, P = look(T, season), W = cv.width, H = cv.height, c = cv.getContext('2d'), gy = H * .83;
   c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1;
   c.drawImage(backdrop(P, T.kind, W, H, gy), 0, 0); c.drawImage(ground(P, W, H, gy), 0, 0);
-  const spots = forestSpots(trees.length), one = canvas(Math.min(H, W / trees.length * 1.7), H * .95);
-  for (const i of [...spots.keys()].sort((a, b) => spots[a].y - spots[b].y)) {
-    const { x, y, scale } = spots[i], w = one.width * scale, h = one.height * scale;
-    draw(one, { ...trees[i], season, bare: true });
-    c.drawImage(one, x * W - w / 2, y * H - h * .83, w, h);
-  }
+  const spots = forestSpots(trees.length), w1 = Math.round(Math.min(H, W / trees.length * 1.7)), h1 = Math.round(H * .95), places = [];
+  trees.forEach(({ planted = [] }, i) => planted.slice(-PLANTED_SHOWN).forEach((kind, k) => {
+    const one = stand({ tree: kind, season, growth: 1, health: 1 }, w1, h1), size = .36 - k * .03, side = k % 2 ? -1 : 1;
+    const x = clamp(spots[i].x + side * (.26 + .14 * (k >> 1)) / trees.length, .06, .94) * W;
+    c.globalAlpha = .86; c.drawImage(one.cv, x - w1 * size / 2, gy + H * .004 - h1 * .83 * size, w1 * size, h1 * size); c.globalAlpha = 1;
+  }));
   c.drawImage(framing(P, T.kind, W, H), 0, 0);
+  for (const i of [...spots.keys()].sort((a, b) => spots[a].y - spots[b].y)) {
+    /* seeds and seedlings are drawn larger, or nobody would find them in a full forest */
+    const { x, y } = spots[i], scale = spots[i].scale * (1 + ease(1, 4, trees.length) * (1 - ease(.05, .5, trees[i].growth))), { cv: one, info } = stand({ season, tree: trees[i].tree, growth: trees[i].growth, health: trees[i].health }, w1, h1);
+    const left = x * W - w1 * scale / 2, up = y * H - h1 * .83 * scale; c.drawImage(one, left, up, w1 * scale, h1 * scale);
+    const at = q => ({ x: left + q.x * scale, y: up + q.y * scale }); places[i] = { x: x * W, y: y * H, B: info.B * scale, top: at(info.top), limb: at(info.limb) };
+  }
+  shade(c, W, H, light);
+  return places;
 }
