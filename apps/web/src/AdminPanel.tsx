@@ -23,9 +23,14 @@ function Choice<T>({ label, options, value, onPick }: { label: string; options: 
 }
 
 /** Drives the pretend account from below, while the real screens carry on above. */
-export function AdminPanel({ sandbox, onLeave }: { sandbox: Sandbox; onLeave: () => void }) {
+export function AdminPanel({ sandbox, demo = false, onLeave }: {
+  sandbox: Sandbox;
+  /** For visitors: it starts closed, with the story one tap away. */
+  demo?: boolean;
+  onLeave: () => void;
+}) {
   useSyncExternalStore(sandbox.subscribe, sandbox.version);
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(!demo);
   const [part, setPart] = useState<DayPart>();
   /** Where the story is, or null while it isn't playing. */
   const [chapter, setChapter] = useState<number | null>(null);
@@ -44,17 +49,20 @@ export function AdminPanel({ sandbox, onLeave }: { sandbox: Sandbox; onLeave: ()
   }, [chapter, sandbox]);
   // Lets the page scroll clear of the bar.
   useEffect(() => {
-    document.body.classList.add("admin");
-    return () => document.body.classList.remove("admin");
-  }, []);
+    const kind = open ? "admin" : "admin-closed";
+    document.body.classList.add(kind);
+    return () => document.body.classList.remove(kind);
+  }, [open]);
 
   const act = (what: () => void) => () => {
     setChapter(null);
     what();
   };
+  const name = demo ? "Demo" : "Admin mode";
+  const story = <button aria-pressed={chapter !== null} onClick={() => setChapter(chapter === null ? 0 : null)}>{chapter === null ? (demo ? "Watch it grow" : "Play the whole story") : "Stop"}</button>;
   const row = (children: ReactNode) => <div className="choice"><div>{children}</div></div>;
   return (
-    <aside className="admin-panel" aria-label="Admin mode">
+    <aside className="admin-panel" aria-label={name}>
       {open && (
         <div className="controls">
           <Slider label="Workouts" min={0} max={sandbox.most()} value={Math.min(growth, sandbox.most())} detail={String(growth)} onChange={(count) => act(() => sandbox.grow(count))()} />
@@ -63,7 +71,7 @@ export function AdminPanel({ sandbox, onLeave }: { sandbox: Sandbox; onLeave: ()
           {row(<button aria-pressed={sandbox.lineup()} onClick={() => sandbox.setLineup(!sandbox.lineup())}>All five trees side by side</button>)}
           {row(<>
             <button onClick={act(sandbox.addOne)}>One more workout</button>
-            <button aria-pressed={chapter !== null} onClick={() => setChapter(chapter === null ? 0 : null)}>{chapter === null ? "Play the whole story" : "Stop"}</button>
+            {!demo && story}
           </>)}
           {row(<>
             <button onClick={act(() => sandbox.pass(1))}>Next day</button>
@@ -87,12 +95,13 @@ export function AdminPanel({ sandbox, onLeave }: { sandbox: Sandbox; onLeave: ()
             // Setup fills the screen.
             setOpen(false);
           })}>Start as a new person</button>)}
+          {demo && row(<button onClick={onLeave}>Leave the demo</button>)}
         </div>
       )}
       <div className="bar">
-        <span><strong>Admin mode</strong> Made-up data</span>
+        <span><strong>{name}</strong> Made-up data</span>
         <button className="secondary" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Hide" : "Controls"}</button>
-        <button onClick={onLeave}>Leave</button>
+        {demo ? story : <button onClick={onLeave}>Leave</button>}
       </div>
     </aside>
   );

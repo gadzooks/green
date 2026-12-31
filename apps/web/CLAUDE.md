@@ -12,6 +12,8 @@ The forest is the first screen, and shows only your own tree until you join. Tap
 
 **Admin mode** (Settings, owner only) runs the whole app on made-up data, to see every gift, animal, kind of tree, season, hour and forest size. "All five trees side by side" grows every kind at once. `sandbox.ts` answers like the API and scores with the real engine, in memory. It must never contact the server, the phone app or saved storage. When you add an API call, add it there too; the types enforce it.
 
+**The demo** (`Demo.tsx`, owner, 2026-12-31) is the same thing for anyone, at `/demo`, without an account. It must never contact the server or show anything from a real account. Its panel starts closed, with **Watch it grow** one tap away.
+
 `pnpm shots` runs on the same made-up data, through `shots.html` and `src/shots.tsx`. Neither is in the build.
 
 ## Tests

@@ -9,6 +9,7 @@ import { createSandbox, type Sandbox } from "../src/sandbox.ts";
 import { loadForestCopy, loadLastWorkout, loadReadToken, loadSnapshot, loadToken, saveSnapshot, saveTokens, setTesting } from "../src/storage.ts";
 
 const { App, Grow } = await import("../src/App.tsx");
+const { Demo, isDemo } = await import("../src/Demo.tsx");
 const { FamilyPage } = await import("../src/FamilyPage.tsx");
 const { LogButtons } = await import("../src/LogButtons.tsx");
 const { People } = await import("../src/People.tsx");
@@ -215,6 +216,44 @@ describe("the owner", () => {
     fireEvent.click(button("Remove Sam"));
     fireEvent.click(button("Delete for good"));
     expect(await screen.findByText("Only the owner can remove people")).toBeTruthy();
+  });
+});
+
+describe("the demo", () => {
+  it("has its own address", () => {
+    expect(["/demo", "/demo/", "/", "/demos", "/v1/demo"].map(isDemo)).toEqual([true, true, false, false, false]);
+  });
+
+  it("needs no account, and never contacts the server or the phone app", async () => {
+    const told = vi.fn();
+    const fetch = vi.fn();
+    vi.stubGlobal("webkit", { messageHandlers: { grow: { postMessage: told } } });
+    vi.stubGlobal("fetch", fetch);
+    render(<Demo />);
+    expect(await screen.findByText("4 trees growing")).toBeTruthy();
+    await press(/^Drink a glass/);
+    await press("Watch it grow");
+    await press("Stop");
+    await press("Controls");
+    await press("One more workout");
+    expect(button("Leave the demo")).toBeTruthy();
+    // Nothing here belongs to a real account.
+    for (const name of [/^People/, /^Admin mode/, /^Privacy and data/, /^Widget and watch/]) expect(screen.queryByRole("button", { name, hidden: true })).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
+    expect(told).not.toHaveBeenCalled();
+    expect(localStorage.length).toBe(0);
+  });
+
+  it("leaves the saved tree of someone who is signed in alone", async () => {
+    saveTokens("w", "r");
+    saveSnapshot({ tree: (await createSandbox().api.tree() as { data: any }).data, fetchedAt: 1 });
+    const saved = JSON.stringify(localStorage);
+    render(<Demo />);
+    await screen.findByText("4 trees growing");
+    await press(/^Log a workout/);
+    await press(/^Send 30 minutes/);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(JSON.stringify(localStorage)).toBe(saved);
   });
 });
 

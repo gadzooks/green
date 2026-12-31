@@ -148,13 +148,14 @@ export function Grow({ token, sandbox, onLeave, onAdmin }: {
   const refresh = useCallback(async () => {
     if (document.visibilityState !== "visible") return;
     const [tree, saved, current, family] = await Promise.all([api.tree(), api.settings(), api.progress(), api.forest()]);
-    // A slow reply must not bring back a token that has since been removed.
-    if (gone.current || loadToken() !== token) return;
+    // A slow reply must not bring back a token that has since been removed. A pretend account has none.
+    const left = () => gone.current || (!sandbox && loadToken() !== token);
+    if (left()) return;
     if (tree.kind === "unauthorized") {
       // Check twice before asking for the token again.
       await new Promise((resolve) => setTimeout(resolve, RECHECK_MS));
       const again = await api.tree();
-      if (gone.current || loadToken() !== token) return;
+      if (left()) return;
       if (again.kind === "unauthorized") return onLeave(true);
       return setProblem("The server didn't recognize this device for a moment. Reopen the app to refresh");
     }
