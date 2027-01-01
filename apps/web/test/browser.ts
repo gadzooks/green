@@ -30,13 +30,22 @@ Object.assign(HTMLCanvasElement.prototype, {
     pictures.set(this, picture);
     if (picture.width !== this.width) picture.width = this.width;
     if (picture.height !== this.height) picture.height = this.height;
-    return picture.getContext("2d");
+    const c = picture.getContext("2d");
+    // One picture copied onto another: pass the real canvas behind it.
+    const draw = Object.getPrototypeOf(c).drawImage;
+    c.drawImage = ((image: unknown, ...rest: number[]) => {
+      // One nobody has drawn on yet is blank.
+      if (image instanceof HTMLCanvasElement) image.getContext("2d");
+      (draw as (...all: unknown[]) => void).call(c, pictures.get(image as HTMLCanvasElement) ?? image, ...rest);
+    }) as never;
+    return c;
   },
 });
 for (const [name, value] of Object.entries(SIZE)) Object.defineProperty(HTMLElement.prototype, name, { configurable: true, get: () => value });
 Object.assign(HTMLElement.prototype, {
   setPointerCapture() {},
   getAnimations: () => [],
+  animate: () => ({ finished: Promise.resolve() }),
   getBoundingClientRect: () => new DOMRect(0, 0, SIZE.clientWidth, SIZE.clientHeight),
 });
 Object.assign(HTMLDialogElement.prototype, {

@@ -15,6 +15,7 @@ const { FamilyPage } = await import("../src/FamilyPage.tsx");
 const { LogButtons } = await import("../src/LogButtons.tsx");
 const { People } = await import("../src/People.tsx");
 const { RecentDays } = await import("../src/RecentDays.tsx");
+const { Shy } = await import("../src/shy.ts");
 const { SettingsScreen } = await import("../src/SettingsScreen.tsx");
 const { PlantDialog } = await import("../src/TreeExtras.tsx");
 
@@ -1065,6 +1066,23 @@ describe("one finger", () => {
     expect(swipe(0, -100)).toBe("");
   });
 
+  it("slides one picture out as the next comes in, and clears it away", async () => {
+    setStill(false);
+    const animate = vi.spyOn(HTMLElement.prototype, "animate");
+    await open((s) => s.setFriends(2));
+    await press("Maya's tree, see it up close");
+    expect(animate).not.toHaveBeenCalled();
+    swipe(-100, 5);
+    expect(await screen.findByRole("region", { name: "Your tree" })).toBeTruthy();
+    // The old one starts from where the finger left it.
+    expect(animate.mock.calls.map(([frames]) => (frames as Keyframe[]).map((one) => one.transform))).toEqual([
+      ["translateX(210px)", "translateX(0px)"], ["translateX(-30px)", "translateX(-240px)"],
+    ]);
+    await waitFor(() => expect(document.querySelectorAll(".stage > canvas")).toHaveLength(0));
+    expect(document.querySelector(".whose")!.textContent).toBe("My tree");
+    animate.mockRestore();
+  });
+
   it("stops when a second finger lands or the phone takes over", async () => {
     await open((s) => s.setFriends(2));
     await press("Maya's tree, see it up close");
@@ -1076,6 +1094,80 @@ describe("one finger", () => {
       fireEvent.touchEnd(view, { touches: [] });
       expect(await sign("Maya's tree")).toBeTruthy();
     }
+  });
+});
+
+describe("looking around a forest", () => {
+  const fingers = (...xs: number[]) => ({ touches: xs.map((clientX) => ({ clientX, clientY: 100 })) });
+  const spread = (box: Element, from: number, to: number) => {
+    fireEvent.touchStart(box, fingers(120 - from / 2, 120 + from / 2));
+    fireEvent.touchMove(box, fingers(120 - to / 2, 120 + to / 2));
+    // Phones report lifting two fingers one at a time.
+    fireEvent.touchEnd(box, fingers(120 - to / 2));
+    fireEvent.touchEnd(box, fingers());
+  };
+  const start = async () => {
+    for (const [name, value] of [["offsetWidth", 400], ["offsetHeight", 300]] as const) vi.spyOn(HTMLElement.prototype, name, "get").mockReturnValue(value);
+    await open((s) => s.setFriends(2));
+    const box = document.querySelector(".grove")!;
+    return { box, how: () => (box.firstElementChild as HTMLElement).style.transform };
+  };
+  afterEach(() => void vi.restoreAllMocks());
+
+  it("zooms in, moves around with one finger, and back out", async () => {
+    const { box, how } = await start();
+    spread(box, 50, 100);
+    const near = how();
+    expect(near).toContain("scale(2)");
+    // A tap moves nothing.
+    fireEvent.touchStart(box, fingers(150));
+    fireEvent.touchMove(box, fingers(147));
+    fireEvent.touchEnd(box, fingers());
+    expect(how()).toBe(near);
+    fireEvent.touchStart(box, fingers(150));
+    fireEvent.touchMove(box, fingers(100));
+    fireEvent.touchEnd(box, fingers());
+    expect(how()).toContain("scale(2)");
+    expect(how()).not.toBe(near);
+    spread(box, 100, 30);
+    expect(how()).toBe("");
+  });
+
+  it("steps up to a tree when the fingers spread all the way", async () => {
+    const { box } = await start();
+    spread(box, 40, 200);
+    expect(await screen.findByRole("region", { name: /tree$/ })).toBeTruthy();
+  });
+
+  it("zooms with a trackpad, and then follows two fingers", async () => {
+    const { box, how } = await start();
+    fireEvent.wheel(box, { deltaX: 30 });
+    expect(how()).toBe("");
+    fireEvent.wheel(box, { deltaY: -60, ctrlKey: true });
+    const near = how();
+    expect(near).toContain("scale(1.8");
+    fireEvent.wheel(box, { deltaX: 30 });
+    expect(how()).not.toBe(near);
+  });
+});
+
+describe("touching an animal", () => {
+  it("startles it instead of opening a tree, and leaves the next tap alone", async () => {
+    setStill(false);
+    await open((s) => s.setFriends(1));
+    const touch = vi.spyOn(Shy.prototype, "touch").mockReturnValueOnce(true).mockReturnValue(false);
+    const mine = button("Your tree, see it up close");
+    const tap = () => {
+      fireEvent(mine, Object.assign(new MouseEvent("pointerdown", { bubbles: true, clientX: 120, clientY: 150 }), { isPrimary: true }));
+      fireEvent.click(mine, { detail: 1 });
+    };
+    tap();
+    // Shares of the picture's width, on both axes.
+    expect(touch).toHaveBeenLastCalledWith(0.5, 0.625);
+    expect(screen.getByRole("region", { name: "Forest" })).toBeTruthy();
+    tap();
+    expect(await screen.findByRole("region", { name: "Your tree" })).toBeTruthy();
+    touch.mockRestore();
   });
 });
 

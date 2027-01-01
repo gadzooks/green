@@ -3,6 +3,7 @@ import type { Drawn, Place } from "@grow/art";
 import { type Animal, CONFIG, type Guest, HABITAT_ANIMALS, SHARED_ANIMALS, type SharedAnimal, type TreeKind } from "@grow/engine";
 import { type HabitatAnimalArt, scaleOf } from "./habitats/animal.ts";
 import { HABITAT_ANIMAL_NAMES, HABITAT_ART } from "./habitats/index.ts";
+import type { Dash, Shy } from "./shy.ts";
 import { abs, blink, clamp, type Ctx, el, eye, line, shape, sin, sm } from "./sketch.ts";
 
 type Drawing = keyof typeof ART;
@@ -93,30 +94,51 @@ const ART = {
   butterfly(c: Ctx, t: number, k = 0) { const f = .25 + .75 * abs(sin(t * 9 + k)), p = [['#ff9a3d', '#ffd675'], ['#5aa9f0', '#c3e4ff'], ['#f06a9c', '#ffc4d9']][k % 3] as [string, string]; for (const s of [-1, 1]) { c.save(); c.scale(s * f, 1); shape(c, p[0], 'M0 -.5C.2 -1.05 .75 -1 .62 -.6C.56 -.42 .2 -.42 0 -.45ZM0 -.45C.3 -.45 .56 -.3 .42 -.1C.28 .06 .06 -.15 0 -.35Z'); shape(c, p[1], 'M.14 -.6C.26 -.86 .54 -.84 .48 -.64C.42 -.52 .24 -.52 .14 -.6Z'); el(c, .27, -.22, .08, .08, 0, p[1]); c.restore(); } line(c, '#2a1c1a', .07, 'M0 -.62L0 -.22'); line(c, '#2a1c1a', .025, 'M0 -.62Q-.04 -.78 -.13 -.84M0 -.62Q.04 -.78 .13 -.84'); },
   flying(c: Ctx, t: number) { const f = sin(t * 11); shape(c, '#235d92', `M-.1 0Q-.3 ${-.5 * f} -.5 ${-.62 * f}Q.05 ${-.5 * f} .2 0Z`); shape(c, '#3d86c6', 'M-.5 .06C-.3 -.12 .1 -.18 .4 -.06C.3 .12 -.1 .14 -.5 .06Z'); shape(c, '#f08a42', 'M.36 -.02C.24 .1 0 .1 -.12 .07C.06 .03 .2 0 .36 -.02Z'); shape(c, '#f5b63c', 'M.39 -.07L.52 -.03L.38 0Z'); el(c, .3, -.06, .02, .02, 0, '#1d1210'); shape(c, '#6fb0e4', `M-.12 0Q-.2 ${-.55 * f} -.32 ${-.78 * f}Q.16 ${-.55 * f} .18 0Z`); }
 };
-export function put(c: Ctx, name: Drawing, x: number, y: number, s: number, flip: boolean, alpha: number, t: number, extra?: number) { if (alpha <= 0) return; c.save(); c.globalAlpha = alpha; c.translate(x, y); c.scale(flip ? -s : s, s); ART[name](c, t, extra); c.restore(); }
+/** Who may run from a finger in this picture, and the one being drawn. Null where animals only stand, such as in exported pictures. */
+let herd: { shy: Shy; of: string } | null = null;
+let current: { name: string; dash: Dash | null } | null = null;
+/** Around the drawing of one animal, with its shadow: moves both while it runs. */
+function alive(c: Ctx, name: string, paint: () => void) {
+  if (!herd) return paint();
+  const id = herd.of + name;
+  current = { name: id, dash: herd.shy.dash(id) };
+  c.save(); c.translate(current.dash?.x ?? 0, 0); paint(); c.restore();
+  current = null;
+}
+/** Lets the animals drawn by `paint` run from a finger. `of` tells apart those beside different trees. */
+export function startled(shy: Shy, of: string, paint: () => void) { herd = { shy, of }; paint(); herd = null; }
+/** How high those that can fly go, in their own heights. */
+const FLIES: Partial<Record<Drawing, number>> = { bird: 2, butterfly: 3, dragonfly: 1.5, owl: .8 };
+export function put(c: Ctx, name: Drawing, x: number, y: number, s: number, flip: boolean, alpha: number, t: number, extra?: number) {
+  if (alpha <= 0) return;
+  const dash = current?.dash, up = dash ? dash.hop + dash.away * (FLIES[name] ?? 0) : 0;
+  c.save(); c.globalAlpha = alpha; c.translate(x, y - up * s); c.scale((dash ? dash.left : flip) ? -s : s, s); current && herd!.shy.mark(current.name, c);
+  ART[dash && name === 'bird' && dash.away > .03 ? 'flying' : name](c, t, dash && name === 'squirrel' ? 1 : extra); c.restore();
+}
 const shade = (c: Ctx, x: number, y: number, w: number, a: number) => { c.save(); c.globalAlpha = a * .34; el(c, x, y, w, w * .16, 0, '#06140d'); c.restore(); };
 /** Every visitor around one large tree. `on` says how far each has arrived, from 0 to 1. */
 export function visitors(c: Ctx, W: number, H: number, I: Drawn, on: Arrivals, t: number) {
   const k = W / I.W, gy = I.gy * k, B = I.B * k, cx = W / 2, top = { x: I.top.x * k, y: I.top.y * k }, tr = I.trunk;
   const p = (n: SharedAnimal) => sm(0, 1, on[n] ?? 0);
   habitatAnimals(c, W, H, I, on, t, "back");
-  let a = p('owl'); if (a) { const s = B * .2; put(c, 'owl', I.limb.x * k, I.limb.y * k - (1 - a) * B * .5, s, false, a, t); }
-  a = p('bird'); if (a) { const out = (1 - a) * W * .6, hop = Math.max(0, sin(t * 1.7) - .93) * B * .5; put(c, a < 1 ? 'flying' : 'bird', top.x + out, top.y + B * .015 - hop - (1 - a) * H * .15, B * (a < 1 ? .2 : .135), a < 1, 1, t);
+  let a = p('owl'); if (a) alive(c, 'owl', () => put(c, 'owl', I.limb.x * k, I.limb.y * k - (1 - a) * B * .5, B * .2, false, a, t));
+  a = p('bird'); if (a) { const out = (1 - a) * W * .6, hop = Math.max(0, sin(t * 1.7) - .93) * B * .5; alive(c, 'bird', () => put(c, a < 1 ? 'flying' : 'bird', top.x + out, top.y + B * .015 - hop - (1 - a) * H * .15, B * (a < 1 ? .2 : .135), a < 1, 1, t));
     for (let i = 0; i < 3; i++) { const q = (t * .035 + i * .06 + .2) % 1.6; if (q < 1.15) put(c, 'flying', (q - .08) * W, H * (.2 + i * .035 + sin(q * 7 + i) * .035), B * (.085 - i * .012), false, a * .85, t + i * .3); } }
   a = p('squirrel'); if (a) { const s = B * .2, q = t % 17, base = { x: tr[0]!.x * k, y: gy + H * .03 }, sit = cx + B * .52 + (1 - a) * W * .5, climb = I.climbTo !== null, y1 = (I.climbTo ?? 0) * k;
     const run = q < 7 ? 0 : q < 8.2 ? (q - 7) / 1.2 : q > 15.8 ? 1 - (q - 15.8) / 1.2 : 1, up = climb ? q < 8.2 ? 0 : q < 10.4 ? (q - 8.2) / 2.2 : q < 13 ? 1 : q < 15.8 ? 1 - (q - 13) / 2.8 : 0 : 0;
-    if (a < 1 || !run) { shade(c, sit, gy + H * .062, s * .5, a); put(c, 'squirrel', sit, gy + H * .06, s, true, a, t, a < 1 ? 1 : 0); }
-    else if (!climb || (q < 8.2 || q > 15.8)) { const x = sit + (base.x + (climb ? 0 : B * .1) - sit) * run, idle = !climb && q > 8.2 && q < 15.8; put(c, 'squirrel', x, gy + H * (.06 - .03 * run), s, q < 15.8, 1, t, idle ? 0 : 1); }
+    if (a < 1 || !run) alive(c, 'squirrel', () => { shade(c, sit, gy + H * .062, s * .5, a); put(c, 'squirrel', sit, gy + H * .06, s, true, a, t, a < 1 ? 1 : 0); });
+    else if (!climb || (q < 8.2 || q > 15.8)) { const x = sit + (base.x + (climb ? 0 : B * .1) - sit) * run, idle = !climb && q > 8.2 && q < 15.8; alive(c, 'squirrel', () => put(c, 'squirrel', x, gy + H * (.06 - .03 * run), s, q < 15.8, 1, t, idle ? 0 : 1)); }
     else { const y = base.y + (y1 - base.y) * up, i = clamp((gy - y) / (gy - tr[16]!.y * k)) * 16, m = tr[Math.round(i)]!; c.save(); c.translate(m.x * k + s * .28, y); c.rotate(q < 13 ? -Math.PI / 2 : Math.PI / 2); c.scale(s, q < 13 ? s : -s); ART.squirrel(c, q > 10.4 && q < 13 ? 0 : t, 1); c.restore(); } }
-  a = p('fawn'); if (a) { const s = B * .46, x = cx + B * .98 + (1 - a) * W * .5, y = gy + H * .105 + abs(sin(t * 8)) * (a < 1 ? -B * .02 : 0), q = t % 13; shade(c, x, y, s * .42, a); put(c, 'fawn', x, y, s, true, a, t, a < 1 ? 0 : sm(6, 7.2, q) * (1 - sm(11, 12, q))); }
-  a = p('rabbit'); if (a) { const s = B * .21, q = t % 9, hop = q < 1.8 ? q / 1.8 : 1, side = Math.floor(t / 9) % 2, from = side ? .16 : 0, to = side ? 0 : .16, x = cx - B * (.98 - from - (to - from) * hop) - (1 - a) * W * .4, j = (hop < 1 || a < 1) ? abs(sin(t * 7)) * B * .05 : 0; shade(c, x, gy + H * .112, s * .4, a); put(c, 'rabbit', x, gy + H * .11 - j, s, side === 1, a, t); }
-  a = p('butterfly'); if (a) for (let i = 0; i < 3; i++) { const w = t * (.35 + i * .07) + i * 2.1, r = B * (.4 + .12 * i); put(c, 'butterfly', cx + Math.cos(w) * r + sin(t * 1.7 + i) * B * .07 + (1 - a) * W * .5 * (i % 2 ? 1 : -1), gy - B * (.3 + .13 * i) + sin(w * 2.3) * B * .16 + sin(t * 5 + i) * B * .02, B * .078, false, a, t, i); }
+  a = p('fawn'); if (a) { const s = B * .46, x = cx + B * .98 + (1 - a) * W * .5, y = gy + H * .105 + abs(sin(t * 8)) * (a < 1 ? -B * .02 : 0), q = t % 13; alive(c, 'fawn', () => { shade(c, x, y, s * .42, a); put(c, 'fawn', x, y, s, true, a, t, a < 1 || current?.dash ? 0 : sm(6, 7.2, q) * (1 - sm(11, 12, q))); }); }
+  a = p('rabbit'); if (a) { const s = B * .21, q = t % 9, hop = q < 1.8 ? q / 1.8 : 1, side = Math.floor(t / 9) % 2, from = side ? .16 : 0, to = side ? 0 : .16, x = cx - B * (.98 - from - (to - from) * hop) - (1 - a) * W * .4, j = (hop < 1 || a < 1) ? abs(sin(t * 7)) * B * .05 : 0; alive(c, 'rabbit', () => { shade(c, x, gy + H * .112, s * .4, a); put(c, 'rabbit', x, gy + H * .11 - j, s, side === 1, a, t); }); }
+  a = p('butterfly'); if (a) for (let i = 0; i < 3; i++) { const w = t * (.35 + i * .07) + i * 2.1, r = B * (.4 + .12 * i); alive(c, `butterfly ${i}`, () => put(c, 'butterfly', cx + Math.cos(w) * r + sin(t * 1.7 + i) * B * .07 + (1 - a) * W * .5 * (i % 2 ? 1 : -1), gy - B * (.3 + .13 * i) + sin(w * 2.3) * B * .16 + sin(t * 5 + i) * B * .02, B * .078, false, a, t, i)); }
   habitatAnimals(c, W, H, I, on, t, "front");
 }
 
 /** One animal at a spot on the page, with its shadow. */
 function putLocal(c: Ctx, art: HabitatAnimalArt, x: number, y: number, s: number, flip: boolean, alpha: number, t: number, pose: number) {
-  c.save(); c.globalAlpha = alpha; c.translate(x, y); c.scale(flip ? -s : s, s); art.draw(c, t, pose); c.restore();
+  const dash = current?.dash;
+  c.save(); c.globalAlpha = alpha; c.translate(x, y - (dash?.hop ?? 0) * s); c.scale((dash ? dash.left : flip) ? -s : s, s); current && herd!.shy.mark(current.name, c); art.draw(c, t, pose); c.restore();
 }
 /** The animals only this kind of tree has. Each says for itself where it stays. */
 function habitatAnimals(c: Ctx, W: number, H: number, I: Drawn, on: Arrivals, t: number, layer: HabitatAnimalArt["layer"]) {
@@ -127,35 +149,39 @@ function habitatAnimals(c: Ctx, W: number, H: number, I: Drawn, on: Arrivals, t:
     const spot = art.spot(t, { settled: a === 1, limb: (gy - I.limb.y * k) / B });
     if (spot) {
       const x = cx + spot.x * B - (1 - a) * W * .5, y = gy + H * spot.down, step = a < 1 ? abs(sin(t * 8)) * B * .025 : 0;
-      shade(c, x, y, B * spot.size * .5, a); putLocal(c, art, x, y - step, B * spot.size, spot.flip ?? false, a, t, spot.pose ?? 0);
+      alive(c, name, () => { shade(c, x, y, B * spot.size * .5, a); putLocal(c, art, x, y - step, B * spot.size, spot.flip ?? false, a, t, spot.pose ?? 0); });
       continue;
     }
     // Swinging from a branch on a vine.
     const s = B * .32, x = cx + B * .44, low = gy - B * .24, up = Math.min(low - B * .3, I.limb.y * k - B * .1);
-    c.save(); c.globalAlpha = a; c.translate(x, up); c.rotate(sin(t * 1.5) * .13 * (2 - a)); line(c, "#4d6b34", B * .014, `M0 0V${low - up - s * .84}`);
-    c.translate(0, low - up); c.scale(s, s); art.draw(c, t, 1); c.restore();
+    // It keeps hold when touched, and swings harder.
+    const id = herd && herd.of + name, dash = id ? herd!.shy.dash(id) : null;
+    c.save(); c.globalAlpha = a; c.translate(x, up); c.rotate(sin(t * 1.5) * .13 * (2 - a) - (dash ? Math.sign(dash.x) * dash.away * .6 : 0)); line(c, "#4d6b34", B * .014, `M0 0V${low - up - s * .84}`);
+    c.translate(0, low - up); c.scale(s, s); if (id) herd!.shy.mark(id, c); art.draw(c, t, 1); c.restore();
   }
 }
 
 /** Today's guest near one large tree. `a` says how far it has arrived. */
 export function guest(c: Ctx, W: number, H: number, I: Drawn, name: Guest, a: number, t: number) {
   const k = W / I.W, gy = I.gy * k, B = I.B * k, cx = W / 2, away = (1 - sm(0, 1, a)) * W * .4;
-  if (name === 'dragonfly') { const w = t * .5; put(c, name, cx - B * .5 + Math.cos(w) * B * .3 + away, gy - B * .35 + sin(w * 2.2) * B * .13, B * .15, sin(w) > 0, 1, t); return; }
+  if (name === 'dragonfly') { const w = t * .5; alive(c, name, () => put(c, name, cx - B * .5 + Math.cos(w) * B * .3 + away, gy - B * .35 + sin(w * 2.2) * B * .13, B * .15, sin(w) > 0, 1, t)); return; }
   if (name === 'ladybug') {
     // Up the trunk and down again. A small trunk has no room, so it stays on the grass.
     const q = (t % 24) / 24, up = 1 - abs(q * 2 - 1), m = I.trunk[Math.round(up * 5)]!, s = B * .085, turn = (q < .5 ? -1 : 1) * Math.PI / 2;
-    if (m.w * k < s * .5) { put(c, name, cx + B * .16 + away, gy + H * .04, s, false, 1, t); return; }
+    if (m.w * k < s * .5) { alive(c, name, () => put(c, name, cx + B * .16 + away, gy + H * .04, s, false, 1, t)); return; }
     c.save(); c.translate(m.x * k - m.w * k * .2 + away, gy + (I.trunk[5]!.y * k - gy) * up); c.rotate(turn); c.scale(s, s); ART.ladybug(c, t); c.restore(); return;
   }
   const crawl = name === 'snail' ? sin(t * .04) * .12 : sin(t * .3) * .05, s = B * (name === 'snail' ? .13 : .19), x = cx + B * (.56 + crawl) + away, y = gy + H * .142;
-  shade(c, x, y, s * .8, 1); put(c, name, x, y, s, Math.cos(t * (name === 'snail' ? .04 : .3)) < 0, 1, t);
+  alive(c, name, () => { shade(c, x, y, s * .8, 1); put(c, name, x, y, s, Math.cos(t * (name === 'snail' ? .04 : .3)) < 0, 1, t); });
 }
 
 /** Today's guest beside your own tree in the forest. */
 export function guestBeside(c: Ctx, place: Place, name: Guest, a: number, k: number, t: number) {
   const [x, y, B] = [place.x * k, place.y * k, place.B * k], away = (1 - sm(0, 1, a)) * B * 1.6, s = B * { ladybug: .13, snail: .17, dragonfly: .2, hedgehog: .24 }[name];
-  if (name === 'dragonfly') put(c, name, x - B * .3 + Math.cos(t * .5) * B * .2 + away, y - B * .4 + sin(t * 1.1) * B * .08, s, sin(t * .5) > 0, 1, t);
-  else { shade(c, x + B * .1 + away, y + B * .14, s * .7, 1); put(c, name, x + B * .1 + away, y + B * .14, s, false, 1, t); }
+  alive(c, name, () => {
+    if (name === 'dragonfly') put(c, name, x - B * .3 + Math.cos(t * .5) * B * .2 + away, y - B * .4 + sin(t * 1.1) * B * .08, s, sin(t * .5) > 0, 1, t);
+    else { shade(c, x + B * .1 + away, y + B * .14, s * .7, 1); put(c, name, x + B * .1 + away, y + B * .14, s, false, 1, t); }
+  });
 }
 
 /** The newest shared visitor keeps each tree in the forest company, next to the newest of its own kind. */
@@ -167,18 +193,22 @@ export function companion(c: Ctx, place: Place, tree: TreeKind, stage: number, a
     const art = HABITAT_ART[HABITAT_ANIMALS[tree][stage >= star ? 1 : 0]], { size, wide, pose } = art.beside;
     // It only walks in when it is new. At later stages it is already here.
     const left = x - B * (.4 + size * wide * .5) - (stage === first || stage === star ? (1 - a) * B * 1.6 : 0);
-    shade(c, left, y + B * .08, B * size * wide, 1);
-    putLocal(c, art, left, y + B * .08, B * size, false, 1, t, pose?.(t) ?? 0);
+    alive(c, 'own', () => {
+      shade(c, left, y + B * .08, B * size * wide, 1);
+      putLocal(c, art, left, y + B * .08, B * size, false, 1, t, pose?.(t) ?? 0);
+    });
   }
   const name = SHARED_ANIMALS[stage - 1];
   if (!name) return;
   const away = (1 - a) * B * 1.6;
-  if (name === "butterfly") for (let i = 0; i < 2; i++) put(c, name, x + Math.cos(t * (.5 + i * .1) + i * 2) * B * .4 + away, y - B * (.45 + .15 * i) + sin(t * 1.3 + i) * B * .12, B * .11, false, a, t, i);
-  else if (name === "bird") put(c, a < 1 ? "flying" : name, place.top.x * k + away, place.top.y * k + B * .02 - away * .4, B * (a < 1 ? .24 : .19), a < 1, a, t);
-  else if (name === "owl") put(c, name, place.limb.x * k, place.limb.y * k - away * .3, B * .24, false, a, t);
+  if (name === "butterfly") for (let i = 0; i < 2; i++) alive(c, `shared ${i}`, () => put(c, name, x + Math.cos(t * (.5 + i * .1) + i * 2) * B * .4 + away, y - B * (.45 + .15 * i) + sin(t * 1.3 + i) * B * .12, B * .11, false, a, t, i));
+  else if (name === "bird") alive(c, "shared", () => put(c, a < 1 ? "flying" : name, place.top.x * k + away, place.top.y * k + B * .02 - away * .4, B * (a < 1 ? .24 : .19), a < 1, a, t));
+  else if (name === "owl") alive(c, "shared", () => put(c, name, place.limb.x * k, place.limb.y * k - away * .3, B * .24, false, a, t));
   else {
     const size = { rabbit: .25, squirrel: .27, fawn: .5 }[name], left = x + B * (name === "fawn" ? .62 : .5) + away;
-    shade(c, left, y + B * .06, B * size * .42, a);
-    put(c, name, left, y + B * .05 - (a < 1 ? abs(sin(t * 8)) * B * .04 : 0), B * size, true, a, t, name === "fawn" ? sm(6, 7.2, t % 13) * (1 - sm(11, 12, t % 13)) : name === "squirrel" && a < 1 ? 1 : 0);
+    alive(c, "shared", () => {
+      shade(c, left, y + B * .06, B * size * .42, a);
+      put(c, name, left, y + B * .05 - (a < 1 ? abs(sin(t * 8)) * B * .04 : 0), B * size, true, a, t, name === "fawn" ? sm(6, 7.2, t % 13) * (1 - sm(11, 12, t % 13)) : name === "squirrel" && a < 1 ? 1 : 0);
+    });
   }
 }

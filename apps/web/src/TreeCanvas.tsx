@@ -4,7 +4,8 @@ import { useEffect, useRef } from "react";
 import { clearing, meadow, unwrapped } from "./gifts.ts";
 import { calm, Living, useLight } from "./Living.tsx";
 import { air, BURST_MS, burst as drawBurst, type Burst, dusk, lantern, type Point, surprise as drawSurprise } from "./effects.ts";
-import { type Arrivals, guest as drawGuest, visitors } from "./wildlife.ts";
+import { useShy } from "./shy.ts";
+import { type Arrivals, guest as drawGuest, startled, visitors } from "./wildlife.ts";
 
 interface Look {
   tree: TreeKind;
@@ -53,6 +54,7 @@ export function TreeCanvas({ tree, season, growth, health, label, duration, work
   const drawn = useRef<Drawn | null>(null);
   const arrivals = useRef<Arrivals>(settled(tree, stageFor(workouts)));
   const guestIn = useArrival(guest);
+  const shy = useShy(canvas);
   const open = useRef(unwrapped(earned));
   const flowers = useRef({ count: Math.max(0, workouts) });
   const report = useRef(onSpots);
@@ -122,8 +124,11 @@ export function TreeCanvas({ tree, season, growth, health, label, duration, work
         meadow(c, w, h, info, Math.max(0, workouts), flowers.current, t, calm() ? 100 : dt);
         gifts(false);
         arrive(arrivals.current, tree, Math.min(stageAt(shown.current.growth), stageFor(workouts)), dt);
-        visitors(c, w, h, info, arrivals.current, t);
-        if (guest) drawGuest(c, w, h, info, guest, guestIn(dt), t);
+        shy.frame(c, w, t);
+        startled(shy, "", () => {
+          visitors(c, w, h, info, arrivals.current, t);
+          if (guest) drawGuest(c, w, h, info, guest, guestIn(dt), t);
+        });
         dusk(c, w, h, light);
         gifts(true);
         lanterns?.forEach((at, i) => lantern(c, { x: at.x * w, y: at.y * h }, t, i, light));

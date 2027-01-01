@@ -14,6 +14,7 @@ import { WelcomeGift } from "./NextUp.tsx";
 import { usePinch } from "./pinch.ts";
 import type { Snapshot } from "./storage.ts";
 import { SinceCard, type SinceProps } from "./SinceCard.tsx";
+import { type Step, useSlide } from "./slide.ts";
 import { useSwipe } from "./swipe.ts";
 import { TreeCanvas } from "./TreeCanvas.tsx";
 import { ClipDialog, MemoryCard, PlantDialog, weekName } from "./TreeExtras.tsx";
@@ -42,7 +43,7 @@ interface Props {
   /** Null when there is no forest to go back to. */
   onBack: (() => void) | null;
   /** Goes to the next tree in the forest. Undefined when yours is the only one. */
-  onSideways: ((step: 1 | -1) => void) | undefined;
+  onSideways: ((step: Step, pulled: number) => void) | undefined;
 }
 
 export function TreeScreen({ api, snapshot, settings, progress, problem, news, burst, surprise, onUnwrap, since, onLogged, onChanged, onOpen, onBack, onSideways }: Props) {
@@ -55,6 +56,7 @@ export function TreeScreen({ api, snapshot, settings, progress, problem, news, b
   const view = useRef<HTMLDivElement>(null);
   usePinch(view, onBack ? { onIn: onBack } : {});
   useSwipe(view, { onSideways });
+  useSlide(view);
   /** The hint on show, or null. */
   const [asked, setAsked] = useState<{ tap: number } | null>(null);
   const taps = useRef(0);
@@ -102,6 +104,7 @@ export function TreeScreen({ api, snapshot, settings, progress, problem, news, b
           ))}
         </div>
         {onBack && <BackToForest onBack={onBack} />}
+        {onBack && <div className="whose mine"><p className="board">My tree</p></div>}
         <Menu api={api} editable={settings !== null} onOpen={onOpen} />
         <p className="news" role="status">{news}</p>
         <p className="hint" role="status" key={asked?.tap}>{!news && asked && hintFor({ tree, growth, stage }, asked.tap, lit.length > 0)}</p>

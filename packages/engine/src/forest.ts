@@ -1,4 +1,4 @@
-import type { Season, TreeKind } from "./config.ts";
+import { type Season, SEASONS, TREE_KINDS, type TreeKind } from "./config.ts";
 
 /** What a person lets the other members of one forest see. Leaves hint at progress toward their leaf goal. */
 export const SHARING = ["none", "growth", "leaves"] as const;
@@ -63,4 +63,26 @@ export interface Forest {
   cheers: Cheer[];
   /** Your own finished trees, whether or not you are in a forest. */
   planted: TreeKind[];
+}
+
+export interface Landscape {
+  tree: TreeKind;
+  season: Season;
+}
+
+/**
+ * The landscape of each of your forests, in the same order. No two are alike, so you can tell them apart at a glance.
+ * The first has your own tree's. Another usually looks the same to everyone in it, unless they already have that one.
+ */
+export function landscapes(forests: readonly { id: number }[], own: Landscape): Landscape[] {
+  const kinds = TREE_KINDS.length;
+  let used = new Set<TreeKind>();
+  return forests.map(({ id }, i) => {
+    // With more forests than landscapes, start over in another season.
+    if (i % kinds === 0) used = new Set();
+    let at = i === 0 ? TREE_KINDS.indexOf(own.tree) : id % kinds;
+    while (used.has(TREE_KINDS[at]!)) at = (at + 1) % kinds;
+    used.add(TREE_KINDS[at]!);
+    return { tree: TREE_KINDS[at]!, season: SEASONS[(SEASONS.indexOf(own.season) + Math.floor(i / kinds)) % SEASONS.length]! };
+  });
 }

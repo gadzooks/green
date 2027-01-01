@@ -10,10 +10,12 @@ const FRAME_MS = 1000 / 30;
 export type Paint = (c: CanvasRenderingContext2D, w: number, h: number, t: number, dt: number) => void;
 
 /** A clear layer over a picture for everything that moves. It rests while out of sight. */
-export function Living({ paint }: { paint: Paint }) {
+export function Living({ paint, detail = 1 }: { paint: Paint; /** Above 1 draws more finely, for a picture that is enlarged. */ detail?: number }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const latest = useRef(paint);
   latest.current = paint;
+  const fine = useRef(detail);
+  fine.current = detail;
 
   useEffect(() => {
     const element = canvas.current!;
@@ -21,7 +23,7 @@ export function Living({ paint }: { paint: Paint }) {
     let frame = 0;
     let last = 0;
     const show = (now: number) => {
-      const scale = Math.min(devicePixelRatio || 1, 2);
+      const scale = Math.min(devicePixelRatio || 1, 2) * fine.current;
       const [w, h] = [element.clientWidth, element.clientHeight];
       const [width, height] = [Math.round(w * scale), Math.round(h * scale)];
       if (element.width !== width || element.height !== height) Object.assign(element, { width, height });

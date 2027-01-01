@@ -1,4 +1,4 @@
-import { type Cheer, dateIn, type ForestTree, type Guest, type Progress, type SettingsVersion, surpriseOn, type TreeState } from "@grow/engine";
+import { type Cheer, dateIn, type Forest, type ForestTree, type Guest, type Progress, type SettingsVersion, surpriseOn, type TreeState } from "@grow/engine";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AdminPanel } from "./AdminPanel.tsx";
 import { client } from "./api.ts";
@@ -18,6 +18,7 @@ import { healthSource, tellApp, useHealthStatus } from "./native.ts";
 import { People } from "./People.tsx";
 import { RecentDays } from "./RecentDays.tsx";
 import { createSandbox, type Sandbox } from "./sandbox.ts";
+import { slideTo, type Step } from "./slide.ts";
 import { SettingsScreen } from "./SettingsScreen.tsx";
 import { DeleteMe, Disconnect, Page, ReadToken } from "./SmallScreens.tsx";
 import { keepStorage, loadForestCopy, loadSnapshot, loadToken, saveForestCopy, saveSnapshot, saveTokens, setTesting, signOut } from "./storage.ts";
@@ -116,6 +117,8 @@ export function Grow({ token, sandbox, onLeave, onAdmin }: {
   useEffect(() => () => clearTimeout(player.current), []);
   /** Undefined until progress has loaded once, so a guest who was already here isn't news. */
   const lastForest = useRef(forest);
+  /** Every forest seen since the app opened, so going back to one is instant. */
+  const opened = useRef(new Map<number, Forest>());
   const lastGuest = useRef<Guest | null>(undefined);
   const gone = useRef(false);
   useEffect(() => {
@@ -177,6 +180,7 @@ export function Grow({ token, sandbox, onLeave, onAdmin }: {
       forestId.current = family.data.id;
       if (lastForest.current) cheers = newCheers(lastForest.current.cheers, family.data.cheers);
       lastForest.current = family.data;
+      if (family.data.id !== null) opened.current.set(family.data.id, family.data);
       setForest(family.data);
       saveForestCopy(family.data);
     }
@@ -322,13 +326,25 @@ export function Grow({ token, sandbox, onLeave, onAdmin }: {
   const switchTo = async (id: number, to: "forest" | "family" = "forest") => {
     // One at a time, or quick swipes would overtake each other.
     if (forestId.current !== (lastForest.current?.id ?? null)) return;
+    const [now, ready] = [lastForest.current, opened.current.get(id)];
+    if (now && ready && id !== now.id) {
+      forestId.current = id;
+      // As last seen, with what is newer. The refresh brings the rest.
+      lastForest.current = { ...ready, forests: now.forests, invitations: now.invitations, cheers: now.cheers };
+      setForest(lastForest.current);
+      open(to);
+      return void refresh();
+    }
     const name = lastForest.current?.forests.find((one) => one.id === id)?.name;
     if (name && to === "forest" && id !== forestId.current) setNews(`Opening ${name}`);
     forestId.current = id;
     await refresh();
     const here = lastForest.current?.id ?? null;
     // It couldn't be loaded, so stay with the one on screen.
-    if (here !== id) forestId.current = here;
+    if (here !== id) {
+      forestId.current = here;
+      slideTo("Y", null);
+    }
     open(here === id ? to : "forest");
   };
   const leftForest = async () => {
@@ -387,7 +403,10 @@ export function Grow({ token, sandbox, onLeave, onAdmin }: {
   }
   // In the order they stand in the forest.
   const order = centered(trees);
-  const step = (from: number) => (way: 1 | -1) => visit(beside(order, from, way)!);
+  const step = (from: number) => (way: Step, pulled: number) => {
+    slideTo("X", way, pulled);
+    visit(beside(order, from, way)!);
+  };
   // Someone who has just left is gone from the list, and the forest shows instead.
   const friend = screen === "friend" && trees.find((t) => t.id === friendId && !t.you);
   if (friend && forest) return <FriendScreen key={friend.id} api={api} forest={forest} onChanged={refresh} friend={friend} growth={growth} burst={burst} problem={problem} onCheer={() => cheer(friend.id)} onBack={() => open("forest")} onSideways={step(order.indexOf(friend))} />;

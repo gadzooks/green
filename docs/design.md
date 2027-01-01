@@ -23,11 +23,13 @@ Four principles settle most questions:
 - **One screen, no scrolling. (Owner)** The scene fills whatever the controls leave. The weeks on the vine sit right under it, above the logging buttons.
 - **The forest's name hangs across the tree tops** as a banner. **(Owner)** Tapping it lists everyone, what you share, and your other forests.
 - **One forest on screen at a time. (Owner, 2026-12-31)** Someone can be in several, such as Family and Friends. The app opens the one looked at last. Everyone at once would crowd a phone. Tapping the forest's sign lists them all, with a button to start another **(Owner)**. Swiping the picture up or down goes to the next forest, and sideways, up close, to the next tree **(Owner)**. Forests use up and down because a big one already scrolls sideways. Everything a swipe does can also be done by tapping, since nobody can see a swipe.
-- **Nobody is added without saying yes. (Owner, 2026-12-31)** An invitation names the forest and who is in it. Tapping a tree still steps up to it, and from there you can invite that person to another forest. Their name hangs on a sign at the top, so it is clear whose tree it is **(Owner)**. What someone shares is chosen for each forest, and leaves start private.
+- **Nobody is added without saying yes. (Owner, 2026-12-31)** An invitation names the forest and who is in it. Tapping a tree still steps up to it, and from there you can invite that person to another forest. Their name hangs on a sign at the top, so it is clear whose tree it is. Yours says "My tree" on a yellow sign, the color of your name in the forest **(Owner)**. What someone shares is chosen for each forest, and leaves start private.
 - **Goals live in an acorn. (Owner)** It fills up toward the next stage and wiggles when the next workout brings something new. Tapping it opens the numbers.
 - **Step closer to any tree,** by tapping it or spreading two fingers, and send a cheer from there. Close them, or tap the Forest plank, to step back. **(Owner)**
 - **Your own tree stands at the center, in front. (Owner)** The others keep their order around it, so everyone sees themselves in the middle.
-- Your tree sets the scenery for everyone's trees on your screen.
+- Your tree sets the scenery of your first forest. **Each other forest gets a landscape of its own, and no two of yours are alike. (Owner)** It is worked out from the forest (`landscapes` in the engine), not stored or chosen, so there is nothing to set up. Most of the time everyone in a forest sees the same one.
+- **Moving feels like moving. (Owner)** The next forest or tree slides in the way you swiped, as the old one slides out.
+- **Pinch to look around a forest (Owner)**, then drag. Names keep their size. Spreading all the way steps up to that tree.
 - In a full forest, seeds and seedlings are drawn larger than life. At true scale nobody could find them.
 - The phone comes first. The buttons people use most sit below the picture, within reach of a thumb. **(Owner: mobile first)**
 
@@ -75,6 +77,7 @@ Growth and leaves are separate on purpose. A hard week for one shouldn't undo th
 ## Reasons to come back
 
 - **Animals:** each stage brings a visitor: butterflies, a rabbit, a songbird, a squirrel, a baby deer, then an owl. **(Owner asked for animals)** They never leave or look sad. In an early prototype they left when health dropped. In the app that could mean losing a deer for gaining a pound, so it was removed.
+- **Touch an animal and it runs off,** then wanders back. **(Owner)** Those with wings fly up, and one on a vine swings harder. It is only for fun: nothing is counted or saved, and it always comes back. That tap does nothing else, so it never opens a tree by mistake.
 - **Animals of their own:** two more live by only one kind of tree. The first comes with the sapling (14 workouts) and the star with the young tree (28), early enough to look forward to. **(Owner asked for these, and for Bigfoot, monkeys and tigers)**
 
   | Tree | First | Star |

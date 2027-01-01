@@ -8,7 +8,8 @@ import { air, BURST_MS, burst, dusk, lantern, surprise } from "../src/effects.ts
 Object.assign(globalThis, { Path2D });
 useCanvas(createCanvas as never);
 const { clearing, meadow, newestGift, NOTHING_YET, posy, unwrapped } = await import("../src/gifts.ts");
-const { companion, guest, GUEST_NAMES, guestBeside, visitors } = await import("../src/wildlife.ts");
+const { companion, guest, GUEST_NAMES, guestBeside, startled, visitors } = await import("../src/wildlife.ts");
+const { Shy } = await import("../src/shy.ts");
 
 const [W, H] = [160, 200];
 const [DAY, NIGHT] = [lightAt(12.5), lightAt(22)];
@@ -42,6 +43,60 @@ describe.each(TREE_KINDS)("beside a %s", (tree) => {
     const stages = AT.map((_, stage) => animalsAt(tree, stage).length > 0 && painted((c) => companion(c, PLACE, tree, stage, 1, 1, 2)) > 0);
     expect(stages.at(-1)).toBe(true);
     expect(stages[0]).toBe(animalsAt(tree, 0).length > 0);
+  });
+});
+
+describe("an animal that is touched", () => {
+  const info = sceneryFor("oak");
+  const scene = () => {
+    const shy = new Shy();
+    const frame = (now: number, paint: Paint) => painted((c) => {
+      shy.frame(c, W, now);
+      startled(shy, "", () => paint(c));
+    });
+    /** Tries everywhere, like a child with a phone. */
+    const poke = () => {
+      for (let y = 0; y < H; y += 8) for (let x = 0; x < W; x += 8) if (shy.touch(x / W, y / W)) return true;
+      return false;
+    };
+    return { shy, frame, poke };
+  };
+
+  it.each(TREE_KINDS.flatMap((tree) => animalsAt(tree, 6).map((animal) => [animal, tree] as const)))("lets the %s by the %s run, and come home", (animal, tree) => {
+    const near = sceneryFor(tree);
+    const { frame, poke } = scene();
+    const draw = (now: number) => frame(now, (c) => visitors(c, W, H, near, { [animal]: 1 }, 1));
+    draw(0);
+    expect(poke()).toBe(true);
+    for (const now of [0.3, 0.9, 1.5, 2.2]) expect(draw(now)).toBeGreaterThan(0);
+  });
+
+  it("runs away from the finger, turns back, and is home again soon", () => {
+    const { shy, frame } = scene();
+    const at = (now: number) => {
+      frame(now, (c) => guest(c, W, H, info, "hedgehog", 1, 1));
+      return shy.dash("hedgehog");
+    };
+    expect(at(0)).toBeNull();
+    // Nobody is in the sky.
+    expect(shy.touch(0.5, 0.05)).toBe(false);
+    let hit = false;
+    for (let y = 0; y < H && !hit; y += 4) for (let x = 0; x < W && !hit; x += 4) hit = shy.touch(x / W, y / W);
+    expect(hit).toBe(true);
+    const [out, back] = [at(0.5)!, at(1.6)!];
+    expect(Math.abs(out.x)).toBeGreaterThan(Math.abs(back.x));
+    expect(back.left).toBe(!out.left);
+    expect(at(3)).toBeNull();
+  });
+
+  it("works for company and guests in the forest, each beside its own tree", () => {
+    for (const stage of [1, 2, 3, 4, 5, 6]) {
+      const { frame, poke } = scene();
+      const draw = (now: number) => frame(now, (c) => companion(c, PLACE, "oak", stage, 1, 1, 2));
+      draw(0);
+      expect(poke()).toBe(true);
+      expect(draw(0.5)).toBeGreaterThan(0);
+    }
   });
 });
 

@@ -7,6 +7,7 @@ import { type Burst } from "./effects.ts";
 import { InviteFriend } from "./InviteFriend.tsx";
 import { BackToForest } from "./Menu.tsx";
 import { usePinch } from "./pinch.ts";
+import { type Step, useSlide } from "./slide.ts";
 import { useSwipe } from "./swipe.ts";
 import { TreeCanvas } from "./TreeCanvas.tsx";
 import { plural } from "./words.ts";
@@ -27,7 +28,7 @@ interface Props {
   onChanged: () => void;
   onBack: () => void;
   /** Goes to the next tree in this forest, or the one before. */
-  onSideways: (step: 1 | -1) => void;
+  onSideways: (step: Step, pulled: number) => void;
 }
 
 /** One friend's tree up close, with only what the forest already shows about them. */
@@ -37,6 +38,7 @@ export function FriendScreen({ api, friend, forest, growth, burst, problem, onCh
   const view = useRef<HTMLDivElement>(null);
   usePinch(view, { onIn: onBack });
   useSwipe(view, { onSideways });
+  useSlide(view);
   const kind = `${stageName(tree, stage)}${health === null ? "" : `, ${conditionFor(health)}`}`;
   return (
     <main className="home">

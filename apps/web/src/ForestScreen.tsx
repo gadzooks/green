@@ -1,5 +1,5 @@
 import { drawForest, forestMiddle, forestSpots, type Place as Standing, sceneOf, leavesFor, sizeFor, type StandingTree } from "@grow/art";
-import type { Forest, ForestTree, Guest, Progress, Season, SettingsVersion, Surprise, TreeKind } from "@grow/engine";
+import { type Forest, type ForestTree, type Guest, type Landscape, landscapes, type Progress, type SettingsVersion, type Surprise } from "@grow/engine";
 import { useEffect, useRef } from "react";
 import { NextStep } from "./Acorn.tsx";
 import { age } from "./age.ts";
@@ -16,13 +16,17 @@ import { Menu, type Place } from "./Menu.tsx";
 import { WelcomeGift } from "./NextUp.tsx";
 import { usePinch } from "./pinch.ts";
 import type { Snapshot } from "./storage.ts";
+import { slideTo, type Step, useSlide } from "./slide.ts";
 import { beside, useSwipe } from "./swipe.ts";
 import { SWELL, useArrival } from "./TreeCanvas.tsx";
-import { companion, guestBeside } from "./wildlife.ts";
+import { useShy } from "./shy.ts";
+import { useZoom } from "./zoom.ts";
+import { companion, guestBeside, startled } from "./wildlife.ts";
 import { Vine } from "./Vine.tsx";
 import { cheerSummary, plural } from "./words.ts";
 
 const GROW_MS = 1600;
+const MOST_PIXELS = 6e6;
 /** How long an animal takes to walk in. */
 const ARRIVE_S = 1.6;
 
@@ -60,18 +64,24 @@ export function ForestScreen({ api, snapshot, settings, forest, trees, progress,
   const { tree, season } = settings ?? snapshot.tree;
   const joined = forest !== null && forest.id !== null;
   const forests = forest?.forests ?? [];
+  const here = forests.findIndex((one) => one.id === forest!.id);
+  const scenes = landscapes(forests, { tree, season });
+  const go = (id: number, to: "forest" | "family", way?: Step) => {
+    if (to === "forest" && id !== forest!.id) slideTo("Y", way ?? (forests.findIndex((one) => one.id === id) > here ? 1 : -1));
+    return onSwitch(id, to);
+  };
   const invited = forest?.invitations.length ?? 0;
   const cheers = joined ? forest.cheers : [];
 
   return (
     <main className="home">
       <section className="stage" aria-label="Forest">
-        <Grove trees={trees} scene={{ tree, season }} burst={burst} surprise={surprise} guest={progress?.guest ?? null} wrapped={onUnwrap !== undefined} welcome={progress?.welcomeBack ?? false} onVisit={onVisit} onUpDown={forests.length > 1 ? (step) => onSwitch(beside(forests, forests.findIndex((one) => one.id === forest!.id), step)!.id, "forest") : undefined} />
-        <Banner title={joined ? forest.title! : "Your forest"} detail={invited > 0 ? plural(invited, "invitation") : !joined ? "Add family or friends" : trees.length > 1 ? `${trees.length} trees growing` : "First tree here"} onOpen={forest && (() => onOpen("forests"))} />
+        <Grove key={forest?.id ?? 0} trees={trees} scene={scenes[here] ?? { tree, season }} burst={burst} surprise={surprise} guest={progress?.guest ?? null} wrapped={onUnwrap !== undefined} welcome={progress?.welcomeBack ?? false} onVisit={onVisit} onUpDown={forests.length > 1 ? (step) => go(beside(forests, here, step)!.id, "forest", step) : undefined} />
+        <Banner key={`sign ${forest?.id ?? 0}`} title={joined ? forest.title! : "Your forest"} detail={invited > 0 ? plural(invited, "invitation") : !joined ? "Add family or friends" : trees.length > 1 ? `${trees.length} trees growing` : "First tree here"} onOpen={forest && (() => onOpen("forests"))} />
         <Menu api={api} editable={settings !== null} onOpen={onOpen} />
         <p className="news" role="status">{news}</p>
         {!news && cheers.length > 0 && <button className="cheered" onClick={() => onOpen("family")}><Heart />{cheerSummary(cheers)}</button>}
-        {listing && forest && <ForestList api={api} forest={forest} onSwitch={onSwitch} onInvitations={() => onOpen("family")} onClose={onListed} />}
+        {listing && forest && <ForestList api={api} forest={forest} scenes={scenes} onSwitch={go} onInvitations={() => onOpen("family")} onClose={onListed} />}
       </section>
       <div className="panel">
         <NextStep api={api} tree={{ ...snapshot.tree, tree }} settings={settings} progress={progress} onLogged={onLogged} onOpen={onOpen} />
@@ -114,8 +124,8 @@ export function centered(trees: ForestTree[]): ForestTree[] {
 /** Everyone's trees in one landscape, with yours at the center. It scrolls sideways when the family outgrows the screen. */
 export function Grove({ trees: everyone, scene: { tree, season }, hour, burst, surprise = null, guest = null, wrapped = false, welcome = false, onVisit, onUpDown }: {
   trees: ForestTree[];
-  /** Your own tree sets the scenery. */
-  scene: { tree: TreeKind; season: Season };
+  /** Which of the landscapes they stand in. */
+  scene: Landscape;
   /** An hour to show instead of the real one. */
   hour?: number;
   burst: Burst | null;
@@ -128,7 +138,7 @@ export function Grove({ trees: everyone, scene: { tree, season }, hour, burst, s
   /** Without it, this is only a picture. */
   onVisit?: (tree: ForestTree) => void;
   /** Goes to the next forest, or the one before. */
-  onUpDown?: (step: 1 | -1) => void;
+  onUpDown?: (step: Step) => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -136,13 +146,19 @@ export function Grove({ trees: everyone, scene: { tree, season }, hour, burst, s
   const spots = forestSpots(trees.length);
   /** Each tree can be tapped halfway to the next one. */
   const edges = [0, ...spots.slice(1).map(({ x }, i) => (spots[i]!.x + x) / 2), 1];
-  usePinch(box, onVisit ? {
-    onOut: (x) => {
-      const { left, width } = canvas.current!.getBoundingClientRect();
-      onVisit(trees[Math.max(0, edges.findLastIndex((edge, i) => i < trees.length && (x - left) / width >= edge))]!);
-    },
-  } : null);
-  useSwipe(box, { onUpDown });
+  const stepUp = (x: number) => {
+    const { left, width } = canvas.current!.getBoundingClientRect();
+    onVisit?.(trees[Math.max(0, edges.findLastIndex((edge, i) => i < trees.length && (x - left) / width >= edge))]!);
+  };
+  // One tree alone has nothing to look around at, so spreading two fingers goes straight to it.
+  const roomy = trees.length > 1;
+  usePinch(box, onVisit && !roomy ? { onOut: stepUp } : null);
+  const picture = useRef<HTMLDivElement>(null);
+  const zoomed = useZoom(box, picture, onVisit && roomy ? { onThrough: stepUp } : null, trees.map((t) => t.id).join());
+  // Zoomed in, one finger looks around instead.
+  useSwipe(box, { onUpDown: zoomed > 1 ? undefined : onUpDown });
+  const shy = useShy(canvas, onVisit !== undefined);
+  useSlide(box);
   const light = useLight(hour);
   const guestIn = useArrival(guest);
   const places = useRef<Placed[]>([]);
@@ -164,7 +180,10 @@ export function Grove({ trees: everyone, scene: { tree, season }, hour, burst, s
     let start: number | undefined;
 
     const paint = (share: number, swell = 0) => {
-      const scale = Math.min(devicePixelRatio || 1, 2);
+      // Sharper while zoomed in, as far as a phone's memory allows.
+      const most = Math.sqrt(MOST_PIXELS / Math.max(1, element.clientWidth * element.clientHeight));
+      const plain = Math.min(devicePixelRatio || 1, 2);
+      const scale = Math.max(plain, Math.min(plain * zoomed, most));
       const [width, height] = [Math.round(element.clientWidth * scale), Math.round(element.clientHeight * scale)];
       if (!width || !height) return;
       if (element.width !== width || element.height !== height) Object.assign(element, { width, height });
@@ -190,7 +209,7 @@ export function Grove({ trees: everyone, scene: { tree, season }, hour, burst, s
       cancelAnimationFrame(frame);
       resized.disconnect();
     };
-  }, [drawn, people, tree, season, light]);
+  }, [drawn, people, tree, season, light, zoomed]);
 
   // On a wide forest, start at your own tree, in the middle.
   const you = trees.findIndex((t) => t.you);
@@ -202,10 +221,11 @@ export function Grove({ trees: everyone, scene: { tree, season }, hour, burst, s
   const place = (i: number) => ({ left: `${spots[i]!.x * 100}%`, top: `min(${spots[i]!.y * 100}% + 1rem, 100% - 2.125rem)`, maxWidth: `${125 / trees.length}%` });
   return (
     <div className="view grove" ref={box}>
-      <div style={{ minWidth: `${trees.length * 6}rem` }}>
+      <div ref={picture} style={{ minWidth: `${trees.length * 6}rem` }}>
         <canvas ref={canvas} aria-hidden="true" />
-        <Living paint={(c, w, h, t, dt) => {
+        <Living detail={Math.min(zoomed, 1.5)} paint={(c, w, h, t, dt) => {
           if (surprise) drawSurprise(c, w, h, t, surprise, light);
+          shy.frame(c, w, t);
           trees.forEach((one, i) => {
             const place = places.current[i];
             if (!place) return;
@@ -216,8 +236,10 @@ export function Grove({ trees: everyone, scene: { tree, season }, hour, burst, s
             arrived.current.set(key, share);
             if (one.you) posy(c, place, one.growth, 1 / place.scale, t);
             if (one.you) newestGift(c, place, wrapped ? NOTHING_YET : one.growth, 1 / place.scale, t, light);
-            companion(c, place, one.tree, one.stage, share, 1 / place.scale, t + i * 3.7);
-            if (one.you && guest) guestBeside(c, place, guest, guestIn(dt), 1 / place.scale, t);
+            startled(shy, `${one.id} `, () => {
+              companion(c, place, one.tree, one.stage, share, 1 / place.scale, t + i * 3.7);
+              if (one.you && guest) guestBeside(c, place, guest, guestIn(dt), 1 / place.scale, t);
+            });
           });
           dusk(c, w, h, light);
           air(c, w, h, t, sceneOf(tree, season), light);

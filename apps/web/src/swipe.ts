@@ -1,4 +1,5 @@
 import { type RefObject, useEffect, useRef } from "react";
+import type { Step } from "./slide.ts";
 
 /** How far a finger must travel before it counts, in pixels. */
 const FAR = 56;
@@ -9,10 +10,9 @@ const EDGE = 20;
 /** How much of the finger's movement the picture follows. */
 const PULL = 0.3;
 
-/** 1 for the next one (left, or up), -1 for the one before. */
-type Step = 1 | -1;
 interface Swipe {
-  onSideways?: (step: Step) => void;
+  /** `pulled` is how far the picture has already followed the finger. */
+  onSideways?: (step: Step, pulled: number) => void;
   onUpDown?: (step: Step) => void;
 }
 
@@ -61,7 +61,7 @@ export function useSwipe(box: RefObject<HTMLElement | null>, swipe: Swipe) {
       stop();
       if (Math.abs(far) < FAR) return;
       const step = far < 0 ? 1 : -1;
-      if (way === "x") latest.current.onSideways?.(step);
+      if (way === "x") latest.current.onSideways?.(step, far * PULL);
       else latest.current.onUpDown?.(step);
     };
     element.addEventListener("touchstart", down, { passive: true });
