@@ -61,6 +61,8 @@ export const client = (token: string) => ({
   saveForest: (id: number, name: string, sharing: "growth" | "leaves") => send<void>("PUT", "/forest", token, { id, name, sharing }),
   startForest: (name: string) => send<{ id: number }>("POST", "/forests", token, { name }),
   renameForest: (id: number, name: string) => send<void>("PUT", `/forests/${id}`, token, { name }),
+  /** For everyone in it. Only for a forest you started. */
+  deleteForest: (id: number) => send<void>("DELETE", `/forests/${id}`, token),
   /** Also turns down an invitation. */
   leaveForest: (id: number) => send<void>("DELETE", `/forests/${id}/me`, token),
   inviteMember: (id: number, personId: number) => send<void>("POST", `/forests/${id}/members`, token, { personId }),

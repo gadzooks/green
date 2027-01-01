@@ -4,6 +4,9 @@ import type { Season, TreeKind } from "./config.ts";
 export const SHARING = ["none", "growth", "leaves"] as const;
 export type Sharing = (typeof SHARING)[number];
 
+/** How many forests one person may have started at a time. They can be invited to more. */
+export const MAX_STARTED = 3;
+
 /** One person in the `/v1/forest` response. Everything here is seen by the other members. */
 export interface ForestTree {
   id: number;
@@ -43,10 +46,10 @@ export interface Forest {
   /** The forest shown here. Null when you are in none. */
   id: number | null;
   title: string | null;
-  /** Whether you started it, so you can rename it and remove people. */
+  /** Whether you started it, so you can rename it, delete it and remove people. */
   mine: boolean;
-  /** Every forest you are in, this one included, and who else is there or has been invited. */
-  forests: { id: number; name: string; people: { id: number; invited: boolean }[] }[];
+  /** Every forest you are in, this one included, and who else is there or has been invited. `mine` marks those you started. */
+  forests: { id: number; name: string; mine: boolean; people: { id: number; invited: boolean }[] }[];
   invitations: ForestInvitation[];
   /** People from your other forests who aren't in this one, and whether they are already invited. */
   known: { id: number; name: string; invited: boolean }[];

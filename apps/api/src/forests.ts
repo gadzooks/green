@@ -1,3 +1,4 @@
+import { MAX_STARTED } from "@grow/engine";
 import { Hono } from "hono";
 import { type App, canWrite, hash, normalizeCode, signedIn } from "./auth.ts";
 import { fail, number, readBody, text } from "./validate.ts";
@@ -67,6 +68,8 @@ forests.post("/forests", async (c) => {
   const db = c.env.DB;
   const mine = await db.prepare("SELECT count(*) AS n FROM members WHERE person_id = ? AND sharing != 'none'").bind(id).first<{ n: number }>();
   if (mine!.n >= MAX_FORESTS) fail(400, `You can be in ${MAX_FORESTS} forests`);
+  const started = await db.prepare("SELECT count(*) AS n FROM forests WHERE owner_id = ?").bind(id).first<{ n: number }>();
+  if (started!.n >= MAX_STARTED) fail(400, `You can start ${MAX_STARTED} forests. Delete one to start another`);
   const [made] = await db.batch<{ id: number }>([
     db.prepare("INSERT INTO forests (created_at, name, owner_id) VALUES (?, ?, ?) RETURNING id").bind(seconds(), name, id),
     db.prepare("INSERT INTO members (person_id, forest_id, sharing, since) VALUES (?, last_insert_rowid(), 'growth', ?)").bind(id, seconds()),
@@ -79,6 +82,21 @@ forests.put("/forests/:id", async (c) => {
   const name = text(await readBody(c.req), "name", 40);
   await mustOwn(c.env.DB, c.var.person.id, forestId);
   await c.env.DB.prepare("UPDATE forests SET name = ? WHERE id = ?").bind(name, forestId).run();
+  return c.body(null, 204);
+});
+
+/** Deletes a forest for everyone in it, with its invitations. Nobody loses their tree or logs. */
+forests.delete("/forests/:id", async (c) => {
+  const forestId = idIn(c, "id");
+  const db = c.env.DB;
+  await mustOwn(db, c.var.person.id, forestId);
+  await db.batch([
+    db.prepare("DELETE FROM members WHERE forest_id = ?").bind(forestId),
+    db.prepare("DELETE FROM invites WHERE forest_id = ?").bind(forestId),
+    // An old column that still points at a forest.
+    db.prepare("UPDATE people SET forest_id = NULL WHERE forest_id = ?").bind(forestId),
+    db.prepare("DELETE FROM forests WHERE id = ?").bind(forestId),
+  ]);
   return c.body(null, 204);
 });
 

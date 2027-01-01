@@ -5,6 +5,7 @@ import { NextStep } from "./Acorn.tsx";
 import { age } from "./age.ts";
 import type { Client } from "./api.ts";
 import { Heart } from "./Cheer.tsx";
+import { ForestList } from "./ForestList.tsx";
 import { PRIVATE_HEALTH } from "./FriendScreen.tsx";
 import { newestGift, NOTHING_YET, posy } from "./gifts.ts";
 import { calm, Living, useLight } from "./Living.tsx";
@@ -43,14 +44,18 @@ interface Props {
   /** Undefined once a newcomer has opened their first gift. */
   onUnwrap: (() => void) | undefined;
   since: SinceProps | null;
+  /** Whether the list of your forests is open. */
+  listing: boolean;
+  onSwitch: (id: number, to: "forest" | "family") => Promise<void>;
   onLogged: (what: Logged) => void;
   onOpen: (screen: Place) => void;
+  onListed: () => void;
   /** Steps up to one tree. */
   onVisit: (tree: ForestTree) => void;
 }
 
 /** The first screen: everyone's trees, or just yours until you are in a forest. It fits without scrolling. */
-export function ForestScreen({ api, snapshot, settings, forest, trees, progress, problem, news, burst, surprise, onUnwrap, since, onLogged, onOpen, onVisit }: Props) {
+export function ForestScreen({ api, snapshot, settings, forest, trees, progress, problem, news, burst, surprise, onUnwrap, since, listing, onSwitch, onLogged, onOpen, onListed, onVisit }: Props) {
   const { tree, season } = settings ?? snapshot.tree;
   const joined = forest !== null && forest.id !== null;
   const invited = forest?.invitations.length ?? 0;
@@ -60,10 +65,11 @@ export function ForestScreen({ api, snapshot, settings, forest, trees, progress,
     <main className="home">
       <section className="stage" aria-label="Forest">
         <Grove trees={trees} scene={{ tree, season }} burst={burst} surprise={surprise} guest={progress?.guest ?? null} wrapped={onUnwrap !== undefined} welcome={progress?.welcomeBack ?? false} onVisit={onVisit} />
-        <Banner title={joined ? forest.title! : "Your forest"} detail={invited > 0 ? plural(invited, "invitation") : !joined ? "Add family or friends" : trees.length > 1 ? `${trees.length} trees growing` : "First tree here"} onOpen={forest && (() => onOpen("family"))} />
+        <Banner title={joined ? forest.title! : "Your forest"} detail={invited > 0 ? plural(invited, "invitation") : !joined ? "Add family or friends" : trees.length > 1 ? `${trees.length} trees growing` : "First tree here"} onOpen={forest && (() => onOpen("forests"))} />
         <Menu api={api} editable={settings !== null} onOpen={onOpen} />
         <p className="news" role="status">{news}</p>
         {!news && cheers.length > 0 && <button className="cheered" onClick={() => onOpen("family")}><Heart />{cheerSummary(cheers)}</button>}
+        {listing && forest && <ForestList api={api} forest={forest} onSwitch={onSwitch} onInvitations={() => onOpen("family")} onClose={onListed} />}
       </section>
       <div className="panel">
         <NextStep api={api} tree={{ ...snapshot.tree, tree }} settings={settings} progress={progress} onLogged={onLogged} onOpen={onOpen} />
@@ -88,7 +94,10 @@ function Banner({ title, detail, onOpen }: { title: string; detail: string; onOp
         <path className="rope" d="M0 4Q195 68 390 4" />
         {GARLAND.map(({ x, y, turn }) => <path key={x} className="leaf" transform={`translate(${x} ${y}) rotate(${turn})`} d="M0 0C-8 5 -8 13 0 20C8 13 8 5 0 0Z" />)}
       </svg>
-      <button className="board" disabled={!onOpen} onClick={() => onOpen?.()}><h1>{title}</h1><small>{detail}</small></button>
+      <button className="board" aria-haspopup="dialog" disabled={!onOpen} onClick={() => onOpen?.()}>
+        <h1>{title}</h1><svg className="more" viewBox="0 0 12 8" aria-hidden="true"><path d="m1.500 1.500 4.500 4.500 4.500-4.500" /></svg>
+        <small>{detail}</small>
+      </button>
     </div>
   );
 }

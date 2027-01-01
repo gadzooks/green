@@ -22,8 +22,8 @@ Four principles settle most questions:
 - The forest of friends who joined is the main view. Your own tree is one tap away. **(Owner)**
 - **One screen, no scrolling. (Owner)** The scene fills whatever the controls leave. The weeks on the vine sit right under it, above the logging buttons.
 - **The forest's name hangs across the tree tops** as a banner. **(Owner)** Tapping it lists everyone, what you share, and your other forests.
-- **One forest on screen at a time. (Owner, 2026-12-31)** Someone can be in several, such as Family and Friends. The app opens the one looked at last. Everyone at once would crowd a phone.
-- **Nobody is added without saying yes. (Owner, 2026-12-31)** An invitation names the forest and who is in it. Tapping a tree still steps up to it, and from there you can invite that person to another forest. What someone shares is chosen for each forest, and leaves start private.
+- **One forest on screen at a time. (Owner, 2026-12-31)** Someone can be in several, such as Family and Friends. The app opens the one looked at last. Everyone at once would crowd a phone. Tapping the forest's sign lists them all, with a button to start another **(Owner)**. Swiping was considered, but a big forest already scrolls sideways.
+- **Nobody is added without saying yes. (Owner, 2026-12-31)** An invitation names the forest and who is in it. Tapping a tree still steps up to it, and from there you can invite that person to another forest. Their name hangs on a sign at the top, so it is clear whose tree it is **(Owner)**. What someone shares is chosen for each forest, and leaves start private.
 - **Goals live in an acorn. (Owner)** It fills up toward the next stage and wiggles when the next workout brings something new. Tapping it opens the numbers.
 - **Step closer to any tree,** by tapping it or spreading two fingers, and send a cheer from there. Close them, or tap the Forest plank, to step back. **(Owner)**
 - **Your own tree stands at the center, in front. (Owner)** The others keep their order around it, so everyone sees themselves in the middle.

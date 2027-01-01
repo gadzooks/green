@@ -14,18 +14,22 @@ interface Props {
   problem: string | null;
   onCheer: (id: number) => Promise<void>;
   onVisit: (tree: ForestTree) => void;
-  /** Shows another of your forests, on the first screen or here. */
-  onSwitch: (id: number, stay?: boolean) => void;
+  /** Shows a forest you just joined. */
+  onSwitch: (id: number) => void;
+  /** Opens the list of your forests. */
+  onList: () => void;
+  /** After you left or deleted this forest. */
+  onGone: () => void;
   onChanged: () => void;
 }
 
 /** What is open below the list. Forms are only on the page while open, because the app never updates itself over a form. */
-type Open = null | "share" | "invite" | "start" | "rename" | { join: ForestInvitation } | { remove: ForestTree };
+type Open = null | "share" | "invite" | "rename" | "delete" | { join: ForestInvitation } | { remove: ForestTree };
 
 const why = (result: Exclude<Result<unknown>, { kind: "ok" }>) => (result.kind === "failed" ? result.message : "Your token no longer works");
 
-/** Your forests, the people in this one, who cheered for you, and what you share. */
-export function FamilyPage({ api, forest, trees, problem, onCheer, onVisit, onSwitch, onChanged }: Props) {
+/** The people in one forest, who cheered for you, and what you share. */
+export function FamilyPage({ api, forest, trees, problem, onCheer, onVisit, onSwitch, onList, onGone, onChanged }: Props) {
   const [open, setOpen] = useState<Open>(null);
   const [error, setError] = useState<string | null>(null);
   const { id, title } = forest;
@@ -35,18 +39,11 @@ export function FamilyPage({ api, forest, trees, problem, onCheer, onVisit, onSw
     setOpen(next);
   };
   /** Closes the form and refreshes, or says why nothing changed. */
-  const act = async (work: Promise<Result<unknown>>) => {
+  const act = async (work: Promise<Result<unknown>>, then = onChanged) => {
     const result = await work;
     if (result.kind !== "ok") return setError(`Nothing changed. ${why(result)}.`);
     show(null);
-    onChanged();
-  };
-  const start = async (name: string) => {
-    const result = await api.startForest(name);
-    if (result.kind !== "ok") return setError(`Nothing changed. ${why(result)}.`);
-    show(null);
-    // Stay here, because inviting someone comes next.
-    onSwitch(result.data.id, true);
+    then();
   };
 
   return (
@@ -62,11 +59,6 @@ export function FamilyPage({ api, forest, trees, problem, onCheer, onVisit, onSw
           </div>
         </section>
       ))}
-      {open === null && forest.forests.length > 1 && (
-        <nav className="forests" aria-label="Your forests">
-          {forest.forests.map((one) => <button key={one.id} className="secondary" aria-current={one.id === id || undefined} onClick={() => onSwitch(one.id)}>{one.name}</button>)}
-        </nav>
-      )}
       {open === null && (
         <>
           {joined && forest.cheers.length > 0 && <p className="cheers"><Heart />{cheerSummary(forest.cheers)}</p>}
@@ -85,25 +77,33 @@ export function FamilyPage({ api, forest, trees, problem, onCheer, onVisit, onSw
               </li>
             ))}
           </ul>
-          {!joined && <p>Family or friends can stand here too. Start a forest and invite them. You'll see everyone in it, and they'll see you.</p>}
           {joined && <button onClick={() => show("invite")}>Invite someone</button>}
           {joined && <button className="secondary" onClick={() => show("share")}>What you share</button>}
-          <button className={joined ? "secondary" : undefined} onClick={() => show("start")}>{joined ? "Start another forest" : "Start a forest"}</button>
+          <button className="secondary" onClick={onList}>Your forests</button>
           {forest.mine && <button className="quiet" onClick={() => show("rename")}>Rename this forest</button>}
+          {forest.mine && <button className="quiet" onClick={() => show("delete")}>Delete this forest</button>}
         </>
       )}
       <p role="alert">{error}</p>
       {open === "invite" && <InvitePeople api={api} forest={forest} onChanged={onChanged} onClose={() => show(null)} />}
-      {open === "start" && <NameForm title="Start a forest" button="Start" note="For family, friends or anyone you like. Only the people in it see each other here." onSave={start} onClose={() => show(null)} />}
       {open === "rename" && <NameForm title="Rename this forest" button="Save" name={title!} onSave={(name) => act(api.renameForest(id!, name))} onClose={() => show(null)} />}
       {open === "share" && <SharingForm forest={title!} name={forest.name} leaves={forest.sharing === "leaves"} onClose={() => show(null)}
-        onSave={(name, sharing) => act(api.saveForest(id!, name, sharing))} onLeave={() => act(api.leaveForest(id!))} />}
+        onSave={(name, sharing) => act(api.saveForest(id!, name, sharing))} onLeave={() => act(api.leaveForest(id!), onGone)} />}
       {open !== null && typeof open === "object" && "join" in open && <SharingForm forest={open.join.name} name={forest.name} leaves={false} onClose={() => show(null)}
         onSave={async (name, sharing) => {
           const result = await api.saveForest(open.join.id, name, sharing);
           if (result.kind !== "ok") return setError(`Nothing changed. ${why(result)}.`);
           onSwitch(open.join.id);
         }} />}
+      {open === "delete" && (
+        <div className="invite" role="alertdialog" aria-label={`Delete ${title}`}>
+          <p>Delete {title}{trees.length > 1 ? ` for all ${trees.length} people in it` : ""}? Everyone keeps their tree and their other forests. This can't be undone.</p>
+          <div className="row">
+            <button className="secondary" onClick={() => show(null)}>Keep it</button>
+            <button onClick={() => act(api.deleteForest(id!), onGone)}>Delete</button>
+          </div>
+        </div>
+      )}
       {open !== null && typeof open === "object" && "remove" in open && (
         <div className="invite" role="alertdialog" aria-label={`Remove ${open.remove.name}`}>
           <p>Remove {open.remove.name} from {title}? They keep their tree and their other forests.</p>
@@ -163,7 +163,7 @@ function InvitePeople({ api, forest, onChanged, onClose }: { api: Client; forest
   );
 }
 
-function NameForm({ title, button, name, note, onSave, onClose }: { title: string; button: string; name?: string; note?: string; onSave: (name: string) => Promise<void>; onClose: () => void }) {
+export function NameForm({ title, button, name, note, onSave, onClose }: { title?: string; button: string; name?: string; note?: string; onSave: (name: string) => Promise<void>; onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -173,7 +173,7 @@ function NameForm({ title, button, name, note, onSave, onClose }: { title: strin
   };
   return (
     <form onSubmit={submit}>
-      <h2>{title}</h2>
+      {title && <h2>{title}</h2>}
       <label>Forest name<input name="name" maxLength={40} defaultValue={name} placeholder="Friends" autoComplete="off" required /></label>
       {note && <p className="note">{note}</p>}
       <div className="row">

@@ -275,6 +275,8 @@ export function Grow({ token, sandbox, onLeave, onAdmin }: {
     if (next === "admin") return onAdmin?.();
     setNews(null);
     if (next === "forest" || next === "tree") setHome(next);
+    // The list opens over the forest.
+    if (next === "forests") setHome("forest");
     setScreen(next);
   };
 
@@ -315,10 +317,19 @@ export function Grow({ token, sandbox, onLeave, onAdmin }: {
     setHome("forest");
     open(tree.you ? "tree" : "friend");
   };
-  const switchTo = (id: number, stay = false) => {
+  /** Loads it first, so one forest's name never stands over another's people. */
+  const switchTo = async (id: number, to: "forest" | "family" = "forest") => {
     forestId.current = id;
-    refresh();
-    if (!stay) open("forest");
+    await refresh();
+    const here = lastForest.current?.id ?? null;
+    // It couldn't be loaded, so stay with the one on screen.
+    if (here !== id) forestId.current = here;
+    open(here === id ? to : "forest");
+  };
+  const leftForest = async () => {
+    forestId.current = null;
+    await refresh();
+    open("forests");
   };
   if (settings === null || (screen === "goals" && editable)) {
     return (
@@ -365,7 +376,7 @@ export function Grow({ token, sandbox, onLeave, onAdmin }: {
   if (screen === "family" && forest) {
     return (
       <Page title={forest.title ?? "Your forest"} onBack={back}>
-        <FamilyPage api={api} forest={forest} trees={trees} problem={problem} onCheer={cheer} onVisit={visit} onSwitch={switchTo} onChanged={refresh} />
+        <FamilyPage api={api} forest={forest} trees={trees} problem={problem} onCheer={cheer} onVisit={visit} onSwitch={switchTo} onList={() => open("forests")} onGone={leftForest} onChanged={refresh} />
       </Page>
     );
   }
@@ -385,7 +396,7 @@ export function Grow({ token, sandbox, onLeave, onAdmin }: {
     onClose: () => setSince(null),
   };
   if (home === "forest" && settings !== "view only") {
-    return <ForestScreen api={api} snapshot={visible} settings={editable} forest={forest} trees={trees} progress={progress} problem={problem} news={news} burst={burst} surprise={surprise} onUnwrap={unwrap} since={card} onLogged={logged} onOpen={open} onVisit={visit} />;
+    return <ForestScreen api={api} snapshot={visible} settings={editable} forest={forest} trees={trees} progress={progress} problem={problem} news={news} burst={burst} surprise={surprise} onUnwrap={unwrap} since={card} listing={screen === "forests"} onSwitch={switchTo} onListed={() => setScreen((now) => (now === "forests" ? "forest" : now))} onLogged={logged} onOpen={open} onVisit={visit} />;
   }
   return (
     <TreeScreen

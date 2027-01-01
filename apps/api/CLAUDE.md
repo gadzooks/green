@@ -21,6 +21,7 @@ The root `CLAUDE.md` still applies. Settings and game rules are in `packages/eng
 | `GET /v1/forest?id` | write | One of your forests, the list of them, invitations for you, and recent cheers |
 | `PUT /v1/forest` | write | Your name, and what you share in one forest. Also accepts an invitation |
 | `POST /v1/forests`, `PUT /v1/forests/:id` | write | Start a forest. Rename one you started |
+| `DELETE /v1/forests/:id` | write | Delete a forest you started, for everyone in it |
 | `POST /v1/forests/:id/members` | write | Invite someone from another of your forests, `{"personId": 2}` |
 | `DELETE /v1/forests/:id/members/:personId` | write | Take someone out of a forest you started. The body repeats their name |
 | `DELETE /v1/forests/:id/me` | write | Leave a forest, or turn down an invitation |
@@ -65,9 +66,9 @@ Ingest payload:
 - **`none` means invited but not in yet.** They see nobody there, and nobody sees them. Any query about members must exclude it. `isMember` and `together` do.
 - **Any query that crosses people must go through `members`.** People in Family and in Friends must never learn about each other through someone who is in both. Give the same answer for someone outside your forests and someone who doesn't exist.
 - Any member can invite. People you already share a forest with get an invitation in the app, which names the forest and who is in it. Anyone else gets a code. New people start at `growth`, and first-run setup tells them so.
-- Whoever started a forest can rename it and remove people. When they leave, it passes to whoever has been there longest. A forest nobody is in is deleted (`tidyForests`).
+- Whoever started a forest can rename it, delete it and remove people. Deleting touches nobody's tree or logs. When they leave, it passes to whoever has been there longest. A forest nobody is in is deleted (`tidyForests`).
 - Leaving or being removed also cancels the codes that person sent for the forest.
-- Limits: 20 people in a forest and 10 forests for a person, because every look at a forest reads its members' logs.
+- Limits: 20 people in a forest and 10 forests for a person, because every look at a forest reads its members' logs. Someone can have started 3 at a time (owner, `MAX_STARTED` in the engine), counting any passed to them.
 - `/v1/forest` returns name, tree, season, stage, growth and planted trees, and leaf health only for `leaves`, because leaf health hints at someone's goal. Never add weights, water, steps, goals, calories or workout details. Its type is shared through `packages/engine/src/forest.ts`.
 - `people.forest_id` and `people.sharing` are old and unread.
 

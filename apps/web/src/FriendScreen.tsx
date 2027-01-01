@@ -42,10 +42,10 @@ export function FriendScreen({ api, friend, forest, growth, burst, problem, onCh
             workouts={friend.growth} gifts={Math.min(friend.growth, growth)} burst={burst?.to === friend.id ? burst : null} />
         </div>
         <BackToForest onBack={onBack} />
+        <div className="whose"><h1 className="board">{name}'s tree</h1></div>
       </section>
       <div className="panel">
         <header>
-          <h1>{name}'s tree</h1>
           <p>{kind}. {plural(friend.growth, "workout")} so far.</p>
           {planted.length > 0 && <p>Planted for good: {planted.map((one) => stageName(one, CONFIG.stages.length - 1)).join(", ")}</p>}
         </header>

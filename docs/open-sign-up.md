@@ -17,7 +17,7 @@ Everyone can invite others, not only the owner.
 |---|---|---|
 | How does someone start alone? | Sign in with Apple, in the iPhone app | One step gives an account, a way back after losing a phone, and some protection from fake sign-ups. No passwords or email to store |
 | What about the browser? | Invitations only, for now | Without Apple, a cleared browser would lose the tree. Apple's web sign-in can come later |
-| How many forests can someone be in? | Several, up to 10 (owner, 2026-12-31, replacing one) | Family and friends overlap, but not everyone should see everyone. The first screen still shows one at a time |
+| How many forests can someone be in? | Several, up to 10, having started at most 3 (owner, 2026-12-31, replacing one) | Family and friends overlap, but not everyone should see everyone. The first screen still shows one at a time |
 | What do we keep from Apple? | Only a hash of Apple's id for the person | We ask for no email or name. People type the name they want in the forest |
 | How many people? | A cap, starting at 50 | The free database has a daily limit, see below |
 | Who runs the server? | The owner, as now | They can remove anyone, and the app keeps saying they could read what is stored |

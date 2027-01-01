@@ -573,7 +573,7 @@ describe("forests", () => {
     const [sam, kim] = [await join("Sam"), await join("Kim")];
     await leave(OWNER);
     expect(await look(OWNER)).toEqual({ id: null, title: null, mine: false, forests: [], invitations: [], known: [], name: "Owner", sharing: "none", trees: [], cheers: [], planted: [] });
-    expect(await look(kim.writeToken)).toMatchObject({ id: 1, title: "Family forest", mine: false, name: "Kim", sharing: "growth", forests: [{ id: 1, name: "Family forest", people: [{ id: 2, invited: false }] }] });
+    expect(await look(kim.writeToken)).toMatchObject({ id: 1, title: "Family forest", mine: false, name: "Kim", sharing: "growth", forests: [{ id: 1, name: "Family forest", mine: false, people: [{ id: 2, invited: false }] }] });
     expect((await look(kim.writeToken)).trees.map((t) => [t.name, t.you])).toEqual([["Sam", false], ["Kim", true]]);
     expect((await leave(sam.writeToken)).status).toBe(204);
     expect(await names(sam.writeToken)).toEqual([]);
@@ -690,7 +690,7 @@ describe("forests", () => {
       expect(await names(sam.writeToken, 1)).toEqual(["Sam", "Kim"]);
       expect(await names(sam.writeToken, friends)).toEqual(["Sam", "Lee"]);
       expect((await look(sam.writeToken)).forests).toEqual([
-        { id: 1, name: "Family forest", people: [{ id: 3, invited: false }] }, { id: friends, name: "Friends", people: [{ id: 4, invited: false }] },
+        { id: 1, name: "Family forest", mine: true, people: [{ id: 3, invited: false }] }, { id: friends, name: "Friends", mine: true, people: [{ id: 4, invited: false }] },
       ]);
       // Asking for someone else's forest shows your own.
       expect(await look(kim.writeToken, friends)).toMatchObject({ id: 1, forests: [{ id: 1 }] });
@@ -812,8 +812,40 @@ describe("forests", () => {
       await env.DB.batch(Array.from({ length: 18 }, (_, i) => env.DB.prepare("INSERT INTO members (person_id, forest_id, sharing, since) VALUES (?, ?, 'none', 1)").bind(100 + i, friends)));
       expect((await ask(sam.writeToken, friends, 3)).body.error).toContain("room for 20");
       expect((await call("POST", "/invites", sam.writeToken, { name: "Eve", forestId: friends })).status).toBe(400);
-      for (let i = 0; i < 8; i++) await start(sam.writeToken, "More");
-      expect((await call("POST", "/forests", sam.writeToken, { name: "Too many" })).status).toBe(400);
+      await env.DB.batch(Array.from({ length: 8 }, (_, i) => env.DB.prepare("INSERT INTO forests (id, created_at, name, owner_id) VALUES (?, 1, 'More', 3)").bind(50 + i)));
+      await env.DB.batch(Array.from({ length: 8 }, (_, i) => env.DB.prepare("INSERT INTO members (person_id, forest_id, sharing, since) VALUES (2, ?, 'growth', 1)").bind(50 + i)));
+      expect((await call("POST", "/forests", sam.writeToken, { name: "Too many" })).body.error).toContain("be in 10");
+    });
+
+    it("lets someone start three forests, and another after deleting one", async () => {
+      const { sam, friends } = await overlap();
+      // The family forest passed to Sam when its starter left, so it counts too.
+      await start(sam.writeToken, "Three");
+      const again = () => call("POST", "/forests", sam.writeToken, { name: "Four" });
+      expect(await again()).toMatchObject({ status: 400, body: { error: expect.stringContaining("start 3") } });
+      expect((await look(sam.writeToken)).forests.map((one) => one.mine)).toEqual([true, true, true]);
+      expect((await call("DELETE", `/forests/${friends}`, sam.writeToken)).status).toBe(204);
+      expect((await again()).status).toBe(201);
+      // Being in someone else's doesn't count.
+      const theirs = await join("Max", (await look(sam.writeToken)).forests[1]!.id, sam.writeToken);
+      for (const name of ["One", "Two", "Three"]) expect((await call("POST", "/forests", theirs.writeToken, { name })).status).toBe(201);
+    });
+
+    it("lets only its starter delete a forest, with its invitations and nobody's tree", async () => {
+      const { sam, kim, lee, friends } = await overlap();
+      await ask(sam.writeToken, friends, 3);
+      const { body: { code } } = await call("POST", "/invites", lee.writeToken, { name: "Eve", forestId: friends });
+      const remove = (token: string) => call("DELETE", `/forests/${friends}`, token);
+      expect((await remove(lee.writeToken)).status).toBe(403);
+      expect((await remove(kim.writeToken)).status).toBe(404);
+      expect((await remove(sam.readToken)).status).toBe(403);
+      expect((await remove(sam.writeToken)).status).toBe(204);
+      expect((await remove(sam.writeToken)).status).toBe(404);
+      expect((await look(lee.writeToken)).id).toBeNull();
+      expect((await look(kim.writeToken)).invitations).toEqual([]);
+      expect(await names(sam.writeToken)).toContain("Kim");
+      expect((await call("GET", "/tree", lee.writeToken)).status).toBe(200);
+      expect((await call("POST", "/join", undefined, { code })).status).toBe(400);
     });
   });
 

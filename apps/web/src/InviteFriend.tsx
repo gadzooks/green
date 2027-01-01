@@ -1,6 +1,7 @@
 import type { Forest, ForestTree } from "@grow/engine";
 import { type FormEvent, useState } from "react";
 import type { Client, Result } from "./api.ts";
+import { canStart } from "./ForestList.tsx";
 import { Popup } from "./TreeExtras.tsx";
 
 interface Props {
@@ -52,10 +53,10 @@ export function InviteFriend({ api, friend, forest, onChanged, onClose }: Props)
           })}
         </ul>
       )}
-      <form onSubmit={start}>
+      {canStart(forest) && <form onSubmit={start}>
         <label>{others.length > 0 ? "Or start a new forest" : "Start a new forest together"}<input name="name" maxLength={40} placeholder="Forest name" autoComplete="off" required /></label>
         <button className="secondary" disabled={busy}>Start and invite {friend.name}</button>
-      </form>
+      </form>}
       <p className="note">{friend.name} chooses whether to join. Everyone in a forest sees each other's name, tree and number of workouts.</p>
       <p role="alert">{error}</p>
     </Popup>

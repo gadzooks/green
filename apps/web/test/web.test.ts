@@ -56,6 +56,7 @@ it("asks the server for exactly the right thing", async () => {
     [() => api.saveForest(3, "Alex", "leaves"), "PUT /forest", { id: 3, name: "Alex", sharing: "leaves" }],
     [() => api.cheer(2), "POST /cheers", { personId: 2 }],
     [() => api.forest(3), "GET /forest?id=3"],
+    [() => api.deleteForest(2), "DELETE /forests/2"],
     [() => api.startForest("Friends"), "POST /forests", { name: "Friends" }],
     [() => api.renameForest(3, "Runners"), "PUT /forests/3", { name: "Runners" }],
     [() => api.leaveForest(3), "DELETE /forests/3/me"],

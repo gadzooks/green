@@ -3,7 +3,7 @@ import type { Client } from "./api.ts";
 import { healthSource } from "./native.ts";
 import { isTesting, loadReadToken } from "./storage.ts";
 
-export type Place = "family" | "look" | "goals" | "health" | "widget" | "people" | "device" | "about" | "admin";
+export type Place = "family" | "forests" | "look" | "goals" | "health" | "widget" | "people" | "device" | "about" | "admin";
 
 interface Props {
   api: Client;
@@ -23,7 +23,7 @@ export function Menu({ api, editable, onOpen }: Props) {
   // Admin mode has no real account, phone or token to manage.
   const real = !isTesting();
   const planks: [Place, string, string, boolean][] = [
-    ["family", "Your forests", "Who is here, invite people, and what you share", editable],
+    ["forests", "Your forests", "Switch, start one, or invite people", editable],
     ["look", "My tree", "Kind, season and a peek ahead", true],
     ["goals", "Goals", "Workouts, weight, units and timezone", editable],
     ["health", healthSource() ?? "Health", "Workouts, steps, water, food and weight", editable && real && healthSource() !== null],
@@ -53,7 +53,11 @@ export function Menu({ api, editable, onOpen }: Props) {
         <ul>
           {planks.filter(([, , , shown]) => shown).map(([place, name, about]) => (
             <li key={place}>
-              <button className="plank" onClick={() => onOpen(place)}>{name}<small>{about}</small></button>
+              <button className="plank" onClick={() => {
+                // The forest screen stays, so this would stay open on top of it.
+                dialog.current?.close();
+                onOpen(place);
+              }}>{name}<small>{about}</small></button>
             </li>
           ))}
         </ul>

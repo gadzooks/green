@@ -1,6 +1,6 @@
 import {
   addDays, canPlant, type Cheer, CONFIG, ENDLESS_TREE, computeProgress, computeTree, type DailyTotal, dateIn, daysBetween, DEFAULT_SETTINGS, type Forest, type ForestTree,
-  type Planting, replay, type Settings, type SettingsVersion, type Sharing, type Season, stageFor, type Surprise, TREE_KINDS, type TreeKind, type WeighIn,
+  type Planting, replay, type Settings, type SettingsVersion, type Sharing, type Season, stageFor, type Surprise, TREE_KINDS, type TreeKind, type WeighIn, MAX_STARTED,
 } from "@grow/engine";
 import { TREES } from "@grow/art";
 import type { Client, Result } from "./api.ts";
@@ -133,8 +133,8 @@ export function createSandbox() {
       const inFamily = world.sharing !== "none";
       const inThem = (ids: number[]) => ids.map((id) => ({ id, invited: false }));
       const forests = [
-        ...(inFamily ? [{ id: FAMILY, name: world.family, people: inThem(FRIENDS.slice(0, world.friends).map((f) => f.id)) }] : []),
-        ...world.groups.map(({ id, name, friends }) => ({ id, name, people: inThem(friends) })),
+        ...(inFamily ? [{ id: FAMILY, name: world.family, mine: true, people: inThem(FRIENDS.slice(0, world.friends).map((f) => f.id)) }] : []),
+        ...world.groups.map(({ id, name, friends }) => ({ id, name, mine: true, people: inThem(friends) })),
       ];
       const here = forests.find((one) => one.id === id) ?? forests[0];
       const group = world.groups.find((one) => one.id === here?.id);
@@ -153,12 +153,14 @@ export function createSandbox() {
     },
     saveForest: (id, name, sharing) => ok(change(id === FAMILY ? { name, sharing } : { name, groups: world.groups.map((g) => (g.id === id ? { ...g, sharing } : g)) })),
     startForest: (name) => {
+      if (world.groups.length + Number(world.sharing !== "none") >= MAX_STARTED) return failed(`You can start ${MAX_STARTED} forests. Delete one to start another`);
       const id = Math.max(FAMILY, ...world.groups.map((g) => g.id)) + 1;
       change({ groups: [...world.groups, { id, name, sharing: "growth", friends: [] }] });
       return ok({ id });
     },
     renameForest: (id, name) => ok(change(id === FAMILY ? { family: name } : { groups: world.groups.map((g) => (g.id === id ? { ...g, name } : g)) })),
     leaveForest: (id) => ok(change(id === FAMILY ? { sharing: "none", friends: 0, lineup: false } : { groups: world.groups.filter((g) => g.id !== id) })),
+    deleteForest: (id) => ok(change(id === FAMILY ? { sharing: "none", friends: 0, lineup: false } : { groups: world.groups.filter((g) => g.id !== id) })),
     // Made-up friends accept at once.
     inviteMember: (id, personId) => ok(change({ groups: world.groups.map((g) => (g.id === id ? { ...g, friends: [...g.friends, personId] } : g)) })),
     removeMember: (id, person) => (id === FAMILY ? failed("Choose the number of friends below instead")

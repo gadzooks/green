@@ -61,7 +61,7 @@ forest.get("/forest", async (c) => {
   const reply: Forest = {
     id: here?.id ?? null, title: here?.name ?? null, mine: here?.owner_id === id,
     forests: joined.map((one) => ({
-      id: one.id, name: one.name,
+      id: one.id, name: one.name, mine: one.owner_id === id,
       people: (company!.results as { forest_id: number; id: number; invited: number }[]).filter((row) => row.forest_id === one.id).map((row) => ({ id: row.id, invited: row.invited === 1 })),
     })),
     invitations: all.filter((one) => one.sharing === "none").map((one) => ({
