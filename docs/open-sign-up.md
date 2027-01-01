@@ -93,7 +93,7 @@ The tree is recomputed from all of someone's logs each time. As a rough guess, a
 
 If more people come, keep a copy of the computed tree and clear it when a log changes or the day ends. The logs would still be the truth.
 
-**Rate limiting:** built with Cloudflare's rate limiter. Its docs name no paid plan. The first deploy to staging shows whether the free plan takes it.
+**Rate limiting:** built with Cloudflare's rate limiter. Confirmed on staging on 2027-01-01 that the free plan takes it. It is loose: set to 20 tries a minute, it let about 120 quick ones through before refusing. It stops floods, not exact counts.
 
 ## Live data
 

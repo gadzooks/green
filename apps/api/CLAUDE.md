@@ -79,7 +79,7 @@ Ingest payload:
 
 **Sign in with Apple** (`apple.ts`): checks the signature, issuer, app, expiry and nonce, and keeps only a hash of Apple's id. The page sends Apple the hash of the nonce and the server the nonce itself, so a token alone is no use. Someone new gets a forest of their own. Past 50 people (`MAX_PEOPLE`) nobody new can start, but signing in and invitations still work.
 
-**Limits on signing in:** 20 tries a minute for each address on `/join`, `/apple` and `/me/apple`, counted by Cloudflare's rate limiter (`SIGN_INS`), not the database.
+**Limits on signing in:** 20 tries a minute for each address on `/join`, `/apple` and `/me/apple`, counted by Cloudflare's rate limiter (`SIGN_INS`), not the database. It reacts late (about 120 quick tries on staging), so never rely on it for an exact limit.
 
 **Auth:** each device has two random bearer tokens, in `tokens`. Signing in adds a pair and never replaces others. Only a code that replaces lost access removes them all. `people.read_hash` and `write_hash` are written for new people but never read, so the release can be undone. The read token goes on the widget and watch, and the write token goes in the PWA and Shortcut. The write token can also read. Never put tokens in URLs, logs or git.
 
