@@ -4,6 +4,18 @@ import XCTest
 /// `ios/test.sh` starts the server and runs this.
 @MainActor
 final class HealthSyncTests: XCTestCase {
+  /// With a token, which only testers and the owner have.
+  private func connect(_ app: XCUIApplication, _ token: String) {
+    let others = app.descendants(matching: .any)["Other ways to connect"].firstMatch
+    XCTAssertTrue(others.waitForExistence(timeout: 30))
+    others.tap()
+    let field = app.secureTextFields.firstMatch
+    XCTAssertTrue(field.waitForExistence(timeout: 5))
+    field.tap()
+    // Return, because the keyboard covers the button.
+    field.typeText(token + "\n")
+  }
+
   func testConnectingSyncsHealthData() throws {
     continueAfterFailure = false
     let token = try XCTUnwrap(ProcessInfo.processInfo.environment["GROW_TOKEN"])
@@ -11,11 +23,7 @@ final class HealthSyncTests: XCTestCase {
     app.launchArguments = ["-server", "http://localhost:8798", "-sampleHealth", "YES"]
     app.launch()
 
-    let field = app.secureTextFields.firstMatch
-    XCTAssertTrue(field.waitForExistence(timeout: 30))
-    field.tap()
-    field.typeText(token)
-    app.buttons["Connect"].tap()
+    connect(app, token)
 
     // The first sheet lets the test add sample data too. The second is the app's own request, if iOS shows it.
     for wait in [30.0, 5.0] {
@@ -33,9 +41,12 @@ final class HealthSyncTests: XCTestCase {
     XCTAssertTrue(health.waitForExistence(timeout: 5))
     sleep(1) // The signs swing into place, and a tap before that misses.
     health.tap()
-    let synced = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '1 workout, 1 day of steps, 1 day of water, 1 day of calories, 1 day of weight'")).firstMatch
-    let found = synced.waitForExistence(timeout: 20)
+    // The phone's own screen, with what was read and how the sync went.
+    let found = app.staticTexts["1 workout in the last 7 days"].waitForExistence(timeout: 20)
+      && app.staticTexts["Your tree is up to date"].waitForExistence(timeout: 20)
+    sleep(1)
     let shot = XCTAttachment(screenshot: app.screenshot())
+    shot.name = "health"
     shot.lifetime = .keepAlways
     add(shot)
     if !found { print(app.debugDescription) }
@@ -49,11 +60,7 @@ final class HealthSyncTests: XCTestCase {
     let app = XCUIApplication()
     app.launchArguments = ["-server", "http://localhost:8798"]
     app.launch()
-    let field = app.secureTextFields.firstMatch
-    XCTAssertTrue(field.waitForExistence(timeout: 30))
-    field.tap()
-    field.typeText(token)
-    app.buttons["Connect"].tap()
+    connect(app, token)
     let turnOn = app.staticTexts["Turn On All"].firstMatch
     XCTAssertTrue(turnOn.waitForExistence(timeout: 30))
     turnOn.tap()
@@ -109,11 +116,7 @@ final class HealthSyncTests: XCTestCase {
     let app = XCUIApplication()
     app.launchArguments = ["-server", "http://localhost:8798", "-sampleHealth", "later"]
     app.launch()
-    let field = app.secureTextFields.firstMatch
-    XCTAssertTrue(field.waitForExistence(timeout: 30))
-    field.tap()
-    field.typeText(token)
-    app.buttons["Connect"].tap()
+    connect(app, token)
     for wait in [30.0, 5.0] {
       let turnOn = app.staticTexts["Turn On All"].firstMatch
       guard turnOn.waitForExistence(timeout: wait) else { continue }
@@ -154,7 +157,12 @@ final class HealthSyncTests: XCTestCase {
     let app = XCUIApplication()
     app.launchArguments = ["-server", "http://localhost:8798"]
     app.launch()
-    XCTAssertTrue(app.buttons["Connect"].waitForExistence(timeout: 30))
+    // Apple's own sheet needs an Apple Account, which a simulator doesn't have.
+    XCTAssertTrue(app.buttons["Continue with Apple"].waitForExistence(timeout: 30))
+    let start = XCTAttachment(screenshot: app.screenshot())
+    start.name = "start"
+    start.lifetime = .keepAlways
+    add(start)
     app.open(URL(string: "grow://join?code=\(code)")!)
     // Only someone who has just joined sees this.
     let setup = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'If you were invited'")).firstMatch

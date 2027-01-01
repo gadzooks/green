@@ -44,6 +44,7 @@ tests=$(ls -t build/Build/Products/*.xctestrun | head -1)
 run() {
   TEST_RUNNER_GROW_TOKEN=$token TEST_RUNNER_GROW_CODE=$code TEST_RUNNER_GROW_FRIEND=$friend xcodebuild test-without-building -xctestrun "$tests" \
     -destination "platform=iOS Simulator,id=$2" -resultBundlePath "$data/$1.xcresult" -only-testing:"UITests/HealthSyncTests/$1" \
+    -test-timeouts-enabled YES -maximum-test-execution-time-allowance 180 \
     >"$data/$1.log" 2>&1 && echo "passed: $1" || { echo "FAILED: $1"; tail -40 "$data/$1.log"; return 1; }
 }
 run testAnInvitationJoins "$phone1" & first=$!

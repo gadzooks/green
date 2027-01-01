@@ -41,6 +41,7 @@ targets:
     entitlements:
       path: Grow/Grow.entitlements
       properties:
+        com.apple.developer.applesignin: [Default]
         com.apple.developer.healthkit: true
         com.apple.developer.healthkit.background-delivery: true
         # The first group is where the app already kept its token, so nobody has to sign in again.

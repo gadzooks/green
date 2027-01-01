@@ -5,10 +5,10 @@ import Foundation
 /// The server refuses the whole request if any value is out of range, so one odd sample would block
 /// every later sync. The `add` functions skip those instead. The limits match `validate.ts`.
 public struct HealthPayload: Encodable, Equatable, Sendable {
-  public struct Workout: Encodable, Equatable, Sendable { let start: String; let minutes: Int; let type: String }
-  public struct Calories: Encodable, Equatable, Sendable { let date: String; let kcal: Double }
-  public struct Total: Encodable, Equatable, Sendable { let date: String; let amount: Double }
-  public struct Weight: Encodable, Equatable, Sendable { let date: String; let kg: Double }
+  public struct Workout: Encodable, Equatable, Sendable { public let start: String; public let minutes: Int; public let type: String }
+  public struct Calories: Encodable, Equatable, Sendable { public let date: String; public let kcal: Double }
+  public struct Total: Encodable, Equatable, Sendable { public let date: String; public let amount: Double }
+  public struct Weight: Encodable, Equatable, Sendable { public let date: String; public let kg: Double }
 
   public private(set) var workouts: [Workout] = []
   public private(set) var calories: [Calories] = []

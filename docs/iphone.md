@@ -10,8 +10,8 @@ FitGrove in a full-screen app that also syncs Apple Health. Web changes reach it
 2. Copy `ios/Config/Local.example.xcconfig` to `ios/Config/Local.xcconfig` and put in your team ID, from https://developer.apple.com/account under Membership details.
 3. Open `ios/Grow.xcodeproj`. Connect the iPhone by cable, unlock it and trust the computer.
 4. Pick the iPhone at the top of the window and press Run. If iOS asks, turn on Developer Mode in Settings, Privacy & Security, then run again.
-5. In FitGrove, enter your **write** token. Allow Health access when asked.
-6. Open Settings, Apple Health in FitGrove. It says what the last sync found.
+5. In FitGrove, tap Other ways to connect and enter your **write** token. Allow Health access when asked. Then open Settings, Privacy and data, and add Apple, so you never need the token again.
+6. Open Settings, Apple Health in FitGrove. It shows the last 7 days and how the last sync went.
 
 ## See everything without waiting
 

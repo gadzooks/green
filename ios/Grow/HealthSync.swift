@@ -1,10 +1,12 @@
 import Foundation
 import GrowKit
 import HealthKit
+import Observation
 import WidgetKit
 
 /// Sends the last week of Health data to the server. Sending the same data again is safe.
 @MainActor
+@Observable
 final class HealthSync {
   static let shared = HealthSync()
 
@@ -28,7 +30,9 @@ final class HealthSync {
   private var sent: HealthPayload?
 
   private(set) var status: Status? { didSet { onStatus?() } }
-  var onStatus: (() -> Void)?
+  @ObservationIgnored var onStatus: (() -> Void)?
+  /// What the last look at Health found, for the phone's own screen about it. Only in memory.
+  private(set) var week: HealthWeek?
 
   /// Called whenever the page opens. iOS asks for permission only the first time.
   func connect(_ token: String) {
@@ -60,6 +64,7 @@ final class HealthSync {
     WidgetCenter.shared.reloadAllTimelines()
     token = nil
     sent = nil
+    week = nil
     if let observer { store.stop(observer) }
     observer = nil
     store.disableAllBackgroundDelivery { _, _ in }
@@ -106,6 +111,7 @@ final class HealthSync {
     status = Status(state: "syncing")
     do {
       let payload = try await HealthReader(store: store).read()
+      if token == self.token { week = HealthWeek(payload, in: SyncWindow()) }
       if payload != sent {
         try await send(payload, token)
         WidgetCenter.shared.reloadAllTimelines()

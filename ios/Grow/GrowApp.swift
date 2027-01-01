@@ -9,13 +9,16 @@ struct GrowApp: App {
 
   /// The page that joins, after someone opens an invitation.
   @State private var invitation: URL?
+  /// The Health screen is open, in the units chosen in FitGrove.
+  @State private var health: HealthScreen.Units?
 
   var body: some Scene {
     WindowGroup {
-      WebScreen(invitation: invitation)
+      WebScreen(invitation: invitation) { health = $0 }
         .onOpenURL { if let page = InviteLink.page(for: $0, on: Server.url) { invitation = page } }
         .ignoresSafeArea()
         .background(Color("Night"))
+        .sheet(item: $health) { HealthScreen(units: $0) }
         .preferredColorScheme(.dark)
     }
     .onChange(of: phase) {

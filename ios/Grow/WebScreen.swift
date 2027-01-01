@@ -5,14 +5,20 @@ import WebKit
 /// The FitGrove web app, full screen. It hands over the token and shows how the Health sync went.
 struct WebScreen: UIViewRepresentable {
   let invitation: URL?
+  /// The page asked for the phone's own Health screen.
+  let onHealth: (HealthScreen.Units) -> Void
 
-  func makeCoordinator() -> Coordinator { Coordinator() }
+  /// What this build can do beyond the first one. The page offers only these, so an older build never shows a dead button.
+  private static let abilities = "window.growApp = { can: ['apple', 'health'] }"
+
+  func makeCoordinator() -> Coordinator { Coordinator(onHealth: onHealth) }
 
   func makeUIView(context: Context) -> WKWebView {
     let config = WKWebViewConfiguration()
     // Lets the service worker run. Only the live site is listed in Info.plist.
     config.limitsNavigationsToAppBoundDomains = Server.url == Server.live
     config.userContentController.add(context.coordinator, name: "grow")
+    config.userContentController.addUserScript(WKUserScript(source: Self.abilities, injectionTime: .atDocumentStart, forMainFrameOnly: true))
     let view = WKWebView(frame: .zero, configuration: config)
     view.isOpaque = false
     view.backgroundColor = UIColor(named: "Night")
@@ -31,6 +37,10 @@ struct WebScreen: UIViewRepresentable {
   final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
     private weak var view: WKWebView?
     private var invitation: URL?
+    private let onHealth: (HealthScreen.Units) -> Void
+    private var apple: AppleSignIn?
+
+    init(onHealth: @escaping (HealthScreen.Units) -> Void) { self.onHealth = onHealth }
 
     func start(_ view: WKWebView) {
       self.view = view
@@ -65,12 +75,23 @@ struct WebScreen: UIViewRepresentable {
       case "disconnect":
         HealthSync.shared.disconnect()
         Notifier.shared.forget()
+      case "apple": if let nonce = body["nonce"] { signIn(nonce) }
+      case "health": onHealth(body["units"] == "kg" ? .kg : .lb)
       case "sync": HealthSync.shared.sync()
       case "notices": Notifier.shared.report()
       case "notify": Notifier.shared.choose(body)
       case "seen": Notifier.shared.saw(body)
       case "phoneSettings": if let url = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(url) }
       default: break
+      }
+    }
+
+    /// One sheet at a time. The page waits for an answer before it can ask again, unless it was reloaded.
+    private func signIn(_ nonce: String) {
+      guard apple == nil, let window = view?.window else { return tell("apple", AppleSignIn.Reply(state: "cancelled")) }
+      apple = AppleSignIn(nonce: nonce, over: window) { [weak self] reply in
+        self?.apple = nil
+        self?.tell("apple", reply)
       }
     }
 

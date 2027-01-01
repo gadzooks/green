@@ -22,7 +22,10 @@
 		8E93CE4F225BB235B02CC943 /* TreeWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAF21886E3E086CC1D56CA5E /* TreeWidget.swift */; };
 		97AE0501D87ED4A913E9B438 /* GrowApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A25B9BBFD37E37DBE9AF74B /* GrowApp.swift */; };
 		A14D753DA4F41560E420A7F6 /* SampleHealth.swift in Sources */ = {isa = PBXBuildFile; fileRef = F901F73AD2C9BB759D2D8D8E /* SampleHealth.swift */; };
+		A1AC8AE05089B5313501F457 /* HealthScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A6BA7F20CED535DC7B5E4E3 /* HealthScreen.swift */; };
+		AC473EE7D13BB952B42E4318 /* AppleSignIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = F94827FA2CA8772D404E8A15 /* AppleSignIn.swift */; };
 		EAF4CDF808F4FA989758AE89 /* HealthReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11D4E228757FF65A931406D0 /* HealthReader.swift */; };
+		EF4CA914EB6196FC48E04771 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 4EFE18E4EC61BF7918D690BB /* PrivacyInfo.xcprivacy */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -61,11 +64,13 @@
 		143986D0B2FE45DE3594AEBD /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		15E49797EDCE56B3C5A6744B /* HealthSyncTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthSyncTests.swift; sourceTree = "<group>"; };
 		2ED7BE7D89D305510D05CE96 /* Widget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Widget.entitlements; sourceTree = "<group>"; };
+		4EFE18E4EC61BF7918D690BB /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		5A25B9BBFD37E37DBE9AF74B /* GrowApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GrowApp.swift; sourceTree = "<group>"; };
 		5E6431E8E6DEBE4B50F4C660 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		6B738A31A6EF3461781942D2 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
 		76B10EEEA076790089D4F3D0 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		7ADFF6BD136263277AC9BE7F /* Grow.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Grow.entitlements; sourceTree = "<group>"; };
+		8A6BA7F20CED535DC7B5E4E3 /* HealthScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthScreen.swift; sourceTree = "<group>"; };
 		8F73DAE933BD11C55C51EB08 /* Notifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Notifier.swift; sourceTree = "<group>"; };
 		993A5FC5E5E979A5503C738F /* HealthSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthSync.swift; sourceTree = "<group>"; };
 		9B3F5701A545E569A2C61A46 /* Widget.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = Widget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -79,6 +84,7 @@
 		EFD311734DFF2A517899638C /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
 		F1A4B50DF7D2DDF58B78DD49 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		F901F73AD2C9BB759D2D8D8E /* SampleHealth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SampleHealth.swift; sourceTree = "<group>"; };
+		F94827FA2CA8772D404E8A15 /* AppleSignIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleSignIn.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -154,13 +160,16 @@
 		805BF47EBBE37FB068C42F99 /* Grow */ = {
 			isa = PBXGroup;
 			children = (
+				F94827FA2CA8772D404E8A15 /* AppleSignIn.swift */,
 				143986D0B2FE45DE3594AEBD /* Assets.xcassets */,
 				7ADFF6BD136263277AC9BE7F /* Grow.entitlements */,
 				5A25B9BBFD37E37DBE9AF74B /* GrowApp.swift */,
 				11D4E228757FF65A931406D0 /* HealthReader.swift */,
+				8A6BA7F20CED535DC7B5E4E3 /* HealthScreen.swift */,
 				993A5FC5E5E979A5503C738F /* HealthSync.swift */,
 				76B10EEEA076790089D4F3D0 /* Info.plist */,
 				8F73DAE933BD11C55C51EB08 /* Notifier.swift */,
+				4EFE18E4EC61BF7918D690BB /* PrivacyInfo.xcprivacy */,
 				F901F73AD2C9BB759D2D8D8E /* SampleHealth.swift */,
 				A8CF527C1EA60266598EF0A1 /* WebScreen.swift */,
 			);
@@ -302,6 +311,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				1751D15D08801304074E2866 /* Assets.xcassets in Resources */,
+				EF4CA914EB6196FC48E04771 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -320,8 +330,10 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				AC473EE7D13BB952B42E4318 /* AppleSignIn.swift in Sources */,
 				97AE0501D87ED4A913E9B438 /* GrowApp.swift in Sources */,
 				EAF4CDF808F4FA989758AE89 /* HealthReader.swift in Sources */,
+				A1AC8AE05089B5313501F457 /* HealthScreen.swift in Sources */,
 				2FFE0C16A05CC6FC4F451345 /* HealthSync.swift in Sources */,
 				4EA07BDE340DE09322245186 /* Notifier.swift in Sources */,
 				A14D753DA4F41560E420A7F6 /* SampleHealth.swift in Sources */,
