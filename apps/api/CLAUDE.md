@@ -16,8 +16,11 @@ The root `CLAUDE.md` still applies. Settings and game rules are in `packages/eng
 | `PUT /v1/daily/:kind/:date` | write | The day's total `water` (ml) or `steps` |
 | `POST /v1/plantings` | write | Plant a fully grown tree and start a new seed |
 | `POST /v1/ingest/health` | write | Shortcut sync |
-| `GET /v1/me` | read | Name, and whether this is the owner |
+| `GET /v1/me` | read | Name, whether this is the owner, and whether Apple is added |
 | `POST /v1/join` | none | Trade an invite code for tokens |
+| `POST /v1/apple` | none | Sign in with Apple, `{"token", "nonce"}`. Answers `{"new": true}` for an unknown account. Sent again with a `name`, it starts a tree |
+| `PUT /v1/me/apple` | write | Add Apple to a tree that began with an invitation, or the owner's |
+| `DELETE /v1/session` | write | Sign out this device, and anything using its tokens |
 | `GET /v1/forest?id` | write | One of your forests, the list of them, invitations for you, and recent cheers |
 | `PUT /v1/forest` | write | Your name, and what you share in one forest. Also accepts an invitation |
 | `POST /v1/forests`, `PUT /v1/forests/:id` | write | Start a forest. Rename one you started |
@@ -74,7 +77,11 @@ Ingest payload:
 
 **Cheers:** one tap, no text, at most once a day for each friend, and only between people who share a forest. Only the person cheered sees it, with the sender's name, for 2 days. It isn't tied to a workout, so it says nothing about who did or didn't exercise. Never show counts, rankings or who hasn't cheered. Rows are deleted after 7 days, when the next cheer is sent. The table has two people in it, so deleting someone clears both columns.
 
-**Auth:** each person has two random bearer tokens. The read token goes on the widget and watch, and the write token goes in the PWA and Shortcut. The write token can also read. Never put tokens in URLs, logs or git.
+**Sign in with Apple** (`apple.ts`): checks the signature, issuer, app, expiry and nonce, and keeps only a hash of Apple's id. The page sends Apple the hash of the nonce and the server the nonce itself, so a token alone is no use. Someone new gets a forest of their own. Past 50 people (`MAX_PEOPLE`) nobody new can start, but signing in and invitations still work.
+
+**Limits on signing in:** 20 tries a minute for each address on `/join`, `/apple` and `/me/apple`, counted by Cloudflare's rate limiter (`SIGN_INS`), not the database.
+
+**Auth:** each device has two random bearer tokens, in `tokens`. Signing in adds a pair and never replaces others. Only a code that replaces lost access removes them all. `people.read_hash` and `write_hash` are written for new people but never read, so the release can be undone. The read token goes on the widget and watch, and the write token goes in the PWA and Shortcut. The write token can also read. Never put tokens in URLs, logs or git.
 
 **Every request:** at most 256 KB, and HTTPS only on `workers.dev`. Local servers may use HTTP. Headers for pages and files come from `apps/web/headers.ts`, and Cloudflare doesn't add those to API replies, so `index.ts` sets its own.
 

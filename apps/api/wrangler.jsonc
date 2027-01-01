@@ -17,6 +17,8 @@
       "migrations_dir": "migrations"
     }
   ],
+  // Tries to sign in from one address, in each Cloudflare location. Each environment counts on its own.
+  "ratelimits": [{ "name": "SIGN_INS", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } }],
   "secrets": { "required": ["READ_TOKEN", "WRITE_TOKEN"] },
   "env": {
     // A rehearsal for each release, at grow-staging. Only made-up data: never copy the live database here.
@@ -29,6 +31,7 @@
           "migrations_dir": "migrations"
         }
       ],
+      "ratelimits": [{ "name": "SIGN_INS", "namespace_id": "1002", "simple": { "limit": 20, "period": 60 } }],
       "secrets": { "required": ["READ_TOKEN", "WRITE_TOKEN"] }
     }
   }

@@ -8,6 +8,8 @@ export const OWNER_ID = 1;
 interface Person {
   id: number;
   canWrite: boolean;
+  /** Which of their devices this is. Null for the owner's tokens that are Worker secrets. */
+  device: string | null;
 }
 
 export interface App {
@@ -23,7 +25,7 @@ export async function hash(value: string): Promise<string> {
 
 const random = (bytes: number) => crypto.getRandomValues(new Uint8Array(bytes));
 
-export const newToken = () => random(32).toBase64({ alphabet: "base64url", omitPadding: true });
+const newToken = () => random(32).toBase64({ alphabet: "base64url", omitPadding: true });
 
 /** 32 letters and digits with no lookalikes, so each byte maps evenly to one. */
 const CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -39,12 +41,30 @@ export const normalizeCode = (code: string) => code.toUpperCase().replace(/[^A-Z
 async function findPerson(env: Env, token: string): Promise<Person | null> {
   // Comparing hashes keeps the timing independent of the secrets.
   const [given, ownerRead, ownerWrite] = await Promise.all([hash(token), hash(env.READ_TOKEN), hash(env.WRITE_TOKEN)]);
-  if (given === ownerWrite) return { id: OWNER_ID, canWrite: true };
-  if (given === ownerRead) return { id: OWNER_ID, canWrite: false };
-  const row = await env.DB.prepare("SELECT id, write_hash = ?1 AS can_write FROM people WHERE write_hash = ?1 OR read_hash = ?1")
-    .bind(given).first<{ id: number; can_write: number }>();
-  return row && { id: row.id, canWrite: row.can_write === 1 };
+  if (given === ownerWrite) return { id: OWNER_ID, canWrite: true, device: null };
+  if (given === ownerRead) return { id: OWNER_ID, canWrite: false, device: null };
+  const row = await env.DB.prepare("SELECT person_id, can_write, device FROM tokens WHERE hash = ?")
+    .bind(given).first<{ person_id: number; can_write: number; device: string }>();
+  return row && { id: row.person_id, canWrite: row.can_write === 1, device: row.device };
 }
+
+export interface Tokens {
+  readToken: string;
+  writeToken: string;
+}
+
+/** Tokens for one device, with the hashes to store. */
+export async function newTokens(): Promise<{ tokens: Tokens; readHash: string; writeHash: string }> {
+  const tokens = { readToken: newToken(), writeToken: newToken() };
+  const [readHash, writeHash] = await Promise.all([hash(tokens.readToken), hash(tokens.writeToken)]);
+  return { tokens, readHash, writeHash };
+}
+
+/** Saves a device's two tokens. `person` is SQL that finds at most one id, using parameters from ?4 on. */
+export const saveTokens = (db: D1Database, { readHash, writeHash }: { readHash: string; writeHash: string }, now: number, person: string, ...values: (string | number)[]) =>
+  db.prepare(`INSERT INTO tokens (hash, person_id, can_write, device, created_at)
+    SELECT hash, person.id, can_write, ?2, ?3 FROM (${person}) person, (SELECT ?1 AS hash, 0 AS can_write UNION ALL SELECT ?2, 1)`)
+    .bind(readHash, writeHash, now, ...values);
 
 /** Accepts any valid token and records who it belongs to. */
 export const signedIn = bearerAuth<App>({

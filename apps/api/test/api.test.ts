@@ -56,7 +56,7 @@ describe("auth", () => {
     for (const [method, path] of [
       ["GET", "/settings"], ["PUT", "/settings"], ["GET", "/progress"], ["GET", "/history"], ["POST", "/workouts"], ["DELETE", "/workouts/1"],
       ["PUT", `/calories/${today()}`], ["PUT", `/weight/${today()}`], ["PUT", `/daily/water/${today()}`], ["GET", "/people"], ["POST", "/invites"],
-      ["POST", "/ingest/health"], ["GET", "/forest"], ["PUT", "/forest"], ["POST", "/plantings"], ["POST", "/cheers"],
+      ["POST", "/ingest/health"], ["GET", "/forest"], ["PUT", "/forest"], ["POST", "/plantings"], ["POST", "/cheers"], ["DELETE", "/session"], ["PUT", "/me/apple"],
     ] as const) {
       expect((await call(method, path, "test-read")).status, `${method} ${path}`).toBe(403);
       expect((await call(method, path)).status, `${method} ${path}`).toBe(401);
@@ -392,6 +392,25 @@ describe("stored data", () => {
     expect((await call("GET", "/forest", lee.body.writeToken)).body.trees.map((t: { name: string }) => t.name)).toEqual(["Sam", "Kim", "Lee"]);
   });
 
+  it("keeps everyone signed in when each device gets its own tokens", async () => {
+    await reset();
+    await applyD1Migrations(env.DB, env.TEST_MIGRATIONS.slice(0, env.TEST_MIGRATIONS.findIndex(({ name }) => name.startsWith("0011"))));
+    const hashed = async (token: string) => new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token))).toHex();
+    const add = async (name: string) => env.DB.prepare("INSERT INTO people (name, read_hash, write_hash, created_at) VALUES (?, ?, ?, 1)")
+      .bind(name, await hashed(`${name}-read`), await hashed(`${name}-write`)).run();
+    await add("Sam");
+    await add("Kim");
+    await applyD1Migrations(env.DB, env.TEST_MIGRATIONS);
+    for (const name of ["Sam", "Kim"]) {
+      expect((await call("GET", "/me", `${name}-read`)).body.name).toBe(name);
+      expect((await call("GET", "/settings", `${name}-read`)).status).toBe(403);
+      expect((await call("GET", "/settings", `${name}-write`)).status).toBe(200);
+    }
+    expect((await call("DELETE", "/session", "Sam-write")).status).toBe(204);
+    expect((await call("GET", "/tree", "Sam-read")).status).toBe(401);
+    expect((await call("GET", "/tree", "Kim-read")).status).toBe(200);
+  });
+
   it.each([
     ["a made-up date", "INSERT INTO plantings VALUES (1, '2026-02-31', 'oak')"],
     ["an unknown tree", "INSERT INTO plantings VALUES (1, '2026-02-01', 'palm')"],
@@ -412,8 +431,8 @@ describe("people", () => {
     await call("PUT", "/settings", OWNER, SETTINGS);
     await call("POST", "/workouts", OWNER, { start: new Date().toISOString(), minutes: 30 });
     const sam = await join("Sam");
-    expect((await call("GET", "/me", sam.writeToken)).body).toEqual({ name: "Sam", owner: false });
-    expect((await call("GET", "/me", OWNER)).body).toEqual({ name: "Owner", owner: true });
+    expect((await call("GET", "/me", sam.writeToken)).body).toEqual({ name: "Sam", owner: false, apple: false });
+    expect((await call("GET", "/me", OWNER)).body).toEqual({ name: "Owner", owner: true, apple: false });
     expect((await call("GET", "/tree", sam.readToken)).body.growth).toBe(0);
     expect((await call("GET", "/settings", sam.writeToken)).body).toEqual({ settings: null });
     expect((await call("GET", "/settings", sam.readToken)).status).toBe(403);
@@ -554,10 +573,51 @@ describe("people", () => {
     });
   });
 
+  describe("signed in on several devices", () => {
+    /** What Sign in with Apple does on another phone, without Apple. */
+    async function addDevice(personId: number, name: string) {
+      const hashed = async (token: string) => new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token))).toHex();
+      const tokens = { readToken: `${name}-read`, writeToken: `${name}-write` };
+      const device = await hashed(tokens.writeToken);
+      await env.DB.prepare("INSERT INTO tokens VALUES (?1, ?3, 1, ?1, 0), (?2, ?3, 0, ?1, 0)").bind(device, await hashed(tokens.readToken), personId).run();
+      return tokens;
+    }
+    const status = async (token: string) => (await call("GET", "/tree", token)).status;
+
+    it("disconnects one, with its widget, and leaves the others connected", async () => {
+      const phone = await join("Sam");
+      const tablet = await addDevice(2, "tablet");
+      const kim = await join("Kim");
+      expect((await call("DELETE", "/session", phone.readToken)).status).toBe(403);
+      expect((await call("DELETE", "/session", phone.writeToken)).status).toBe(204);
+      for (const gone of [phone.writeToken, phone.readToken]) expect(await status(gone)).toBe(401);
+      for (const kept of [tablet.writeToken, tablet.readToken, kim.writeToken, kim.readToken]) expect(await status(kept)).toBe(200);
+      expect((await call("GET", "/me", tablet.writeToken)).body.name).toBe("Sam");
+      // Nothing that undoing this release would bring back.
+      expect(await env.DB.prepare("SELECT read_hash, write_hash FROM people WHERE id = 2").first()).toEqual({ read_hash: null, write_hash: null });
+    });
+
+    it("stops every one when lost access is replaced", async () => {
+      const phone = await join("Sam");
+      const tablet = await addDevice(2, "tablet");
+      const kim = await join("Kim");
+      const { body } = await call("POST", "/invites", OWNER, { personId: 2 });
+      const fresh = (await call("POST", "/join", undefined, { code: body.code })).body;
+      for (const gone of [phone.writeToken, phone.readToken, tablet.writeToken, tablet.readToken]) expect(await status(gone)).toBe(401);
+      for (const kept of [fresh.writeToken, fresh.readToken, kim.writeToken]) expect(await status(kept)).toBe(200);
+    });
+
+    it("never signs out the owner's own tokens", async () => {
+      expect((await call("DELETE", "/session", OWNER)).status).toBe(204);
+      expect(await status(OWNER)).toBe(200);
+      expect(await status("test-read")).toBe(200);
+    });
+  });
+
   it("stores no usable tokens or codes", async () => {
     const { body } = await invite("Sam");
     const tokens = (await call("POST", "/join", undefined, { code: body.code })).body;
-    const dump = JSON.stringify([(await env.DB.prepare("SELECT * FROM people").all()).results, (await env.DB.prepare("SELECT * FROM invites").all()).results]);
+    const dump = JSON.stringify([(await env.DB.prepare("SELECT * FROM people").all()).results, (await env.DB.prepare("SELECT * FROM invites").all()).results, (await env.DB.prepare("SELECT * FROM tokens").all()).results]);
     for (const secret of [body.code, body.code.replaceAll("-", ""), tokens.readToken, tokens.writeToken]) expect(dump).not.toContain(secret);
   });
 });

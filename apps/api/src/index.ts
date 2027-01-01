@@ -2,6 +2,7 @@ import { computeTree } from "@grow/engine";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
+import { apple } from "./apple.ts";
 import { type App, signedIn } from "./auth.ts";
 import { forest } from "./forest.ts";
 import { forests } from "./forests.ts";
@@ -34,6 +35,7 @@ app.get("/v1/tree", signedIn, async (c) => {
   return c.json(computeTree(versions, logs, Date.now()));
 });
 app.route("/v1", people);
+app.route("/v1", apple);
 app.route("/v1", logs);
 app.route("/v1", ingest);
 app.route("/v1", forest);

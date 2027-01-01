@@ -8,7 +8,7 @@ export const WEIGHT_RANGE_KG = [20, 500] as const;
 
 export type Body = Record<string, unknown>;
 
-export const fail = (status: 400 | 403 | 404, error: string): never => {
+export const fail = (status: 400 | 403 | 404 | 429 | 503, error: string): never => {
   throw new HTTPException(status, { res: Response.json({ error }, { status }) });
 };
 

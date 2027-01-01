@@ -1,5 +1,6 @@
 import { Hono } from "hono";
-import { type App, canWrite, hash, isOwner, newCode, newToken, normalizeCode, OWNER_ID, signedIn } from "./auth.ts";
+import { createMiddleware } from "hono/factory";
+import { type App, canWrite, hash, isOwner, newCode, newTokens, normalizeCode, OWNER_ID, saveTokens, signedIn } from "./auth.ts";
 import { checkRoom, isMember, tidyForests } from "./forests.ts";
 import { fail, number, readBody, text } from "./validate.ts";
 
@@ -7,12 +8,20 @@ const INVITE_DAYS = 2;
 /** For each person, so nobody can fill the server with codes. */
 const MAX_OPEN_INVITES = 10;
 /** Everyone shares one daily database limit. Past this many people, only the owner can invite someone new. */
-const MAX_PEOPLE = 50;
+export const MAX_PEOPLE = 50;
+export const FULL = "FitGrove is full for now. You can still join with an invitation";
 const seconds = () => Math.floor(Date.now() / 1000);
 
 export const people = new Hono<App>();
 
-const TABLES = ["settings", "workouts", "calories", "weights", "dailies", "plantings", "cheers", "members"];
+/** Slows down anyone guessing codes or flooding sign-ups. Cloudflare counts for each location, and nothing is stored. Local servers have no address to count. */
+export const limitSignIns = createMiddleware<App>(async (c, next) => {
+  const address = c.req.header("cf-connecting-ip");
+  if (address && !(await c.env.SIGN_INS.limit({ key: address })).success) fail(429, "Too many tries. Wait a minute, then try again");
+  await next();
+});
+
+const TABLES = ["settings", "workouts", "calories", "weights", "dailies", "plantings", "cheers", "members", "tokens"];
 
 /** Deletes everything about a person. A name, if given, must match, because a deleted person's id can be used again. */
 async function erase(db: D1Database, id: number, name: string | null = null): Promise<boolean> {
@@ -32,8 +41,8 @@ async function erase(db: D1Database, id: number, name: string | null = null): Pr
 
 people.get("/me", signedIn, async (c) => {
   const { id } = c.var.person;
-  const row = await c.env.DB.prepare("SELECT name FROM people WHERE id = ?").bind(id).first<{ name: string }>();
-  return c.json({ name: row?.name ?? "", owner: id === OWNER_ID });
+  const row = await c.env.DB.prepare("SELECT name, apple_hash IS NOT NULL AS apple FROM people WHERE id = ?").bind(id).first<{ name: string; apple: number }>();
+  return c.json({ name: row?.name ?? "", owner: id === OWNER_ID, apple: row?.apple === 1 });
 });
 
 people.get("/people", signedIn, canWrite, isOwner, async (c) => {
@@ -85,25 +94,41 @@ people.post("/invites", signedIn, canWrite, async (c) => {
   return c.json({ code, name, expiresAt }, 201);
 });
 
-people.post("/join", async (c) => {
+/** Signs in the device that sends a code: as someone new, or as the person whose lost access it replaces. */
+people.post("/join", limitSignIns, async (c) => {
   const code = normalizeCode(text(await readBody(c.req), "code", 40));
-  const readToken = newToken();
-  const writeToken = newToken();
-  const [codeHash, readHash, writeHash] = await Promise.all([hash(code), hash(readToken), hash(writeToken)]);
+  const made = await newTokens();
+  const { readHash, writeHash } = made;
+  const codeHash = await hash(code);
   const now = seconds();
+  const db = c.env.DB;
   // One transaction, so a code can't be used twice or spent without issuing tokens.
   const valid = "code_hash = ?1 AND used_at IS NULL AND expires_at > ?2";
-  const results = await c.env.DB.batch([
-    c.env.DB.prepare(`UPDATE people SET read_hash = ?3, write_hash = ?4 WHERE id = (SELECT person_id FROM invites WHERE ${valid})`)
-      .bind(codeHash, now, readHash, writeHash),
+  const replaced = `(SELECT person_id FROM invites WHERE ${valid})`;
+  const results = await db.batch([
+    // Whoever has the lost tokens loses access, on every device. The old columns are cleared too, or undoing this release would bring them back.
+    db.prepare(`DELETE FROM tokens WHERE person_id = ${replaced}`).bind(codeHash, now),
+    db.prepare(`UPDATE people SET read_hash = NULL, write_hash = NULL WHERE id = ${replaced}`).bind(codeHash, now),
+    saveTokens(db, made, now, "SELECT person_id AS id FROM invites WHERE code_hash = ?4 AND used_at IS NULL AND expires_at > ?3 AND person_id IS NOT NULL", codeHash),
     // New people start in the forest they were invited to, with their leaves private.
-    c.env.DB.prepare(`INSERT INTO people (name, read_hash, write_hash, created_at)
+    db.prepare(`INSERT INTO people (name, read_hash, write_hash, created_at)
       SELECT name, ?3, ?4, ?2 FROM invites WHERE ${valid} AND person_id IS NULL`).bind(codeHash, now, readHash, writeHash),
-    c.env.DB.prepare(`INSERT INTO members (person_id, forest_id, sharing, invited_by, since)
+    db.prepare(`INSERT INTO members (person_id, forest_id, sharing, invited_by, since)
       SELECT people.id, invites.forest_id, 'growth', invited_by, ?2 FROM invites JOIN people ON write_hash = ?3
       WHERE ${valid} AND person_id IS NULL AND invites.forest_id IS NOT NULL`).bind(codeHash, now, writeHash),
-    c.env.DB.prepare(`UPDATE invites SET used_at = ?2 WHERE ${valid}`).bind(codeHash, now),
+    saveTokens(db, made, now, "SELECT id FROM people WHERE write_hash = ?2"),
+    db.prepare(`UPDATE invites SET used_at = ?2 WHERE ${valid}`).bind(codeHash, now),
   ]);
-  if (results[3]!.meta.changes !== 1) fail(400, "That code is wrong, expired or already used");
-  return c.json({ readToken, writeToken }, 201);
+  if (results.at(-1)!.meta.changes !== 1) fail(400, "That code is wrong, expired or already used");
+  return c.json(made.tokens, 201);
+});
+
+/** Signs out this device and anything using its tokens, such as a watch. The owner's secrets can't be removed here, so nothing happens to those. */
+people.delete("/session", signedIn, canWrite, async (c) => {
+  const { device } = c.var.person;
+  await c.env.DB.batch([
+    c.env.DB.prepare("DELETE FROM tokens WHERE device = ?").bind(device),
+    c.env.DB.prepare("UPDATE people SET read_hash = NULL, write_hash = NULL WHERE write_hash = ?").bind(device),
+  ]);
+  return c.body(null, 204);
 });
