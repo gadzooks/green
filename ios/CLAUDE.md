@@ -7,6 +7,10 @@ The root `CLAUDE.md` still applies. This file holds only what matters for the iP
 - One value out of range makes the server refuse the whole request, so `GrowKit` skips those. Keep its limits the same as `validate.ts`.
 - iOS never says whether reading was refused. It looks like there is no data.
 - The widget (`ios/Widget`) reads the app's token from a shared Keychain group, so there is nothing to set up. It only calls `/v1/tree` and the pictures, and keeps the last tree for when it is offline. The app asks iOS to refresh it after a sync and when it closes.
+- `Notifier` sends local notifications, so there is no push server and the server knows nothing about them. The page chooses what is wanted and what reminders say (`Reminders.tsx`, `reminderLines`), and `NoticePlan` in `GrowKit` decides when.
+  - "Your tree grew" compares `/v1/tree` with the growth the page last showed (`seen`). It asks the server only when a sync in the background has a new workout, to save database reads.
+  - Only 4 reminders are ever planned. Opening the app or working out plans 4 more, so they go quiet by themselves for someone who has stopped looking.
+  - The page shows these choices only after the app answers `notices`, so older builds show nothing.
 - `ios/test.sh` runs the whole path in a new simulator against a throwaway local server. CI only builds the app.
 
 ## Lessons learnt
@@ -16,4 +20,5 @@ The rules for adding one are in the root file.
 - XcodeGen gives each target its own defaults, which override project-wide settings. `TARGETED_DEVICE_FAMILY` must be set on the target, or the build claims iPad support. Check the built `Info.plist`, not `project.yml`.
 - `pnpm release:ios` needs Xcode signed in under Settings, Accounts. "No Accounts" means the owner must sign in at the Mac. An archive can succeed without it, so run `--check` first.
 - A simulator must be running before `simctl uninstall`, and deleting the app leaves its Keychain items. Use a new simulator for a clean start.
+- The page keeps running for a moment after the app closes, so what it reports then may be something nobody saw. Check `applicationState` before believing it.
 - iOS hides a widget's text from UI tests while the Home Screen is being edited. Tap Done first.

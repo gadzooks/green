@@ -1,6 +1,6 @@
 # To do
 
-Updated 2026-12-31. Milestones are in `CLAUDE.md`. This is what's waiting, in suggested order.
+Updated 2027-01-01. Milestones are in `CLAUDE.md`. This is what's waiting, in suggested order.
 
 ## Next: get the app to family through TestFlight
 
@@ -18,6 +18,7 @@ Steps and details are in `docs/iphone.md`. In order:
 - [ ] The new habitats, animals and seeds, after the next `pnpm release`: they draw quickly, and the clearing doesn't feel crowded.
 - [ ] Log a first workout and weigh-in on the live site.
 - [ ] Health sync, also in the background.
+- [ ] Reminders, and "Your tree grew" after a workout syncs with the app closed. Tested only in the simulator. It needs a build made after 2027-01-01.
 - [ ] The native widget in both sizes, including offline and after a Health sync. It needs a build made after 2026-12-30 21:40.
 - [ ] An invitation link: "I already have the FitGrove app" opens the app and joins. Tested only in the simulator.
 - [ ] Admin mode, from a new person to a planted tree.
@@ -59,7 +60,8 @@ The check runs on GitHub every morning and opens an issue before the database ne
 - [ ] Stop a synced workout from coming back after it is deleted in FitGrove.
 - [ ] Let someone undo a planting made by mistake.
 - [ ] Add database checks to the older tables (dates, sources). They need rebuilding, so take a backup first.
-- [ ] iPhone app: reminders, and a native Apple Health screen. Both also help against Apple's rule on repackaged websites (guideline 4.2) if the app ever goes public.
+- [x] iPhone app: reminders, and news when a synced workout grows the tree (2027-01-01). Needs a new build.
+- [ ] iPhone app: a native Apple Health screen. Like the reminders, it helps against Apple's rule on repackaged websites (guideline 4.2) if the app ever goes public.
 - [ ] A later release: drop `people.forest_id` and `people.sharing`, which nothing reads since the `members` table.
 - [ ] Tell someone they were cheered while the app is closed. This needs push notifications.
 - [ ] Android app with Health Connect, after the iPhone app works on a real phone.

@@ -9,6 +9,7 @@ import { centered, ForestScreen } from "./ForestScreen.tsx";
 import type { Burst } from "./effects.ts";
 import { FriendScreen } from "./FriendScreen.tsx";
 import { HealthPage } from "./HealthPage.tsx";
+import { reminderLines } from "./hints.ts";
 import type { Logged } from "./LogButtons.tsx";
 import { calm } from "./Living.tsx";
 import { Landing } from "./Landing.tsx";
@@ -16,6 +17,7 @@ import { LookScreen } from "./LookScreen.tsx";
 import type { Place } from "./Menu.tsx";
 import { healthSource, tellApp, useHealthStatus } from "./native.ts";
 import { People } from "./People.tsx";
+import { RemindersPage } from "./Reminders.tsx";
 import { RecentDays } from "./RecentDays.tsx";
 import { createSandbox, type Sandbox } from "./sandbox.ts";
 import { slideTo, type Step } from "./slide.ts";
@@ -259,6 +261,13 @@ export function Grow({ token, sandbox, onLeave, onAdmin }: {
   useEffect(() => {
     if (ready && !sandbox) tellApp({ type: "connect", token });
   }, [ready, token, sandbox]);
+  // After connecting, which starts over when someone else signs in. The app then only tells them about growth they haven't seen.
+  const moved = progress?.movedToday ?? false;
+  useEffect(() => {
+    if (!ready || sandbox || !snapshot) return;
+    const { tree } = snapshot;
+    tellApp({ type: "seen", growth: String(tree.growth), moved: moved ? "yes" : "no", lines: reminderLines(tree).join("\n") });
+  }, [ready, sandbox, snapshot, moved]);
   const health = useHealthStatus();
   useEffect(() => {
     if (health?.state === "ok") refresh();
@@ -373,6 +382,7 @@ export function Grow({ token, sandbox, onLeave, onAdmin }: {
   if (screen === "days" && editable) return <RecentDays api={api} settings={editable} onChanged={refresh} onBack={back} />;
   if (screen === "widget") return <Page title="Widget and watch" onBack={back}><ReadToken /></Page>;
   if (screen === "health") return <Page title={healthSource() ?? "Health"} onBack={back}><HealthPage /></Page>;
+  if (screen === "reminders") return <Page title="Reminders" onBack={back}><RemindersPage /></Page>;
   if (screen === "people") return <Page title="People" onBack={back}><People api={api} /></Page>;
   if (screen === "about") return <Landing onBack={back} />;
   if (screen === "device") return (

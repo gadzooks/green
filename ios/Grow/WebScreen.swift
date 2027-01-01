@@ -34,7 +34,10 @@ struct WebScreen: UIViewRepresentable {
 
     func start(_ view: WKWebView) {
       self.view = view
-      HealthSync.shared.onStatus = { [weak self] in self?.showStatus() }
+      HealthSync.shared.onStatus = { [weak self] in
+        if let status = HealthSync.shared.status { self?.tell("health", status) }
+      }
+      Notifier.shared.onChange = { [weak self] in self?.tell("notices", $0) }
       load()
     }
 
@@ -47,9 +50,9 @@ struct WebScreen: UIViewRepresentable {
 
     private func load() { view?.load(URLRequest(url: invitation ?? Server.url)) }
 
-    private func showStatus() {
-      guard let status = HealthSync.shared.status, let json = try? JSONEncoder().encode(status) else { return }
-      view?.evaluateJavaScript("dispatchEvent(new CustomEvent('grow:health', { detail: \(String(decoding: json, as: UTF8.self)) }))")
+    private func tell(_ event: String, _ detail: some Encodable) {
+      guard let json = try? JSONEncoder().encode(detail) else { return }
+      view?.evaluateJavaScript("dispatchEvent(new CustomEvent('grow:\(event)', { detail: \(String(decoding: json, as: UTF8.self)) }))")
     }
 
     func userContentController(_: WKUserContentController, didReceive message: WKScriptMessage) {
@@ -59,8 +62,14 @@ struct WebScreen: UIViewRepresentable {
       else { return }
       switch body["type"] {
       case "connect": if let token = body["token"] { HealthSync.shared.connect(token) }
-      case "disconnect": HealthSync.shared.disconnect()
+      case "disconnect":
+        HealthSync.shared.disconnect()
+        Notifier.shared.forget()
       case "sync": HealthSync.shared.sync()
+      case "notices": Notifier.shared.report()
+      case "notify": Notifier.shared.choose(body)
+      case "seen": Notifier.shared.saw(body)
+      case "phoneSettings": if let url = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(url) }
       default: break
       }
     }

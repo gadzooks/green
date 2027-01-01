@@ -1024,6 +1024,87 @@ describe("Apple Health", () => {
   });
 });
 
+describe("notifications", () => {
+  /** An iPhone app that answers like the real one. */
+  const phone = (allowed: "yes" | "no" = "yes") => {
+    const told: any[] = [];
+    let now = { grew: false, days: [] as number[], time: "17:30", allowed: "unasked" };
+    const answer = () => act(() => void dispatchEvent(new CustomEvent("grow:notices", { detail: now })));
+    vi.stubGlobal("webkit", { messageHandlers: { grow: { postMessage: (message: any) => {
+      told.push(message);
+      if (message.type === "notify") now = { grew: message.grew === "yes", days: message.days ? message.days.split(",").map(Number) : [], time: message.time, allowed };
+      if (message.type === "notify" || message.type === "notices") setTimeout(answer);
+    } } } });
+    return { told, of: (type: string) => told.filter((one) => one.type === type) };
+  };
+
+  it("start off, and are chosen on a page of their own", async () => {
+    const { of } = phone();
+    saveTokens("w");
+    serve();
+    render(<App />);
+    await pressHidden(/^Reminders/);
+    expect((await screen.findByRole("checkbox", { name: "Tell me when my tree grows" }) as HTMLInputElement).checked).toBe(false);
+    expect(screen.queryByLabelText("Time")).toBeNull();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Tell me when my tree grows" }));
+    await waitFor(() => expect(of("notify").at(-1)).toEqual({ type: "notify", grew: "yes", days: "", time: "17:30" }));
+    await waitFor(() => expect((screen.getByRole("checkbox", { name: "Tell me when my tree grows" }) as HTMLInputElement).checked).toBe(true));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Tuesday" }));
+    fireEvent.change(await screen.findByLabelText("Time"), { target: { value: "07:15" } });
+    await waitFor(() => expect(of("notify").at(-1)).toEqual({ type: "notify", grew: "yes", days: "2", time: "07:15" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Tuesday" }));
+    await waitFor(() => expect(of("notify").at(-1).days).toBe(""));
+    expect(screen.queryByRole("button", { name: "Open phone settings" })).toBeNull();
+  });
+
+  it("lead to the phone's settings when it refuses", async () => {
+    const { told } = phone("no");
+    saveTokens("w");
+    serve();
+    render(<App />);
+    await pressHidden(/^Reminders/);
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Tell me when my tree grows" }));
+    await press("Open phone settings");
+    expect(told).toContainEqual({ type: "phoneSettings" });
+  });
+
+  it("tell the phone which tree was seen, only after connecting", async () => {
+    const { told, of } = phone();
+    saveTokens("w");
+    serve();
+    render(<App />);
+    await waitFor(() => expect(of("seen").length).toBeGreaterThan(0));
+    expect(of("seen").at(-1)).toMatchObject({ growth: "4", moved: expect.stringMatching(/^(yes|no)$/) });
+    expect(of("seen").at(-1).lines.split("\n")).toHaveLength(4);
+    const types = told.map((one) => one.type);
+    expect(types.indexOf("connect")).toBeLessThan(types.indexOf("seen"));
+  });
+
+  it("are offered to a newcomer, and asked about before Health", async () => {
+    const { told, of } = phone();
+    saveTokens("w");
+    let settings: object | null = null;
+    const { sandbox } = serve({ "GET /settings": () => ({ settings }), "PUT /settings": (body) => ({ settings: (settings = body) }) });
+    render(<App />);
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Monday" }));
+    await press("Plant it");
+    await waitFor(() => expect(of("connect")).toHaveLength(1));
+    expect(of("notify")).toEqual([{ type: "notify", grew: "no", days: "1", time: "17:30" }]);
+    const types = told.map((one) => one.type);
+    expect(types.indexOf("notify")).toBeLessThan(types.indexOf("connect"));
+    expect(sandbox).toBeTruthy();
+  });
+
+  it("stay out of admin mode and the demo, even on a phone that has them", async () => {
+    const { told } = phone();
+    act(() => void dispatchEvent(new CustomEvent("grow:notices", { detail: { grew: true, days: [1], time: "08:00", allowed: "yes" } })));
+    setTesting(true);
+    await open();
+    expect(screen.queryByRole("button", { name: /^Reminders/, hidden: true })).toBeNull();
+    expect(told).toEqual([]);
+  });
+});
+
 describe("one finger", () => {
   const at = (x: number, y: number) => ({ touches: [{ clientX: x, clientY: y }] });
   const swipe = (x: number, y: number, from = 200) => {

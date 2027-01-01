@@ -18,6 +18,8 @@ Web app, iPhone widget, Scriptable widget, watch face <-- GET /v1/tree -+
 
 The iPhone app shows the live web app, so it reads the same data. The web app also reads routes that need the write token, such as `/v1/progress` and `/v1/forest`.
 
+The iPhone app also reads `/v1/tree` after a background sync with a new workout, to say that the tree grew. Notifications are sent by the phone itself (Apple's UserNotifications). That is free and keeps the choices off the server, but only the phone can start one, so news of a cheer would still need push messages.
+
 ## Cloudflare
 
 The setup is in `apps/api/wrangler.jsonc`.
@@ -39,7 +41,7 @@ The setup is in `apps/api/wrangler.jsonc`.
 | `packages/engine` | TypeScript. Game rules as pure functions |
 | `packages/art` | JavaScript with types. Draws trees on a canvas, and exports pictures |
 | Web app | React and Vite, with a service worker for offline use |
-| iPhone app | Swift. The live web app in a web view, plus Apple Health sync |
+| iPhone app | Swift. The live web app in a web view, plus Apple Health sync and local notifications |
 | iPhone widget | Swift, part of the app. People without the app can use a Scriptable script |
 | Watch face | Monkey C, Connect IQ, for the Forerunner 970 |
 | Android app | Planned: Kotlin with Health Connect |

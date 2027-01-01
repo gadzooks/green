@@ -166,6 +166,8 @@ export interface Progress {
   resting: boolean;
   /** Today's workout ended a rest. */
   welcomeBack: boolean;
+  /** Today already has a workout that counts, so a reminder would be pointless. */
+  movedToday: boolean;
   /** Today's small visitor, for some water or steps. Only its owner sees it. */
   guest: Guest | null;
 }
@@ -195,6 +197,7 @@ export function computeProgress(settingsVersions: readonly SettingsVersion[], lo
   return {
     resting: latest !== undefined && daysBetween(latest.date, today.date) >= CONFIG.restDays,
     welcomeBack: latest?.date === today.date && previous !== undefined && daysBetween(previous.date, latest.date) >= CONFIG.restDays,
+    movedToday: today.workout,
     guest: guestOn(today.date, logs.dailies ?? [], targetOf(settings)),
     weeks: weeks.slice(-CONFIG.vineWeeks),
     activeWeeks: weeks.filter((w) => w.workouts > 0).length,

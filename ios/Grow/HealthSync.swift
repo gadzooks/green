@@ -40,6 +40,8 @@ final class HealthSync {
     }
     Task {
       do {
+        // Two questions at once would hide one behind the other.
+        await Notifier.shared.asking?.value
         #if DEBUG
         try await SampleHealth.addIfAsked(to: store)
         #endif
@@ -110,6 +112,7 @@ final class HealthSync {
         // The person may have changed while this was being sent.
         if token == self.token { sent = payload }
       }
+      if token == self.token { await Notifier.shared.synced(payload, token) }
       status = Status(state: "ok", at: Date.now.timeIntervalSince1970 * 1000, found: .init(
         workouts: payload.workouts.count, steps: payload.steps.count, water: payload.water.count,
         calories: payload.calories.count, weights: payload.weights.count))

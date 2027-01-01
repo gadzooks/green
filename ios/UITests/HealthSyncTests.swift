@@ -102,6 +102,52 @@ final class HealthSyncTests: XCTestCase {
     XCTAssertTrue(found)
   }
 
+  /// A workout arrives while the app is closed, and the phone says that the tree grew.
+  func testAWorkoutWhileClosedSaysTheTreeGrew() throws {
+    continueAfterFailure = false
+    let token = try XCTUnwrap(ProcessInfo.processInfo.environment["GROW_FRIEND"])
+    let app = XCUIApplication()
+    app.launchArguments = ["-server", "http://localhost:8798", "-sampleHealth", "later"]
+    app.launch()
+    let field = app.secureTextFields.firstMatch
+    XCTAssertTrue(field.waitForExistence(timeout: 30))
+    field.tap()
+    field.typeText(token)
+    app.buttons["Connect"].tap()
+    for wait in [30.0, 5.0] {
+      let turnOn = app.staticTexts["Turn On All"].firstMatch
+      guard turnOn.waitForExistence(timeout: wait) else { continue }
+      turnOn.tap()
+      app.buttons["Allow"].firstMatch.tap()
+    }
+
+    let settings = app.descendants(matching: .any)["Settings"].firstMatch
+    XCTAssertTrue(settings.waitForExistence(timeout: 15))
+    settings.tap()
+    let reminders = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Reminders'")).firstMatch
+    XCTAssertTrue(reminders.waitForExistence(timeout: 5))
+    sleep(1)
+    reminders.tap()
+    let grows = app.descendants(matching: .any)["Tell me when my tree grows"].firstMatch
+    XCTAssertTrue(grows.waitForExistence(timeout: 10))
+    grows.tap()
+    let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+    let allow = home.buttons["Allow"].firstMatch
+    XCTAssertTrue(allow.waitForExistence(timeout: 10))
+    allow.tap()
+    sleep(1)
+
+    XCUIDevice.shared.press(.home)
+    let news = home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Your tree grew'")).firstMatch
+    let told = news.waitForExistence(timeout: 30)
+    let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    shot.name = "notification"
+    shot.lifetime = .keepAlways
+    add(shot)
+    if !told { print(home.debugDescription) }
+    XCTAssertTrue(told)
+  }
+
   /// Needs a new install, like the others, so `ios/test.sh` gives each test its own simulator.
   func testAnInvitationJoins() throws {
     let code = try XCTUnwrap(ProcessInfo.processInfo.environment["GROW_CODE"])

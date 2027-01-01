@@ -1,6 +1,8 @@
 import { DEFAULT_SETTINGS, LEAF_GOALS, LOW_CALORIE_WARNING, type LeafGoal, type Season, type Settings, type TreeKind } from "@grow/engine";
 import { useState, type FormEvent } from "react";
 import type { Client } from "./api.ts";
+import { saveNotices, useNotices } from "./native.ts";
+import { NO_NOTICES, NoticeChoices } from "./Reminders.tsx";
 import { TreePicker } from "./TreePicker.tsx";
 import { fromKg, fromMl, toKg, toMl, waterUnit } from "./units.ts";
 
@@ -45,6 +47,9 @@ function SettingsForm({ api, settings, onSaved }: Pick<Props, "api" | "settings"
   });
   const [goals, setGoals] = useState<readonly LeafGoal[]>(settings?.leafGoals ?? []);
   const [look, setLook] = useState<{ tree: TreeKind; season: Season }>(settings ?? DEFAULT_SETTINGS);
+  /** Only the phone app can do these. Later they have a page of their own. */
+  const canNotify = useNotices() !== null && !settings;
+  const [notices, setNotices] = useState(NO_NOTICES);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -80,8 +85,11 @@ function SettingsForm({ api, settings, onSaved }: Pick<Props, "api" | "settings"
       timezone: form.timezone,
     });
     setBusy(false);
-    if (result.kind === "ok") onSaved();
-    else setError(`Not saved. ${result.kind === "failed" ? result.message : "Your token no longer works"}.`);
+    if (result.kind === "ok") {
+      // First, so the phone asks about these before it asks about Health.
+      if (canNotify && (notices.grew || notices.days.length > 0)) saveNotices(notices);
+      onSaved();
+    } else setError(`Not saved. ${result.kind === "failed" ? result.message : "Your token no longer works"}.`);
   };
 
   const zones = Intl.supportedValuesOf("timeZone");
@@ -112,6 +120,7 @@ function SettingsForm({ api, settings, onSaved }: Pick<Props, "api" | "settings"
       )}
       {(goals.includes("water") || goals.includes("steps")) && <p className="note">Five good days in a week bring out every leaf and flower. Missed days take nothing away.</p>}
       {goals.includes("weight") && <p className="note">Leaves fill out as your 7-day average moves toward your goal weight. Losing more than about 1% a week earns nothing extra.</p>}
+      {canNotify && <NoticeChoices value={notices} onChange={setNotices} />}
       <label>Units
         <select value={form.units} onChange={(e) => changeUnits(e.target.value as Settings["units"])}>
           <option value="lb">Pounds and ounces</option>

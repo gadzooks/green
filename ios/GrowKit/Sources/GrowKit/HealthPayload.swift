@@ -29,6 +29,12 @@ public struct HealthPayload: Encodable, Equatable, Sendable {
     workouts.append(Workout(start: start.formatted(.iso8601), minutes: minutes, type: type))
   }
 
+  public var workoutStarts: Set<String> { Set(workouts.map(\.start)) }
+
+  public func hasWorkout(on day: String, in window: SyncWindow) -> Bool {
+    workouts.contains { (try? Date($0.start, strategy: .iso8601)).map(window.day) == day }
+  }
+
   public mutating func addCalories(date: String, kcal: Double) {
     guard kcal >= 1, kcal <= 20_000 else { return }
     calories.append(Calories(date: date, kcal: kcal.rounded()))

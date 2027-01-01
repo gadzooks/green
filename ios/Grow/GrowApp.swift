@@ -19,9 +19,17 @@ struct GrowApp: App {
         .preferredColorScheme(.dark)
     }
     .onChange(of: phase) {
-      if phase == .active { HealthSync.shared.sync() }
+      if phase == .active {
+        HealthSync.shared.sync()
+        Notifier.shared.opened()
+      }
       // Shows anything logged by hand while the app was open.
-      if phase == .background { WidgetCenter.shared.reloadAllTimelines() }
+      if phase == .background {
+        WidgetCenter.shared.reloadAllTimelines()
+        #if DEBUG
+        SampleHealth.addLaterIfAsked()
+        #endif
+      }
     }
   }
 }

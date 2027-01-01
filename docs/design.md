@@ -133,13 +133,21 @@ A streak turns one missed day into a loss, so there are none. **(Owner)** Instea
 - With "reduce motion" on, the scene stands still and the tree changes at once.
 - Pictures have text descriptions, and lanterns are real buttons with names.
 
+## Notifications
+
+Proposed by Claude and approved by the owner on 2027-01-01. Everything is off until someone turns it on, in setup or under Settings, Reminders.
+
+- **"Your tree grew"** arrives when a workout syncs while the app is closed. It doesn't say what changed, so opening the app is still the surprise.
+- **Reminders come when someone said they like to move,** with one of the tree's own hints. None comes on a day that already has a workout.
+- **They give up politely.** After four without opening the app or working out, they stop. Nothing is ever said about it.
+
 ## Cheering each other on
 
 - One tap on a friend sends hearts to their tree. They see "Maya cheered for you" the next time they open the app. **(Owner asked for it)**
 - **No text, so nothing to moderate or agonize over,** and it takes a second.
 - **Not tied to a workout.** Cheering for a workout would also show who hadn't done one, and would leave out the people who need it most.
 - **No counts, rankings or reminders to cheer.** Only the person cheered sees it, so nobody can compare.
-- There is no notification yet. That would need push messages from the server.
+- There is no notification for cheers yet. That would need push messages from the server.
 
 ## Data
 

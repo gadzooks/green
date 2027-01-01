@@ -28,7 +28,7 @@ describe("the required fixture", () => {
       v: 1, tree: "sequoia", season: "home", stage: 1, cond: "thriving", growth: 3, health: 80, next: 6, asOf: at("2026-06-15T12:00Z") / 1000,
     });
     expect(computeProgress(versions, fixture, at("2026-06-15T12:00Z"))).toEqual({
-      week: { done: 0, target: 3 }, weight: { startKg: 100, trendKg: 98, goalKg: 90 }, daily: [], resting: false, welcomeBack: false, guest: null, activeWeeks: 2, month: 3,
+      week: { done: 0, target: 3 }, weight: { startKg: 100, trendKg: 98, goalKg: 90 }, daily: [], resting: false, welcomeBack: false, movedToday: false, guest: null, activeWeeks: 2, month: 3,
       weeks: [{ start: june(1), workouts: 2, met: false }, { start: june(8), workouts: 1, met: false }, { start: june(15), workouts: 0, met: false }],
     });
   });
@@ -268,7 +268,7 @@ describe("coming back after a rest", () => {
   it("rests after a week without workouts, and welcomes the next one", () => {
     expect(progress([1], 7)).toMatchObject({ resting: false, welcomeBack: false });
     expect(progress([1], 8)).toMatchObject({ resting: true, welcomeBack: false });
-    expect(progress([1, 8], 8)).toMatchObject({ resting: false, welcomeBack: true });
+    expect(progress([1, 8], 8)).toMatchObject({ resting: false, welcomeBack: true, movedToday: true });
     expect(progress([1, 8], 9)).toMatchObject({ resting: false, welcomeBack: false });
   });
   it("has nothing to welcome before the first workout or after a normal gap", () => {

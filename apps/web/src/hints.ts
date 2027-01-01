@@ -49,6 +49,17 @@ const TREE_HINTS = [
   "It has seen every one of your workouts.",
 ];
 
+/** What reminders may say, a different one each day. The first teases the next reward, so the app drops it once the tree has grown. */
+export function reminderLines({ tree, growth, stage }: Pick<TreeState, "tree" | "growth" | "stage">): string[] {
+  const reward = nextReward(growth, tree);
+  return [
+    reward ? REWARD_HINTS[reward] : "Your tree has a good view today.",
+    TREE_HINTS[stage] ?? TREE_HINTS.at(-1)!,
+    "Your tree would love some company.",
+    "Even a walk puts a new flower in your meadow.",
+  ];
+}
+
 /** What the tree tells someone who taps it. Each tap moves on to the next thing. */
 export function hintFor({ tree, growth, stage }: Pick<TreeState, "tree" | "growth" | "stage">, tap: number, lanterns: boolean): string {
   const reward = nextReward(growth, tree);

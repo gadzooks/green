@@ -14,6 +14,7 @@
 		2DA558A41800E4F5D64F970D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F1A4B50DF7D2DDF58B78DD49 /* Assets.xcassets */; };
 		2FFE0C16A05CC6FC4F451345 /* HealthSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = 993A5FC5E5E979A5503C738F /* HealthSync.swift */; };
 		42278F2F140EEDA743F912A7 /* HealthSyncTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15E49797EDCE56B3C5A6744B /* HealthSyncTests.swift */; };
+		4EA07BDE340DE09322245186 /* Notifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F73DAE933BD11C55C51EB08 /* Notifier.swift */; };
 		6508990C49E58562040F8427 /* TreeSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = B60E233B3D9D3543F23C0D47 /* TreeSource.swift */; };
 		659AB6228158F64A4CF4200B /* WebScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8CF527C1EA60266598EF0A1 /* WebScreen.swift */; };
 		7C166AECC86F863DAE1A05C7 /* GrowKit in Frameworks */ = {isa = PBXBuildFile; productRef = BFA8E99314449D7DE83557EA /* GrowKit */; };
@@ -65,6 +66,7 @@
 		6B738A31A6EF3461781942D2 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
 		76B10EEEA076790089D4F3D0 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		7ADFF6BD136263277AC9BE7F /* Grow.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Grow.entitlements; sourceTree = "<group>"; };
+		8F73DAE933BD11C55C51EB08 /* Notifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Notifier.swift; sourceTree = "<group>"; };
 		993A5FC5E5E979A5503C738F /* HealthSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthSync.swift; sourceTree = "<group>"; };
 		9B3F5701A545E569A2C61A46 /* Widget.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = Widget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		A8CF527C1EA60266598EF0A1 /* WebScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebScreen.swift; sourceTree = "<group>"; };
@@ -158,6 +160,7 @@
 				11D4E228757FF65A931406D0 /* HealthReader.swift */,
 				993A5FC5E5E979A5503C738F /* HealthSync.swift */,
 				76B10EEEA076790089D4F3D0 /* Info.plist */,
+				8F73DAE933BD11C55C51EB08 /* Notifier.swift */,
 				F901F73AD2C9BB759D2D8D8E /* SampleHealth.swift */,
 				A8CF527C1EA60266598EF0A1 /* WebScreen.swift */,
 			);
@@ -320,6 +323,7 @@
 				97AE0501D87ED4A913E9B438 /* GrowApp.swift in Sources */,
 				EAF4CDF808F4FA989758AE89 /* HealthReader.swift in Sources */,
 				2FFE0C16A05CC6FC4F451345 /* HealthSync.swift in Sources */,
+				4EA07BDE340DE09322245186 /* Notifier.swift in Sources */,
 				A14D753DA4F41560E420A7F6 /* SampleHealth.swift in Sources */,
 				659AB6228158F64A4CF4200B /* WebScreen.swift in Sources */,
 			);

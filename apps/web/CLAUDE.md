@@ -12,6 +12,8 @@ The forest is the first screen, and shows only your own tree until you are in a 
 
 **Showing progress:** the app keeps the last tree each person saw on their device. When several workouts arrive at once, or any since another day, it replays them one at a time from that tree to the real one (`comeback.ts`), at most 6 steps, then sums them up with a way to watch again. One workout logged live makes the tree swell and settle, because its real growth is too small to see on a big tree. Every workout also adds a flower that never goes away, and the newest one glows. The summary never mentions days missed.
 
+**Reminders** (`Reminders.tsx`) are chosen on the page but kept and sent by the iPhone app, so browsers and older builds never see them. First-run setup offers them too, all off. The wording must invite, never mention a missed day, and never name a reward.
+
 **Admin mode** (Settings, owner only) runs the whole app on made-up data, to see every gift, animal, kind of tree, season, hour and forest size. "All five trees side by side" grows every kind at once. `sandbox.ts` answers like the API and scores with the real engine, in memory. It must never contact the server, the phone app or saved storage. When you add an API call, add it there too; the types enforce it.
 
 **The demo** (`Demo.tsx`, owner, 2026-12-31) is the same thing for anyone, at `/demo`, without an account. It must never contact the server or show anything from a real account. Its panel starts closed, with **Watch it grow** and **Exit demo** always in reach. Watch it grow ends with every kind of tree fully grown. Exit leads to the landing page, or to their own tree for someone signed in, as in the iPhone app.

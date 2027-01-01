@@ -4,7 +4,7 @@ import { age } from "../src/age.ts";
 import { appInviteLink, client, codeFromHash, inviteLink, readCredential, type Result } from "../src/api.ts";
 import { MOST_STEPS, sinceSummary, stepsBetween } from "../src/comeback.ts";
 import { workoutStart } from "../src/LogButtons.tsx";
-import { hintFor, REWARD_HINTS } from "../src/hints.ts";
+import { hintFor, reminderLines, REWARD_HINTS } from "../src/hints.ts";
 import { GIFT_NAMES } from "../src/gifts.ts";
 import { ANIMAL_NAMES } from "../src/wildlife.ts";
 import { hang, memoriesOf } from "../src/memories.ts";
@@ -244,6 +244,17 @@ describe("memories", () => {
     const spots = [{ x: 0.5, y: 0.5 }, { x: 0.52, y: 0.5 }, { x: 0.01, y: 0.5 }, { x: 0.3, y: 0.4 }, { x: 0.7, y: 0.4 }];
     expect(hang(spots, 2, 390, 470)).toEqual([spots[0], spots[3]]);
     expect(hang(spots, 9, 390, 470)).toEqual([spots[0], spots[3], spots[4]]);
+  });
+});
+
+describe("reminders", () => {
+  it("always have something to say, each on one line, starting with the same tease as the tree", () => {
+    for (const growth of [0, 1, 13, 79, 80]) {
+      const lines = reminderLines({ tree: "oak", growth, stage: growth === 80 ? 6 : 0 });
+      expect(new Set(lines).size).toBe(4);
+      expect(lines.join("")).not.toContain("\n");
+    }
+    expect(reminderLines({ tree: "oak", growth: 0, stage: 0 })[0]).toBe(REWARD_HINTS.stones);
   });
 });
 
