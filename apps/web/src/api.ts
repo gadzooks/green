@@ -39,12 +39,27 @@ export interface History {
   weights: { date: string; kg: number }[];
 }
 
-export const joinWithCode = (code: string) =>
-  send<{ readToken: string; writeToken: string }>("POST", "/join", undefined, { code });
+export interface Session {
+  readToken: string;
+  writeToken: string;
+}
+export const joinWithCode = (code: string) => send<Session>("POST", "/join", undefined, { code });
+
+/** Proof from Apple of who someone is, for one attempt. */
+export interface AppleProof {
+  token: string;
+  nonce: string;
+}
+/** An Apple Account the server doesn't know answers `new`, and needs a name to start a tree. */
+export const signInWithApple = (proof: AppleProof, name?: string) => send<Session | { new: true }>("POST", "/apple", undefined, { ...proof, name });
 
 export const client = (token: string) => ({
   tree: () => send<TreeState>("GET", "/tree", token),
-  me: () => send<{ name: string; owner: boolean }>("GET", "/me", token),
+  me: () => send<{ name: string; owner: boolean; apple: boolean }>("GET", "/me", token),
+  /** Lets this person back in with Apple later. */
+  linkApple: (proof: AppleProof) => send<void>("PUT", "/me/apple", token, proof),
+  /** Signs out this device only, with anything else that uses its tokens. */
+  disconnect: () => send<void>("DELETE", "/session", token),
   settings: () => send<{ settings: SettingsVersion | null }>("GET", "/settings", token),
   progress: () => send<{ progress: Progress | null }>("GET", "/progress", token),
   saveSettings: (settings: Settings) => send<{ settings: SettingsVersion }>("PUT", "/settings", token, settings),

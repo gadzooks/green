@@ -1,6 +1,6 @@
 # Plan: open sign-up
 
-**Status:** step 1 is live since 2026-12-31. Step 3 was built early and differently, because the owner decided the same day that people can be in several forests. Step 2 is next. The owner decided on 2026-12-31 to allow open sign-up, and agreed to Apple as the only way to start alone for now, and a cap of about 50 people. The rest is Claude's proposal.
+**Status:** all four steps are built (2027-01-01). Steps 1 and 3 are live. Steps 2 and 4 need the owner's OK for migrations 0011 and 0012, and step 4 also needs a new iPhone build. Nobody has signed in with a real Apple Account yet. The owner decided on 2026-12-31 to allow open sign-up, and agreed to Apple as the only way to start alone for now, and a cap of about 50 people. The rest is Claude's proposal.
 
 ## What people get
 
@@ -81,7 +81,7 @@ At most 10 open codes per person. Past 50 people, only the owner can invite some
 ### 5. Before telling more people
 
 - Rewrite the privacy policy. It says "a small private app for invited people". Add what is kept from Apple, who can see you in a forest, and how to reach the owner. This ships **with** step 4, not after it.
-- Consider the rules on health data. Some places, such as Washington State with its My Health My Data Act, regulate it even for small apps. The owner should check this before sharing the link beyond people they know.
+- Consider the rules on health data. What Claude found, and what the owner must decide, is in `docs/health-data-laws.md`.
 - Reset both owner tokens, which is already in `TODO.md`.
 - Before an App Store release, also tell Apple when someone deletes their account (token revocation). It needs a signing key from the owner. Until then the app deletes all our data and explains how to remove FitGrove in the iPhone's Apple Account settings.
 
@@ -93,7 +93,7 @@ The tree is recomputed from all of someone's logs each time. As a rough guess, a
 
 If more people come, keep a copy of the computed tree and clear it when a log changes or the day ends. The logs would still be the truth.
 
-**Not confirmed:** whether Cloudflare's rate limiting works on the free plan. If it doesn't, count attempts in the database.
+**Rate limiting:** built with Cloudflare's rate limiter. Its docs name no paid plan. The first deploy to staging shows whether the free plan takes it.
 
 ## Live data
 

@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore } from "react";
+import type { AppleProof } from "./api.ts";
 import { isTesting } from "./storage.ts";
 
 /** What the phone app says about its health sync. The iPhone app is in ios/. An Android one is planned. */
@@ -30,11 +31,17 @@ type Message =
   | { type: "notify"; grew: "yes" | "no"; days: string; time: string }
   /** The tree the person has now seen, and what it might say in the next reminders, one on each line. */
   | { type: "seen"; growth: string; moved: "yes" | "no"; lines: string }
-  | { type: "phoneSettings" };
+  | { type: "phoneSettings" }
+  /** Asks for a `grow:apple` event. Only for an app that can do `apple`. */
+  | { type: "apple"; nonce: string }
+  /** Opens the phone's own screen about its health data. Only for an app that can do `health`. */
+  | { type: "health"; units: "lb" | "kg" };
 interface Bridge {
   webkit?: { messageHandlers?: { grow?: { postMessage(message: Message): void } } };
   /** Android web views only pass text. */
   growAndroid?: { postMessage(message: string): void };
+  /** Set by the phone app before the page loads. Older builds don't have it. */
+  growApp?: { can: string[] };
 }
 
 const bridge = globalThis as Bridge;
@@ -46,6 +53,24 @@ export const healthSource = () => (iPhone() ? "Apple Health" : bridge.growAndroi
 export function tellApp(message: Message) {
   iPhone()?.postMessage(message);
   bridge.growAndroid?.postMessage(JSON.stringify(message));
+}
+
+/** Whether the app around this page is new enough for something. Never in a browser. */
+export const appCan = (what: "apple" | "health") => healthSource() !== null && (bridge.growApp?.can.includes(what) ?? false);
+
+type AppleReply = { state: "ok"; token: string } | { state: "cancelled" } | { state: "failed"; message: string };
+
+/** Shows Apple's own sign-in sheet. Null if it was closed. Apple sees only the hash of the nonce, so its answer is no use without this page. */
+export async function askApple(): Promise<AppleProof | { problem: string } | null> {
+  const nonce = crypto.randomUUID() + crypto.randomUUID();
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(nonce));
+  const hashed = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  const reply = await new Promise<AppleReply>((resolve) => {
+    addEventListener("grow:apple", (event) => resolve((event as CustomEvent<AppleReply>).detail), { once: true });
+    tellApp({ type: "apple", nonce: hashed });
+  });
+  if (reply.state === "ok") return { token: reply.token, nonce };
+  return reply.state === "failed" ? { problem: reply.message } : null;
 }
 
 let status: HealthStatus | null = null;

@@ -48,7 +48,7 @@ export function Landing({ onBack }: { onBack?: () => void }) {
           <div className="ways">{start}</div>
         </div>
       </section>
-      <footer><a href="/privacy">Privacy policy</a></footer>
+      <footer><a href="/privacy">Privacy policy</a> <a href="/health-privacy">Consumer health data privacy policy</a></footer>
     </main>
   );
 }

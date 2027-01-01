@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
-import { appInviteLink, codeFromHash, joinWithCode, readCredential, TESTFLIGHT_URL } from "./api.ts";
-import { healthSource } from "./native.ts";
+import { type AppleProof, appInviteLink, codeFromHash, joinWithCode, readCredential, type Result, type Session, signInWithApple, TESTFLIGHT_URL } from "./api.ts";
+import { AppleButton } from "./Apple.tsx";
+import { appCan, healthSource } from "./native.ts";
 
 /** iOS keeps Safari and Home Screen storage apart, so a code used in Safari would be wasted. */
 const inIosBrowser = () =>
@@ -37,6 +38,16 @@ export function Connect({ problem, onConnect }: Props) {
   /** Whether to join on this page. On an iPhone, joining in the browser would waste the code. */
   const [here, setHere] = useState(() => !inIosBrowser());
   const tried = useRef<string | null>(null);
+  /** Only the iPhone app can sign in with Apple. Everywhere else, the way in is an invitation. */
+  const [withApple] = useState(() => appCan("apple"));
+  const [asked, setAsked] = useState(false);
+  /** Apple knows them but FitGrove doesn't, so they still need a name. */
+  const [proof, setProof] = useState<AppleProof | null>(null);
+
+  const enter = useCallback(({ writeToken, readToken }: Session) => {
+    history.replaceState(null, "", "/");
+    onConnect(writeToken, readToken);
+  }, [onConnect]);
 
   const join = useCallback(async (code: string) => {
     setBusy(true);
@@ -44,9 +55,18 @@ export function Connect({ problem, onConnect }: Props) {
     const result = await joinWithCode(code);
     setBusy(false);
     if (result.kind !== "ok") return setError(result.kind === "failed" ? result.message : "That code didn't work");
-    history.replaceState(null, "", "/");
-    onConnect(result.data.writeToken, result.data.readToken);
-  }, [onConnect]);
+    enter(result.data);
+  }, [enter]);
+
+  const apple = async (given: AppleProof, name?: string) => {
+    setBusy(true);
+    setError(null);
+    const result: Result<Session | { new: true }> = await signInWithApple(given, name);
+    setBusy(false);
+    if (result.kind !== "ok") return setError(result.kind === "failed" ? result.message : "Apple's sign-in didn't work. Try again");
+    if ("new" in result.data) return setProof(given);
+    enter(result.data);
+  };
 
   useEffect(() => {
     if (!invited || !here || tried.current === invited) return;
@@ -92,27 +112,65 @@ export function Connect({ problem, onConnect }: Props) {
   }
   if (invited && busy) return <main className="message" role="status">Planting your tree</main>;
 
+  if (proof) {
+    return (
+      <main className="message">
+        <form onSubmit={(event) => {
+          event.preventDefault();
+          apple(proof, String(new FormData(event.currentTarget).get("name")));
+        }}>
+          <h1>What should we call you?</h1>
+          <p>You're starting a new tree, in a forest of your own. Only people who are invited there will see your name and tree.</p>
+          <label>Your name<input name="name" maxLength={40} autoComplete="given-name" required /></label>
+          <p role="alert">{error}</p>
+          <button disabled={busy}>Start my tree</button>
+          <button type="button" className="quiet" onClick={() => {
+            setProof(null);
+            setError(null);
+          }}>Back</button>
+          <p className="note">Already have a tree here? Go back and connect the way you did before. You can add Apple to it under Privacy and data.</p>
+        </form>
+      </main>
+    );
+  }
+
+  const codeForm = (
+    <form onSubmit={submit}>
+      <label>
+        Invite code
+        <input key={invited} name="credential" defaultValue={invited ?? ""} autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} required />
+      </label>
+      <button disabled={busy}>Join the forest</button>
+    </form>
+  );
   return (
     <main className="message">
-      <form onSubmit={submit}>
-        <h1>Grow a tree with your workouts and meals</h1>
+      <div className="invite">
+        <h1>Grow a tree with every workout</h1>
         {inIosBrowser() && (
           <p><strong>First, add FitGrove to your Home Screen</strong> with Share, then Add to Home Screen. Open it from there and enter your code there.</p>
         )}
-        {/* A name and password field let the browser's password manager save and refill the token. */}
-        <input className="unseen" name="username" autoComplete="username" value="FitGrove" readOnly tabIndex={-1} aria-hidden="true" />
-        <label>
-          Invite code or token
-          <input key={invited} name="credential" defaultValue={invited ?? ""} type={visible ? "text" : "password"} autoComplete="current-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} required />
-        </label>
-        <label className="check">
-          <input type="checkbox" checked={visible} onChange={(e) => setVisible(e.target.checked)} />
-          Show what I typed
-        </label>
         <p role="alert">{error}</p>
-        <button disabled={busy}>Connect</button>
-        <p className="note">No code? Ask the person who runs this FitGrove to invite you. They run the server, so they could see what you log. <a href="/privacy">Privacy policy</a></p>
-      </form>
+        {withApple && <AppleButton disabled={busy} onProof={apple} onProblem={setError} />}
+        {withApple && !asked && !invited ? <button className="secondary" onClick={() => setAsked(true)}>I have an invitation</button> : codeForm}
+        <details>
+          <summary>Other ways to connect</summary>
+          <form onSubmit={submit}>
+            {/* A name and password field let the browser's password manager save and refill the token. */}
+            <input className="unseen" name="username" autoComplete="username" value="FitGrove" readOnly tabIndex={-1} aria-hidden="true" />
+            <label>
+              Token
+              <input name="credential" type={visible ? "text" : "password"} autoComplete="current-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} required />
+            </label>
+            <label className="check">
+              <input type="checkbox" checked={visible} onChange={(e) => setVisible(e.target.checked)} />
+              Show what I typed
+            </label>
+            <button className="secondary" disabled={busy}>Connect</button>
+          </form>
+        </details>
+        <p className="note">{withApple ? "" : "No code? Anyone who uses FitGrove can invite you. "}The person who runs FitGrove could see what you log. <a href="/privacy">Privacy policy</a> and <a href="/health-privacy">health data</a></p>
+      </div>
     </main>
   );
 }

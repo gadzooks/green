@@ -1,6 +1,6 @@
 # Launch milestones
 
-From the first TestFlight build to an app anyone can download. Written 2027-01-01.
+From the first TestFlight build to an app anyone can download. Written 2027-01-01, and updated the same day when L4 and L5 were built.
 
 **Now:** L1. Work through them in order, except where one says it can overlap. Tick items here, not in `TODO.md`.
 
@@ -33,7 +33,7 @@ The names start with L so they don't clash with M0 to M3 in `CLAUDE.md`.
 
 - [ ] **Owner:** in App Store Connect, accept any agreement waiting under Business
 - [ ] **Owner:** fill in Test Information. The privacy policy is https://grow.karwande.workers.dev/privacy
-- [ ] **Owner:** create an invitation for a person called Reviewer. Use the code to get their write token, take them out of their forest, and give Apple the token as the password. Invite codes expire, so they won't do. Put the token only in App Store Connect.
+- [ ] **Owner:** create an invitation for a person called Reviewer. Use the code to get their write token, take them out of their forest, and give Apple the token as the password. Invite codes expire, so they won't do. Tell them to tap Other ways to connect. Put the token only in App Store Connect.
 - [ ] **Owner:** create the internal group, add yourself, and install the build through TestFlight
 - [ ] **Owner:** create the external group, add the build and submit it for review
 - [ ] **Owner:** once approved, create the public link. Set its tester limit to suit the family.
@@ -63,11 +63,11 @@ Can overlap with L4.
 
 Today a person has one sign-in, so joining on a second phone cuts off the first. Details are in step 2 of `open-sign-up.md`.
 
-- [ ] Migration: a `tokens` table, with the existing hashes copied in
-- [ ] Joining and signing in add tokens instead of replacing them
-- [ ] Disconnecting removes only that device's tokens
-- [ ] Deleting a person deletes their tokens
-- [ ] Tests: old tokens still work, and disconnecting one device leaves the others connected
+- [x] Migration: a `tokens` table, with the existing hashes copied in
+- [x] Joining and signing in add tokens instead of replacing them
+- [x] Disconnecting removes only that device's tokens
+- [x] Deleting a person deletes their tokens
+- [x] Tests: old tokens still work, and disconnecting one device leaves the others connected
 - [ ] **Owner:** approve the migration. Save a restore point first, and compare row counts afterwards.
 
 **Done when:** one person is signed in on two devices, disconnects one, and the other still works. Nobody had to sign in again after the migration.
@@ -76,14 +76,14 @@ Today a person has one sign-in, so joining on a second phone cuts off the first.
 
 Until this is done, a public link lets people install FitGrove but not use it. Details are in step 4 of `open-sign-up.md`.
 
-- [ ] Server: sign in with Apple, checking the token's signature, issuer, audience, expiry and nonce
-- [ ] Server: limit attempts, and show a friendly message when FitGrove is full. Check whether Cloudflare's rate limiting works on the free plan.
-- [ ] iPhone app: the Sign in with Apple capability and its bridge to the page
-- [ ] Web: **Continue with Apple** and **I have an invitation** on the first screen
-- [ ] Web: **Protect your tree with Apple** for people who joined by invitation
-- [ ] Rewrite the privacy policy, in the same release. It now says "a small private app for invited people", and tells people to ask whoever invited them.
-- [ ] **Owner:** choose a public contact address. The policy and the App Store page both need one.
-- [ ] **Owner:** check the rules on health data, such as Washington's My Health My Data Act, before sharing beyond people you know
+- [x] Server: sign in with Apple, checking the token's signature, issuer, audience, expiry and nonce
+- [x] Server: limit attempts, and show a friendly message when FitGrove is full
+- [x] iPhone app: the Sign in with Apple capability and its bridge to the page
+- [x] Web: **Continue with Apple** and **I have an invitation** on the first screen
+- [x] Web: **Protect your tree with Apple** for people who joined by invitation
+- [x] Rewrite the privacy policy for the public, and add a separate one for health data (`/health-privacy`)
+- [ ] **Owner:** choose a public contact address. The App Store page needs one, and both policies should have it. Until then they point to TestFlight feedback, which people without TestFlight can't use.
+- [ ] **Owner:** decide the open questions in `docs/health-data-laws.md` before sharing beyond people you know
 - [ ] **Owner:** approve the migration, then confirm Apple sign-in on a real iPhone
 - [ ] **Owner:** reset both owner tokens. The write token was shown in a chat on 2026-12-30.
 - [ ] Upload a new build, add it to the external group, and raise the public link's tester limit
@@ -95,8 +95,8 @@ Until this is done, a public link lets people install FitGrove but not use it. D
 ## L6. Ready for the App Store
 
 **The app**
-- [ ] A native Apple Health screen. Apple can reject an app that is mostly a website (guideline 4.2), and notifications alone may not be enough.
-- [ ] Add a privacy manifest. The repo has none, and the app uses `UserDefaults`, which Apple wants a declared reason for. Confirm the current rule.
+- [x] A native Apple Health screen. Apple can reject an app that is mostly a website (guideline 4.2), and notifications alone may not be enough.
+- [x] Add a privacy manifest (`ios/Grow/PrivacyInfo.xcprivacy`). Apple refuses uploads that use `UserDefaults` without one.
 - [ ] Tell Apple when someone deletes their account (token revocation). Deleting inside the app is already built.
 - [ ] Read the current App Review Guidelines in full, above all on health data (5.1.3) and on names other people can see (1.2)
 - [ ] Check VoiceOver, larger text and reduced motion on a real iPhone

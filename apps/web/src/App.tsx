@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { AdminPanel } from "./AdminPanel.tsx";
 import { client } from "./api.ts";
 import { LOOK_MS, type Since, STEP_MS, stepsBetween } from "./comeback.ts";
+import { ProtectTree } from "./Apple.tsx";
 import { Connect, installed, useInvited } from "./Connect.tsx";
 import { FamilyPage } from "./FamilyPage.tsx";
 import { centered, ForestScreen } from "./ForestScreen.tsx";
@@ -15,7 +16,7 @@ import { calm } from "./Living.tsx";
 import { Landing } from "./Landing.tsx";
 import { LookScreen } from "./LookScreen.tsx";
 import type { Place } from "./Menu.tsx";
-import { healthSource, tellApp, useHealthStatus } from "./native.ts";
+import { appCan, healthSource, tellApp, useHealthStatus } from "./native.ts";
 import { People } from "./People.tsx";
 import { RemindersPage } from "./Reminders.tsx";
 import { RecentDays } from "./RecentDays.tsx";
@@ -67,7 +68,7 @@ export function App() {
   if (visitor) return <Landing />;
   return (
     <Connect
-      problem={rejected ? "The server rejected that token. Check it, or ask for a new invite code." : null}
+      problem={rejected ? "The server rejected this device's sign-in. Connect again, or ask for a new invite code." : null}
       onConnect={(next, readToken) => {
         saveTokens(next, readToken);
         history.replaceState(null, "", "/");
@@ -287,6 +288,8 @@ export function Grow({ token, sandbox, onLeave, onAdmin }: {
 
   const open = (next: typeof screen) => {
     if (next === "admin") return onAdmin?.();
+    // The phone has a better one, drawn from its own data. This page stays underneath.
+    if (next === "health" && appCan("health")) return tellApp({ type: "health", units: editable?.units ?? "lb" });
     setNews(null);
     if (next === "forest" || next === "tree") setHome(next);
     // The list opens over the forest.
@@ -387,8 +390,9 @@ export function Grow({ token, sandbox, onLeave, onAdmin }: {
   if (screen === "about") return <Landing onBack={back} />;
   if (screen === "device") return (
     <Page title="Privacy and data" onBack={back}>
-      <p><a href="/privacy">Read the privacy policy</a></p>
-      <Disconnect onLeave={() => onLeave(false)} />
+      <p><a href="/privacy">Privacy policy</a> and <a href="/health-privacy">health data policy</a></p>
+      {settings !== "view only" && <ProtectTree api={api} />}
+      <Disconnect api={api} onLeave={() => onLeave(false)} />
       {settings !== "view only" && <DeleteMe api={api} onLeave={() => onLeave(false)} />}
     </Page>
   );

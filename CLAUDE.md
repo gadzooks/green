@@ -1,6 +1,6 @@
 # FitGrove: a tree that tracks workouts and calories
 
-A small app: each person has a separate tree. People join by invitation from anyone already here. Starting alone is decided but not built (see Open sign-up). People stand together in forests, such as Family and Friends, and one person can be in several. Workouts grow a tree from a seed, and a goal each person chooses (water, steps, weight loss or none) fills out its leaves. It can always recover. The same tree appears in a React PWA, an iPhone app, an iPhone Home Screen widget and a Garmin Forerunner 970 watch face.
+A small app: each person has a separate tree. People join by invitation from anyone already here. Starting alone, with Sign in with Apple, needs the iPhone app (see Open sign-up). People stand together in forests, such as Family and Friends, and one person can be in several. Workouts grow a tree from a seed, and a goal each person chooses (water, steps, weight loss or none) fills out its leaves. It can always recover. The same tree appears in a React PWA, an iPhone app, an iPhone Home Screen widget and a Garmin Forerunner 970 watch face.
 
 Renamed from Grow on 2026-12-30. People see FitGrove. Internal names keep `grow`: the web address, bundle ID, `grow://`, packages and Xcode project, because changing them would break sign-ins and links.
 
@@ -29,7 +29,7 @@ Not in v1: social features beyond forests and their cheers, App Store or Connect
 
 ## Open sign-up
 
-Decided by the owner on 2026-12-31, replacing the earlier rule against it. People can start on their own and invite others, or join by invitation. The plan is in `docs/open-sign-up.md`. Until it is built, nobody can start without an invitation.
+Decided by the owner on 2026-12-31, replacing the earlier rule against it. People can start on their own and invite others, or join by invitation. Built 2027-01-01, with the reasons in `docs/open-sign-up.md`. Only iPhone builds made after that offer it, and browsers still need an invitation.
 
 - **Nobody should have to see or paste a token.** The app gets and keeps it by itself.
 - **Forests stay separate** (owner, 2026-12-31). Someone can be in several, but each shows only its own members, and nobody is added without accepting.
@@ -82,7 +82,7 @@ The details are in each folder's notes, below. These are the ones that must neve
 - **`/v1/tree` stays tiny, and holds no weights.** The watch, the widget and installed apps read it.
 - **People in the same forest see only name, tree, season, stage, growth and planted trees,** and leaf health if someone shares it. Never weights, water, steps, goals, calories or workouts.
 - **Every query is filtered by the person the token identifies.** Never put tokens in URLs, logs or git.
-- **What is stored or shared is in the privacy policy** (`apps/web/public/privacy.html`). Update both together.
+- **What is stored or shared is in the privacy policy** (`apps/web/public/privacy.html`), and for health data also in `health-privacy.html` and `ios/Grow/PrivacyInfo.xcprivacy`. Update them together.
 - **Two trees never share a landscape,** and the forest and tree screens never scroll at 375x667.
 
 ## Notes in each folder

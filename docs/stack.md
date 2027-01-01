@@ -2,7 +2,7 @@
 
 What FitGrove runs on, why, and what each choice costs. `architecture.md` covers how the code fits together, and which file to open for a change.
 
-**Last checked against the code:** 2026-12-31. Update this file in the same commit as any change to a service, a client, a framework or how data flows.
+**Last checked against the code:** 2027-01-01. Update this file in the same commit as any change to a service, a client, a framework or how data flows.
 
 Reasons marked **(Owner)** come from the owner's rules in the notes. The others are Claude's reading of the code and docs, not recorded decisions.
 
@@ -28,7 +28,8 @@ The setup is in `apps/api/wrangler.jsonc`.
 |---|---|
 | **Workers** | One Worker, `grow`, runs the API (Hono) for `/v1/*` |
 | **Static assets** | The built web app and exported tree pictures. They are free and never run the Worker |
-| **D1** (SQLite) | One database: people, token hashes, invites, forests and who is in them, settings, logs, plantings and cheers |
+| **D1** (SQLite) | One database: people, token hashes for each device, hashes of Apple ids, invites, forests and who is in them, settings, logs, plantings and cheers |
+| **Rate limiting** | Slows down repeated sign-in attempts from one address (`SIGN_INS`). Counted in each Cloudflare location, and not stored in the database |
 | **Worker secrets** | The owner's `READ_TOKEN` and `WRITE_TOKEN` |
 | **Staging** | A second Worker and database, `grow-staging`, with made-up data. Each release goes there first (`deploy.md`) |
 
@@ -41,7 +42,7 @@ The setup is in `apps/api/wrangler.jsonc`.
 | `packages/engine` | TypeScript. Game rules as pure functions |
 | `packages/art` | JavaScript with types. Draws trees on a canvas, and exports pictures |
 | Web app | React and Vite, with a service worker for offline use |
-| iPhone app | Swift. The live web app in a web view, plus Apple Health sync and local notifications |
+| iPhone app | Swift. The live web app in a web view, plus Sign in with Apple, a native Health screen, Apple Health sync and local notifications |
 | iPhone widget | Swift, part of the app. People without the app can use a Scriptable script |
 | Watch face | Monkey C, Connect IQ, for the Forerunner 970 |
 | Android app | Planned: Kotlin with Health Connect |
@@ -101,12 +102,19 @@ The setup is in `apps/api/wrangler.jsonc`.
 - **Pros:** one integration covers many apps and devices.
 - **Cons:** iOS decides when to wake the app and blocks Health while the phone is locked, so syncs can be late. iOS never says that access was refused. Android needs its own app.
 
-### Two bearer tokens for each person
+### Sign in with Apple
+
+**Why:** one step gives an account, a way back after losing a phone, and some protection from fake sign-ups **(Owner)**.
+
+- **Pros:** free, no passwords or email to store, and the server only keeps a hash of Apple's id.
+- **Cons:** only in the iPhone app for now. Signing in needs Apple's public keys, so it fails if Apple can't be reached. Telling Apple when someone deletes their account still needs a signing key from the owner.
+
+### Two bearer tokens for each device
 
 **Why:** no passwords or email to store, and the watch and widget get a token that can't change anything.
 
 - **Pros:** little personal data, and only hashes are stored for everyone but the owner.
-- **Cons:** a lost token needs a new invite from the owner, and each person has one set of tokens for all their devices. Sign in with Apple is planned for this in `open-sign-up.md`.
+- **Cons:** someone without Apple who loses their token needs a new invite from the owner. Disconnecting a device also stops a widget or watch that uses its token.
 
 ## When to reconsider
 

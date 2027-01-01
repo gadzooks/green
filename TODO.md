@@ -12,6 +12,8 @@ The steps from TestFlight to the App Store, with who does each, are in `docs/lau
 - [ ] Log a first workout and weigh-in on the live site.
 - [ ] Health sync, also in the background.
 - [ ] Reminders, and "Your tree grew" after a workout syncs with the app closed. Tested only in the simulator. It needs a build made after 2027-01-01.
+- [ ] Continue with Apple: start a new tree, add Apple to an existing one, and get a tree back after reinstalling. Never tested with a real Apple Account.
+- [ ] The Apple Health screen, opened from Settings.
 - [ ] The native widget in both sizes, including offline and after a Health sync. It needs a build made after 2026-12-30 21:40.
 - [ ] An invitation link: "I already have the FitGrove app" opens the app and joins. Tested only in the simulator.
 - [ ] Admin mode, from a new person to a planted tree.
@@ -45,12 +47,12 @@ The check runs on GitHub every morning and opens an issue before the database ne
 
 ## To build
 
-- [ ] Open sign-up: milestones L4 and L5 in `docs/launch.md`.
+- [x] Open sign-up: milestones L4 and L5 in `docs/launch.md` (2027-01-01). Needs the migrations and a new build.
 - [ ] Stop a synced workout from coming back after it is deleted in FitGrove.
 - [ ] Let someone undo a planting made by mistake.
 - [ ] Add database checks to the older tables (dates, sources). They need rebuilding, so take a backup first.
 - [x] iPhone app: reminders, and news when a synced workout grows the tree (2027-01-01). Needs a new build.
-- [ ] A later release: drop `people.forest_id` and `people.sharing`, which nothing reads since the `members` table.
+- [ ] A later release: drop `people.forest_id` and `people.sharing`, which nothing reads since the `members` table, and `people.read_hash` and `people.write_hash`, which nothing reads since the `tokens` table.
 - [ ] Tell someone they were cheered while the app is closed. This needs push notifications.
 - [ ] Android app with Health Connect, after the iPhone app works on a real phone.
 - [ ] M3: history, weight trend, data export. The always-on watch view is already built.

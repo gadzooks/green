@@ -26,15 +26,22 @@ export function ReadToken() {
   );
 }
 
-export function Disconnect({ onLeave }: { onLeave: () => void }) {
+export function Disconnect({ api, onLeave }: { api: Client; onLeave: () => void }) {
   const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const leave = async () => {
+    setBusy(true);
+    // Offline, on a bad connection, or with a token that can only view, this device still forgets its own copy.
+    await Promise.race([api.disconnect(), new Promise((resolve) => setTimeout(resolve, 5000))]);
+    onLeave();
+  };
   if (!confirming) return <button className="secondary" onClick={() => setConfirming(true)}>Disconnect this device</button>;
   return (
     <>
-      <p>Your tree stays on the server, but you'll need your token or a new invite code to get back in.</p>
+      <p>Your tree stays on the server, and your other devices stay connected. A widget or watch using this device's token stops. To get back in, use Apple if you added it, or ask for a new invite code.</p>
       <div className="row">
-        <button className="secondary" onClick={() => setConfirming(false)}>Stay connected</button>
-        <button onClick={onLeave}>Disconnect</button>
+        <button className="secondary" disabled={busy} onClick={() => setConfirming(false)}>Stay connected</button>
+        <button disabled={busy} onClick={leave}>Disconnect</button>
       </div>
     </>
   );
@@ -43,11 +50,16 @@ export function Disconnect({ onLeave }: { onLeave: () => void }) {
 /** The owner runs the server, so their tree can't be deleted from here. */
 export function DeleteMe({ api, onLeave }: { api: Client; onLeave: () => void }) {
   const [shown, setShown] = useState(false);
+  const [apple, setApple] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    api.me().then((me) => setShown(me.kind === "ok" && !me.data.owner));
+    api.me().then((me) => {
+      if (me.kind !== "ok") return;
+      setShown(!me.data.owner);
+      setApple(me.data.apple);
+    });
   }, [api]);
 
   const remove = async () => {
@@ -64,6 +76,7 @@ export function DeleteMe({ api, onLeave }: { api: Client; onLeave: () => void })
   return (
     <>
       <p>This deletes your trees, workouts, weight, goals and everything else you logged from the server, for good. Apple Health keeps its own data.</p>
+      {apple && <p className="note">Apple also keeps a note that you signed in here. To remove it, open the iPhone's Settings, tap your name, then Sign in with Apple, then FitGrove.</p>}
       <p role="alert">{error}</p>
       <div className="row">
         <button className="secondary" disabled={busy} onClick={() => setConfirming(false)}>Keep my tree</button>

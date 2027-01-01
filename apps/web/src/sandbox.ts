@@ -102,7 +102,9 @@ export function createSandbox() {
 
   const api: Client = {
     tree: () => ok(tree()),
-    me: () => ok({ name: world.name, owner: false }),
+    me: () => ok({ name: world.name, owner: false, apple: false }),
+    linkApple: () => failed("There is no account in admin mode"),
+    disconnect: () => failed("There is no account in admin mode"),
     settings: () => ok({ settings: world.versions.at(-1) ?? null }),
     progress: () => ok({ progress: computeProgress(world.versions, world, Date.now()) }),
     saveSettings: (next) => ok({ settings: save(next) }),

@@ -12,6 +12,8 @@ The forest is the first screen, and shows only your own tree until you are in a 
 
 **Showing progress:** the app keeps the last tree each person saw on their device. When several workouts arrive at once, or any since another day, it replays them one at a time from that tree to the real one (`comeback.ts`), at most 6 steps, then sums them up with a way to watch again. One workout logged live makes the tree swell and settle, because its real growth is too small to see on a big tree. Every workout also adds a flower that never goes away, and the newest one glows. The summary never mentions days missed.
 
+**Signing in** (`Connect.tsx`, `Apple.tsx`): the iPhone app offers Continue with Apple and an invitation. Browsers, and builds too old for Apple, offer only the invitation. Tokens are under Other ways to connect. `appCan` in `native.ts` says what the app around the page can do. Use it for anything that needs a new build, so older ones never show a dead button.
+
 **Reminders** (`Reminders.tsx`) are chosen on the page but kept and sent by the iPhone app, so browsers and older builds never see them. First-run setup offers them too, all off. The wording must invite, never mention a missed day, and never name a reward.
 
 **Admin mode** (Settings, owner only) runs the whole app on made-up data, to see every gift, animal, kind of tree, season, hour and forest size. "All five trees side by side" grows every kind at once. `sandbox.ts` answers like the API and scores with the real engine, in memory. It must never contact the server, the phone app or saved storage. When you add an API call, add it there too; the types enforce it.

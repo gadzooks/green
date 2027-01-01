@@ -54,7 +54,7 @@ function serve(replies: Record<string, (body: any) => Response | object | undefi
     const call = `${init.method} ${path.replace("/v1", "").replace(/\?.*/, "")}`;
     const body = init.body && JSON.parse(init.body);
     calls.push({ call, token: init.headers.authorization?.replace("Bearer ", ""), body });
-    const reply = replies[call]?.(body);
+    const reply = await replies[call]?.(body);
     if (reply instanceof Response) return reply;
     if (reply) return Response.json(reply);
     const { api } = sandbox;
@@ -119,7 +119,7 @@ describe("the landing page", () => {
     // The iPhone app and the Home Screen app are already installed, so they ask for the invitation.
     vi.stubGlobal("webkit", { messageHandlers: { grow: { postMessage: () => {} } } });
     const { unmount } = render(<App />);
-    expect(screen.getByLabelText("Invite code or token")).toBeTruthy();
+    expect(screen.getByLabelText("Invite code")).toBeTruthy();
     unmount();
     vi.unstubAllGlobals();
     saveTokens("w");
@@ -213,8 +213,8 @@ describe("connecting", () => {
     const { sent } = serve({ "POST /join": () => ({ readToken: "r", writeToken: "w" }) });
     history.replaceState(null, "", "/join");
     render(<App />);
-    await userEvent.type(screen.getByLabelText("Invite code or token"), "abcd-efgh-jk23");
-    await press("Connect");
+    await userEvent.type(screen.getByLabelText("Invite code"), "abcd-efgh-jk23");
+    await press("Join the forest");
     await screen.findByRole("region", { name: "Forest" });
     expect(sent("POST /join")).toMatchObject([{ body: { code: "abcdefghjk23" }, token: undefined }]);
     expect([loadToken(), loadReadToken()]).toEqual(["w", "r"]);
@@ -246,15 +246,26 @@ describe("connecting", () => {
     serve({ "POST /join": () => Response.json({ error: "That code is wrong" }, { status: 400 }) });
     history.replaceState(null, "", "/join");
     render(<App />);
-    const box = screen.getByLabelText("Invite code or token");
+    const box = screen.getByLabelText("Invite code");
     await userEvent.type(box, "two words");
-    await press("Connect");
+    await press("Join the forest");
     expect(screen.getByRole("alert").textContent).toContain("isn't an invite code");
     await userEvent.clear(box);
     await userEvent.type(box, "ABCDEFGHJK23");
-    await press("Connect");
+    await press("Join the forest");
     expect(await screen.findByText("That code is wrong")).toBeTruthy();
     expect(loadToken()).toBeNull();
+  });
+
+  it("still takes a token, under other ways to connect", async () => {
+    serve();
+    history.replaceState(null, "", "/join");
+    render(<App />);
+    fireEvent.click(screen.getByText("Other ways to connect"));
+    await userEvent.type(screen.getByLabelText("Token"), "secret-token");
+    await press("Connect");
+    await screen.findByRole("region", { name: "Forest" });
+    expect(loadToken()).toBe("secret-token");
   });
 
   it("asks again after the server rejects a token twice, without forgetting it", async () => {
@@ -263,7 +274,7 @@ describe("connecting", () => {
     serve(Object.fromEntries(["tree", "settings", "progress", "forest"].map((path) => [`GET /${path}`, () => new Response("{}", { status: 401 })])));
     render(<App />);
     await act(() => vi.advanceTimersByTimeAsync(2500));
-    expect(screen.getByLabelText("Invite code or token")).toBeTruthy();
+    expect(screen.getByLabelText("Invite code")).toBeTruthy();
     expect(screen.getByRole("alert").textContent).toContain("rejected");
     expect(loadToken()).toBe("old");
   });
@@ -278,6 +289,19 @@ describe("connecting", () => {
     expect([loadToken(), loadSnapshot(), loadReadToken()]).toEqual(["kim", null, null]);
   });
 
+  it("disconnects even when the server never answers", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    saveTokens("w", "r");
+    serve({ "DELETE /session": () => new Promise(() => {}) });
+    render(<App />);
+    await pressHidden(/^Privacy and data/);
+    await press("Disconnect this device");
+    await press("Disconnect");
+    await act(() => vi.advanceTimersByTimeAsync(5100));
+    expect(await screen.findByLabelText("Invite code")).toBeTruthy();
+    expect(localStorage.length).toBe(0);
+  });
+
   it("shows only the tree to a read token", async () => {
     saveTokens("read-only");
     const no = () => new Response("{}", { status: 403 });
@@ -290,15 +314,119 @@ describe("connecting", () => {
 
   it("disconnects only after asking, and leaves nothing on the device", async () => {
     saveTokens("w", "r");
-    serve();
+    const { sent } = serve();
     render(<App />);
     await pressHidden(/^Privacy and data/);
     await press("Disconnect this device");
     await press("Stay connected");
     await press("Disconnect this device");
+    expect(sent("DELETE /session")).toEqual([]);
     await press("Disconnect");
-    expect(screen.getByLabelText("Invite code or token")).toBeTruthy();
+    expect(await screen.findByLabelText("Invite code")).toBeTruthy();
+    expect(sent("DELETE /session")).toMatchObject([{ token: "w" }]);
     expect(localStorage.length).toBe(0);
+  });
+});
+
+describe("Apple", () => {
+  type Reply = { state: "ok"; token: string } | { state: "cancelled" } | { state: "failed"; message: string };
+  /** An iPhone app that can sign in with Apple, and how its sheet was answered. */
+  const phone = (...replies: Reply[]) => {
+    const told: any[] = [];
+    vi.stubGlobal("growApp", { can: ["apple", "health"] });
+    vi.stubGlobal("webkit", { messageHandlers: { grow: { postMessage: (message: any) => {
+      told.push(message);
+      if (message.type === "apple") setTimeout(() => act(() => void dispatchEvent(new CustomEvent("grow:apple", { detail: replies.shift() }))));
+    } } } });
+    return { told };
+  };
+  const hashed = async (text: string) => Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))).toString("hex");
+
+  it("starts a tree with only a name, and shows Apple just the hash of the nonce", async () => {
+    const { told } = phone({ state: "ok", token: "from-apple" });
+    const { sent } = serve({ "POST /apple": (body) => (body.name ? { readToken: "r", writeToken: "w" } : { new: true }) });
+    render(<App />);
+    expect(screen.queryByLabelText("Invite code")).toBeNull();
+    await press("Continue with Apple");
+    await userEvent.type(await screen.findByLabelText("Your name"), "Sam");
+    await press("Start my tree");
+    await screen.findByRole("region", { name: "Forest" });
+    const [first, second] = sent("POST /apple").map((one) => one.body);
+    expect(second).toEqual({ ...first, name: "Sam" });
+    expect(told.find((one) => one.type === "apple").nonce).toBe(await hashed(first.nonce));
+    expect([loadToken(), loadReadToken()]).toEqual(["w", "r"]);
+  });
+
+  it("brings back someone it knows without asking anything", async () => {
+    phone({ state: "ok", token: "from-apple" });
+    const { sent } = serve({ "POST /apple": () => ({ readToken: "r", writeToken: "w" }) });
+    render(<App />);
+    await press("Continue with Apple");
+    await screen.findByRole("region", { name: "Forest" });
+    expect(sent("POST /apple")).toHaveLength(1);
+  });
+
+  it("says nothing when the sheet is closed, and explains anything else", async () => {
+    phone({ state: "cancelled" }, { state: "failed", message: "No Apple Account on this phone" }, { state: "ok", token: "t" }, { state: "ok", token: "t" });
+    const replies: (object | Response)[] = [Response.json({ error: "FitGrove is full for now" }, { status: 400 }), { new: true }];
+    serve({ "POST /apple": () => replies.shift() });
+    render(<App />);
+    await press("Continue with Apple");
+    await waitFor(() => expect((button("Continue with Apple") as HTMLButtonElement).disabled).toBe(false));
+    expect(screen.getByRole("alert").textContent).toBe("");
+    await press("Continue with Apple");
+    expect(await screen.findByText("No Apple Account on this phone")).toBeTruthy();
+    await press("Continue with Apple");
+    expect(await screen.findByText("FitGrove is full for now")).toBeTruthy();
+    await press("Continue with Apple");
+    await screen.findByLabelText("Your name");
+    await press("Back");
+    await press("I have an invitation");
+    expect(screen.getByLabelText("Invite code")).toBeTruthy();
+  });
+
+  it("isn't offered by a browser or an older app", () => {
+    vi.stubGlobal("webkit", { messageHandlers: { grow: { postMessage: () => {} } } });
+    render(<App />);
+    expect(screen.queryByRole("button", { name: "Continue with Apple" })).toBeNull();
+    expect(screen.getByLabelText("Invite code")).toBeTruthy();
+  });
+
+  it("protects a tree that began with an invitation", async () => {
+    phone({ state: "ok", token: "t" }, { state: "ok", token: "t" });
+    saveTokens("w");
+    let taken = true;
+    const { sent } = serve({
+      "GET /me": () => ({ name: "Sam", owner: false, apple: false }),
+      "PUT /me/apple": () => (taken ? Response.json({ error: "That Apple Account already has a tree" }, { status: 400 }) : undefined),
+    });
+    render(<App />);
+    await pressHidden(/^Privacy and data/);
+    await press("Continue with Apple");
+    expect(await screen.findByText("That Apple Account already has a tree")).toBeTruthy();
+    taken = false;
+    await press("Continue with Apple");
+    expect(await screen.findByText(/^Your tree is protected/)).toBeTruthy();
+    expect(sent("PUT /me/apple").at(-1)).toMatchObject({ token: "w", body: { token: "t", nonce: expect.any(String) } });
+  });
+
+  it("tells someone who deletes their tree how to remove FitGrove from Apple too", async () => {
+    saveTokens("w");
+    serve({ "GET /me": () => ({ name: "Sam", owner: false, apple: true }) });
+    render(<App />);
+    await pressHidden(/^Privacy and data/);
+    await press("Delete my tree and data");
+    expect(screen.getByText(/Sign in with Apple, then FitGrove/)).toBeTruthy();
+  });
+
+  it("opens the phone's own Health screen over the page", async () => {
+    const { told } = phone();
+    saveTokens("w");
+    serve();
+    render(<App />);
+    await pressHidden(/^Apple Health/);
+    expect(told).toContainEqual({ type: "health", units: "lb" });
+    expect(screen.getByRole("region", { name: "Forest" })).toBeTruthy();
   });
 });
 
@@ -988,7 +1116,7 @@ describe("privacy", () => {
     await press("Delete my tree and data");
     await press("Delete for good");
     await waitFor(() => expect(sent("DELETE /me")).toMatchObject([{ token: "w" }]));
-    expect(await screen.findByLabelText("Invite code or token")).toBeTruthy();
+    expect(await screen.findByLabelText("Invite code")).toBeTruthy();
     expect(loadForestCopy()).toBeNull();
   });
 
