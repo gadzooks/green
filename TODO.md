@@ -2,16 +2,9 @@
 
 Updated 2027-01-01. Milestones are in `CLAUDE.md`. This is what's waiting, in suggested order.
 
-## Next: get the app to family through TestFlight
+## Next: launch
 
-Steps and details are in `docs/iphone.md`. In order:
-
-- [x] Sign in to Xcode, run `pnpm release:ios --check`, then `pnpm release:ios`. Uploaded 1.0 (261231.1704) with the widget on 2026-12-31.
-- [ ] **Owner:** in App Store Connect, look for agreements waiting under Business, and fill in Test Information. The privacy policy is https://grow.karwande.workers.dev/privacy.
-- [ ] **Owner:** create an invitation for a person called Reviewer. Use the code to get their write token, take them out of their forest, and give Apple the token as the password. Invite codes expire, so they won't do.
-- [ ] **Owner:** create the internal group, then the external one, add the build and choose Submit Review.
-- [ ] Once approved, create the public link, set `TESTFLIGHT_URL` in `apps/web/src/api.ts` and run `pnpm release`. Invitations then show how to install the app.
-- [ ] After the review, remove Reviewer under Settings, People.
+The steps from TestFlight to the App Store, with who does each, are in `docs/launch.md`. Next is L1: upload the build with notifications.
 
 ## Check on the iPhone
 
@@ -52,18 +45,12 @@ The check runs on GitHub every morning and opens an issue before the database ne
 
 ## To build
 
-- [ ] Open sign-up (owner, 2026-12-31): start on your own or by invitation, without tokens. The steps are in `docs/open-sign-up.md`.
-  - [x] 1. Separate forests, live since 2026-12-31
-  - [ ] 2. A sign-in for each device
-  - [x] 3. Anyone can invite, and people can be in several forests
-  - [ ] 4. Start on your own with Apple, with the new privacy policy. Needs a new iPhone build.
+- [ ] Open sign-up: milestones L4 and L5 in `docs/launch.md`.
 - [ ] Stop a synced workout from coming back after it is deleted in FitGrove.
 - [ ] Let someone undo a planting made by mistake.
 - [ ] Add database checks to the older tables (dates, sources). They need rebuilding, so take a backup first.
 - [x] iPhone app: reminders, and news when a synced workout grows the tree (2027-01-01). Needs a new build.
-- [ ] iPhone app: a native Apple Health screen. Like the reminders, it helps against Apple's rule on repackaged websites (guideline 4.2) if the app ever goes public.
 - [ ] A later release: drop `people.forest_id` and `people.sharing`, which nothing reads since the `members` table.
 - [ ] Tell someone they were cheered while the app is closed. This needs push notifications.
 - [ ] Android app with Health Connect, after the iPhone app works on a real phone.
 - [ ] M3: history, weight trend, data export. The always-on watch view is already built.
-- [ ] After the beta: reset both owner tokens (the write token was shown in chat on 2026-12-30).
