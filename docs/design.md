@@ -29,7 +29,8 @@ Four principles settle most questions:
 - **Your own tree stands at the center, in front. (Owner)** The others keep their order around it, so everyone sees themselves in the middle.
 - Your tree sets the scenery of your first forest. **Each other forest gets a landscape of its own, and no two of yours are alike. (Owner)** It is worked out from the forest (`landscapes` in the engine), not stored or chosen, so there is nothing to set up. Most of the time everyone in a forest sees the same one.
 - **Moving feels like moving. (Owner)** The next forest or tree slides in the way you swiped, as the old one slides out.
-- **Pinch to look around a forest (Owner)**, then drag. Names keep their size. Spreading all the way steps up to that tree.
+- **Pinch to look around a forest (Owner)**, then drag. Names keep their size. Zooming never opens anything: only a tap does. An early version stepped up to a tree when the fingers spread far enough, which felt like the app choosing for you **(Owner)**.
+- **What a finger moves follows Apple's "Designing Fluid Interfaces"** (WWDC 2018): it stays under the finger, gives a little past an edge, glides on after a flick, and can be caught at any moment. Nothing bounces.
 - In a full forest, seeds and seedlings are drawn larger than life. At true scale nobody could find them.
 - The phone comes first. The buttons people use most sit below the picture, within reach of a thumb. **(Owner: mobile first)**
 

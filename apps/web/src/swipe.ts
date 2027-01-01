@@ -1,4 +1,5 @@
 import { type RefObject, useEffect, useRef } from "react";
+import { calm } from "./Living.tsx";
 import type { Step } from "./slide.ts";
 
 /** How far a finger must travel before it counts, in pixels. */
@@ -7,6 +8,9 @@ const FAR = 56;
 const SURE = 10;
 /** Phones use swipes from the very edge for themselves. */
 const EDGE = 20;
+/** A quick flick counts for as far as it would go in this many seconds. */
+const AHEAD_S = 0.12;
+const RECENT_MS = 90;
 /** How much of the finger's movement the picture follows. */
 const PULL = 0.3;
 
@@ -30,16 +34,18 @@ export function useSwipe(box: RefObject<HTMLElement | null>, swipe: Swipe) {
     let start: { x: number; y: number } | null = null;
     let axis: "x" | "y" | null = null;
     let moved = 0;
+    let trail: { at: number; moved: number }[] = [];
     const stop = () => {
       start = axis = null;
       moved = 0;
+      trail = [];
       element.style.translate = "";
     };
     const down = (event: TouchEvent) => {
       stop();
       const { clientX: x, clientY: y } = event.touches[0]!;
       // Two fingers are a pinch.
-      if (event.touches.length === 1 && x >= EDGE && x <= innerWidth - EDGE) start = { x, y };
+      if (event.touches.length === 1 && !element.hasAttribute("data-zoomed") && x >= EDGE && x <= innerWidth - EDGE) start = { x, y };
     };
     const move = (event: TouchEvent) => {
       if (!start) return;
@@ -54,12 +60,23 @@ export function useSwipe(box: RefObject<HTMLElement | null>, swipe: Swipe) {
       }
       event.preventDefault();
       moved = axis === "x" ? x : y;
+      trail.push({ at: event.timeStamp, moved });
       element.style.translate = axis === "x" ? `${moved * PULL}px` : `0 ${moved * PULL}px`;
     };
-    const up = () => {
-      const [way, far] = [axis, moved];
+    /** Not far enough after all, so it goes back where it was. */
+    const giveUp = () => {
+      const from = element.style.translate;
       stop();
-      if (Math.abs(far) < FAR) return;
+      if (from && !calm()) element.animate([{ translate: from }, { translate: "0px" }], { duration: 300, easing: "cubic-bezier(0.25, 0.8, 0.3, 1)" });
+    };
+    const up = (event: TouchEvent) => {
+      const [way, far] = [axis, moved];
+      const first = trail.find((one) => event.timeStamp - one.at < RECENT_MS);
+      const seconds = first ? (trail.at(-1)!.at - first.at) / 1000 : 0;
+      // Turning back before letting go means no.
+      const heading = far + (seconds > 0.01 ? ((far - first!.moved) / seconds) * AHEAD_S : 0);
+      if (Math.abs(heading) < FAR || Math.sign(heading) !== Math.sign(far)) return giveUp();
+      stop();
       const step = far < 0 ? 1 : -1;
       if (way === "x") latest.current.onSideways?.(step, far * PULL);
       else latest.current.onUpDown?.(step);
@@ -67,12 +84,12 @@ export function useSwipe(box: RefObject<HTMLElement | null>, swipe: Swipe) {
     element.addEventListener("touchstart", down, { passive: true });
     element.addEventListener("touchmove", move, { passive: false });
     element.addEventListener("touchend", up);
-    element.addEventListener("touchcancel", stop);
+    element.addEventListener("touchcancel", giveUp);
     return () => {
       element.removeEventListener("touchstart", down);
       element.removeEventListener("touchmove", move);
       element.removeEventListener("touchend", up);
-      element.removeEventListener("touchcancel", stop);
+      element.removeEventListener("touchcancel", giveUp);
     };
   }, [box]);
 }

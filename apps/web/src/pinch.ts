@@ -1,20 +1,17 @@
 import { type RefObject, useEffect, useRef } from "react";
 
-/** How far two fingers must spread or close before it counts. */
-const OUT = 1.25;
+/** How far two fingers must close before it counts. */
 const IN = 0.8;
 /** Trackpads send a pinch as wheel events with Ctrl held. */
 const WHEEL = 60;
 const WHEEL_REST_MS = 400;
 
 interface Pinch {
-  /** Fingers spread, at this x on the page. */
-  onOut?: (x: number) => void;
   /** Fingers closed. */
   onIn?: () => void;
 }
 
-/** Zooms between the forest and one tree. The picture follows the fingers, then the screen changes. */
+/** Closing two fingers goes from one tree back to the forest. The picture follows the fingers, then the screen changes. */
 export function usePinch(box: RefObject<HTMLElement | null>, pinch: Pinch | null) {
   const latest = useRef(pinch ?? {});
   latest.current = pinch ?? {};
@@ -23,35 +20,32 @@ export function usePinch(box: RefObject<HTMLElement | null>, pinch: Pinch | null
     // A picture that leads nowhere leaves zooming to the browser.
     if (!on) return;
     const element = box.current!;
-    let start: { apart: number; x: number } | null = null;
+    let start: number | null = null;
     let ratio = 1;
     const apart = ([a, b]: TouchList) => Math.hypot(a!.clientX - b!.clientX, a!.clientY - b!.clientY);
-    const done = (x: number) => {
-      if (ratio > OUT) latest.current.onOut?.(x);
-      else if (ratio < IN) latest.current.onIn?.();
+    const done = () => {
+      if (ratio < IN) latest.current.onIn?.();
       ratio = 1;
     };
     const down = (event: TouchEvent) => {
       if (event.touches.length !== 2) return;
       const x = (event.touches[0]!.clientX + event.touches[1]!.clientX) / 2;
-      start = { apart: Math.max(1, apart(event.touches)), x };
+      start = Math.max(1, apart(event.touches));
       const { left, width } = element.getBoundingClientRect();
       element.style.transformOrigin = `${((x - left) / width) * 100}% 70%`;
     };
     const move = (event: TouchEvent) => {
-      if (!start || event.touches.length !== 2) return;
+      if (start === null || event.touches.length !== 2) return;
       // Otherwise the browser zooms the whole page.
       event.preventDefault();
-      ratio = apart(event.touches) / start.apart;
-      const { onIn, onOut } = latest.current;
-      element.style.scale = String(Math.min(onOut ? 1.6 : 1.08, Math.max(onIn ? 0.75 : 0.96, ratio)));
+      ratio = apart(event.touches) / start;
+      element.style.scale = String(Math.min(1.08, Math.max(latest.current.onIn ? 0.75 : 0.96, ratio)));
     };
     const up = () => {
-      if (!start) return;
-      const { x } = start;
+      if (start === null) return;
       start = null;
       element.style.scale = "";
-      done(x);
+      done();
     };
     let turned = 0;
     let rest: ReturnType<typeof setTimeout> | undefined;
@@ -63,8 +57,8 @@ export function usePinch(box: RefObject<HTMLElement | null>, pinch: Pinch | null
       if (Math.abs(turned) >= WHEEL) return;
       turned -= event.deltaY;
       if (Math.abs(turned) < WHEEL) return;
-      ratio = turned > 0 ? OUT + 1 : 0;
-      done(event.clientX);
+      ratio = turned > 0 ? 1 : 0;
+      done();
     };
     element.addEventListener("touchstart", down, { passive: true });
     element.addEventListener("touchmove", move, { passive: false });

@@ -14,7 +14,6 @@ import { type Logged, LogButtons } from "./LogButtons.tsx";
 import { SinceCard, type SinceProps } from "./SinceCard.tsx";
 import { Menu, type Place } from "./Menu.tsx";
 import { WelcomeGift } from "./NextUp.tsx";
-import { usePinch } from "./pinch.ts";
 import type { Snapshot } from "./storage.ts";
 import { slideTo, type Step, useSlide } from "./slide.ts";
 import { beside, useSwipe } from "./swipe.ts";
@@ -146,15 +145,8 @@ export function Grove({ trees: everyone, scene: { tree, season }, hour, burst, s
   const spots = forestSpots(trees.length);
   /** Each tree can be tapped halfway to the next one. */
   const edges = [0, ...spots.slice(1).map(({ x }, i) => (spots[i]!.x + x) / 2), 1];
-  const stepUp = (x: number) => {
-    const { left, width } = canvas.current!.getBoundingClientRect();
-    onVisit?.(trees[Math.max(0, edges.findLastIndex((edge, i) => i < trees.length && (x - left) / width >= edge))]!);
-  };
-  // One tree alone has nothing to look around at, so spreading two fingers goes straight to it.
-  const roomy = trees.length > 1;
-  usePinch(box, onVisit && !roomy ? { onOut: stepUp } : null);
   const picture = useRef<HTMLDivElement>(null);
-  const zoomed = useZoom(box, picture, onVisit && roomy ? { onThrough: stepUp } : null, trees.map((t) => t.id).join());
+  const zoomed = useZoom(box, picture, onVisit !== undefined, trees.map((t) => t.id).join());
   // Zoomed in, one finger looks around instead.
   useSwipe(box, { onUpDown: zoomed > 1 ? undefined : onUpDown });
   const shy = useShy(canvas, onVisit !== undefined);

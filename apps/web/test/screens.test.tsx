@@ -1125,7 +1125,7 @@ describe("looking around a forest", () => {
     fireEvent.touchEnd(box, fingers());
     expect(how()).toBe(near);
     fireEvent.touchStart(box, fingers(150));
-    fireEvent.touchMove(box, fingers(100));
+    for (const x of [140, 100]) fireEvent.touchMove(box, fingers(x));
     fireEvent.touchEnd(box, fingers());
     expect(how()).toContain("scale(2)");
     expect(how()).not.toBe(near);
@@ -1133,10 +1133,34 @@ describe("looking around a forest", () => {
     expect(how()).toBe("");
   });
 
-  it("steps up to a tree when the fingers spread all the way", async () => {
-    const { box } = await start();
-    spread(box, 40, 200);
-    expect(await screen.findByRole("region", { name: /tree$/ })).toBeTruthy();
+  it("never opens a tree, however far the fingers spread, and stops at the most", async () => {
+    const { box, how } = await start();
+    spread(box, 20, 230);
+    expect(how()).toContain("scale(3)");
+    expect(screen.getByRole("region", { name: "Forest" })).toBeTruthy();
+    // Nor does one finger go to another forest from here.
+    expect(box.hasAttribute("data-zoomed")).toBe(true);
+  });
+
+  it("gives a little past the edge, settles back, and can be caught on the way", async () => {
+    setStill(false);
+    const { box, how } = await start();
+    fireEvent.touchStart(box, fingers(100, 140));
+    fireEvent.touchMove(box, fingers(0, 240));
+    const over = Number(/scale\((.+)\)/.exec(how())![1]);
+    expect(over).toBeGreaterThan(3);
+    expect(over).toBeLessThan(6);
+    fireEvent.touchEnd(box, fingers());
+    await waitFor(() => expect(how()).toContain("scale(3)"), { timeout: 3000 });
+    // Squeezed to less than the whole, it returns to it. A finger stops it halfway.
+    spread(box, 100, 20);
+    fireEvent.touchStart(box, fingers(120));
+    const caught = how();
+    await new Promise((done) => setTimeout(done, 60));
+    expect(how()).toBe(caught);
+    // Letting go of something caught isn't a tap.
+    expect(fireEvent.touchEnd(box, { ...fingers(), cancelable: true })).toBe(false);
+    await waitFor(() => expect(how()).toBe(""), { timeout: 3000 });
   });
 
   it("zooms with a trackpad, and then follows two fingers", async () => {
@@ -1178,18 +1202,17 @@ describe("two fingers", () => {
     fireEvent.touchMove(on, touch(to));
     fireEvent.touchEnd(on, { touches: [] });
   };
-  it("spread to go up close, and close to come back", async () => {
+  it("close to go back to the forest", async () => {
     await open((s) => s.grow(8));
     const view = () => document.querySelector(".view")!;
-    pinch(view(), 40, 44);
-    expect(screen.getByRole("region", { name: "Forest" })).toBeTruthy();
-    pinch(view(), 40, 90);
+    await press("Your tree, see it up close");
     expect(await screen.findByRole("region", { name: "Your tree" })).toBeTruthy();
     pinch(view(), 90, 40);
     expect(await screen.findByRole("region", { name: "Forest" })).toBeTruthy();
-    fireEvent.wheel(view(), { deltaY: -80 });
-    expect(screen.getByRole("region", { name: "Forest" })).toBeTruthy();
-    fireEvent.wheel(view(), { deltaY: -80, ctrlKey: true });
-    expect(await screen.findByRole("region", { name: "Your tree" })).toBeTruthy();
+    await press("Your tree, see it up close");
+    fireEvent.wheel(view(), { deltaY: 80 });
+    expect(screen.getByRole("region", { name: "Your tree" })).toBeTruthy();
+    fireEvent.wheel(view(), { deltaY: 80, ctrlKey: true });
+    expect(await screen.findByRole("region", { name: "Forest" })).toBeTruthy();
   });
 });
