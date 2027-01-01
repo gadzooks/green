@@ -1023,6 +1023,62 @@ describe("Apple Health", () => {
   });
 });
 
+describe("one finger", () => {
+  const at = (x: number, y: number) => ({ touches: [{ clientX: x, clientY: y }] });
+  const swipe = (x: number, y: number, from = 200) => {
+    const view = document.querySelector<HTMLElement>(".view")!;
+    fireEvent.touchStart(view, at(from, 200));
+    fireEvent.touchMove(view, at(from + x / 2, 200 + y / 2));
+    fireEvent.touchMove(view, at(from + x, 200 + y));
+    const pulled = view.style.translate;
+    fireEvent.touchEnd(view, { touches: [] });
+    return pulled;
+  };
+  const sign = (name: string) => screen.findByRole("heading", { name });
+
+  it("goes from tree to tree sideways, and around at the ends", async () => {
+    await open((s) => s.setFriends(2));
+    await press("Maya's tree, see it up close");
+    // Too short, from the very edge, or the wrong way.
+    for (const [x, y, from] of [[-30, 0], [-100, 0, 5], [0, -100]] as const) swipe(x, y, from);
+    expect(await sign("Maya's tree")).toBeTruthy();
+    const order = [];
+    for (let i = 0; i < 3; i++) {
+      swipe(-100, 5);
+      order.push(await waitFor(() => screen.getByRole("region", { name: /tree$/ }).getAttribute("aria-label")));
+    }
+    expect(order).toEqual(["Your tree", "Theo's tree", "Maya's tree"]);
+    swipe(100, 5);
+    expect(await sign("Theo's tree")).toBeTruthy();
+  });
+
+  it("goes from forest to forest up and down, and leaves sideways to scrolling", async () => {
+    const { sandbox } = await open((s) => s.setFriends(2));
+    expect(swipe(0, -100)).toBe("");
+    await act(async () => void (await sandbox.api.startForest("Friends")));
+    await waitFor(() => expect(swipe(0, -100)).not.toBe(""));
+    expect(await sign("Friends")).toBeTruthy();
+    expect(swipe(-100, 0)).toBe("");
+    swipe(0, 100);
+    expect(await sign("Family forest")).toBeTruthy();
+    vi.spyOn(document.documentElement, "scrollHeight", "get").mockReturnValue(5000);
+    expect(swipe(0, -100)).toBe("");
+  });
+
+  it("stops when a second finger lands or the phone takes over", async () => {
+    await open((s) => s.setFriends(2));
+    await press("Maya's tree, see it up close");
+    const view = document.querySelector<HTMLElement>(".view")!;
+    for (const end of [() => fireEvent.touchMove(view, { touches: [at(60, 200).touches[0], at(90, 200).touches[0]] }), () => fireEvent.touchCancel(view)]) {
+      fireEvent.touchStart(view, at(200, 200));
+      fireEvent.touchMove(view, at(60, 200));
+      end();
+      fireEvent.touchEnd(view, { touches: [] });
+      expect(await sign("Maya's tree")).toBeTruthy();
+    }
+  });
+});
+
 describe("two fingers", () => {
   const touch = (gap: number) => ({ touches: [{ clientX: 60 - gap / 2, clientY: 50 }, { clientX: 60 + gap / 2, clientY: 50 }] });
   const pinch = (on: Element, from: number, to: number) => {

@@ -5,7 +5,7 @@ import { client } from "./api.ts";
 import { LOOK_MS, type Since, STEP_MS, stepsBetween } from "./comeback.ts";
 import { Connect, installed, useInvited } from "./Connect.tsx";
 import { FamilyPage } from "./FamilyPage.tsx";
-import { ForestScreen } from "./ForestScreen.tsx";
+import { centered, ForestScreen } from "./ForestScreen.tsx";
 import type { Burst } from "./effects.ts";
 import { FriendScreen } from "./FriendScreen.tsx";
 import { HealthPage } from "./HealthPage.tsx";
@@ -21,6 +21,7 @@ import { createSandbox, type Sandbox } from "./sandbox.ts";
 import { SettingsScreen } from "./SettingsScreen.tsx";
 import { DeleteMe, Disconnect, Page, ReadToken } from "./SmallScreens.tsx";
 import { keepStorage, loadForestCopy, loadSnapshot, loadToken, saveForestCopy, saveSnapshot, saveTokens, setTesting, signOut } from "./storage.ts";
+import { beside } from "./swipe.ts";
 import { TreeScreen } from "./TreeScreen.tsx";
 import { cheerSummary, giftNews, guestNews, newCheers, newsFrom } from "./words.ts";
 
@@ -319,6 +320,10 @@ export function Grow({ token, sandbox, onLeave, onAdmin }: {
   };
   /** Loads it first, so one forest's name never stands over another's people. */
   const switchTo = async (id: number, to: "forest" | "family" = "forest") => {
+    // One at a time, or quick swipes would overtake each other.
+    if (forestId.current !== (lastForest.current?.id ?? null)) return;
+    const name = lastForest.current?.forests.find((one) => one.id === id)?.name;
+    if (name && to === "forest" && id !== forestId.current) setNews(`Opening ${name}`);
     forestId.current = id;
     await refresh();
     const here = lastForest.current?.id ?? null;
@@ -380,9 +385,12 @@ export function Grow({ token, sandbox, onLeave, onAdmin }: {
       </Page>
     );
   }
+  // In the order they stand in the forest.
+  const order = centered(trees);
+  const step = (from: number) => (way: 1 | -1) => visit(beside(order, from, way)!);
   // Someone who has just left is gone from the list, and the forest shows instead.
   const friend = screen === "friend" && trees.find((t) => t.id === friendId && !t.you);
-  if (friend && forest) return <FriendScreen key={friend.id} api={api} forest={forest} onChanged={refresh} friend={friend} growth={growth} burst={burst} problem={problem} onCheer={() => cheer(friend.id)} onBack={() => open("forest")} />;
+  if (friend && forest) return <FriendScreen key={friend.id} api={api} forest={forest} onChanged={refresh} friend={friend} growth={growth} burst={burst} problem={problem} onCheer={() => cheer(friend.id)} onBack={() => open("forest")} onSideways={step(order.indexOf(friend))} />;
   const card = since && {
     since, playing,
     onReplay: () => {
@@ -414,6 +422,7 @@ export function Grow({ token, sandbox, onLeave, onAdmin }: {
       onChanged={refresh}
       onOpen={open}
       onBack={settings === "view only" ? null : () => open("forest")}
+      onSideways={order.length > 1 && settings !== "view only" ? step(order.findIndex((t) => t.you)) : undefined}
     />
   );
 }

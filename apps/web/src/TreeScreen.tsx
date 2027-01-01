@@ -14,6 +14,7 @@ import { WelcomeGift } from "./NextUp.tsx";
 import { usePinch } from "./pinch.ts";
 import type { Snapshot } from "./storage.ts";
 import { SinceCard, type SinceProps } from "./SinceCard.tsx";
+import { useSwipe } from "./swipe.ts";
 import { TreeCanvas } from "./TreeCanvas.tsx";
 import { ClipDialog, MemoryCard, PlantDialog, weekName } from "./TreeExtras.tsx";
 
@@ -40,9 +41,11 @@ interface Props {
   onOpen: (screen: Place | "days") => void;
   /** Null when there is no forest to go back to. */
   onBack: (() => void) | null;
+  /** Goes to the next tree in the forest. Undefined when yours is the only one. */
+  onSideways: ((step: 1 | -1) => void) | undefined;
 }
 
-export function TreeScreen({ api, snapshot, settings, progress, problem, news, burst, surprise, onUnwrap, since, onLogged, onChanged, onOpen, onBack }: Props) {
+export function TreeScreen({ api, snapshot, settings, progress, problem, news, burst, surprise, onUnwrap, since, onLogged, onChanged, onOpen, onBack, onSideways }: Props) {
   const { growth, health, stage, next } = snapshot.tree;
   // A new choice shows at once, without waiting for the server.
   const { tree, season } = settings ?? snapshot.tree;
@@ -51,6 +54,7 @@ export function TreeScreen({ api, snapshot, settings, progress, problem, news, b
   const stageBox = useRef<HTMLElement>(null);
   const view = useRef<HTMLDivElement>(null);
   usePinch(view, onBack ? { onIn: onBack } : {});
+  useSwipe(view, { onSideways });
   /** The hint on show, or null. */
   const [asked, setAsked] = useState<{ tap: number } | null>(null);
   const taps = useRef(0);

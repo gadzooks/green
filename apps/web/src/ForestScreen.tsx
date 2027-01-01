@@ -16,6 +16,7 @@ import { Menu, type Place } from "./Menu.tsx";
 import { WelcomeGift } from "./NextUp.tsx";
 import { usePinch } from "./pinch.ts";
 import type { Snapshot } from "./storage.ts";
+import { beside, useSwipe } from "./swipe.ts";
 import { SWELL, useArrival } from "./TreeCanvas.tsx";
 import { companion, guestBeside } from "./wildlife.ts";
 import { Vine } from "./Vine.tsx";
@@ -58,13 +59,14 @@ interface Props {
 export function ForestScreen({ api, snapshot, settings, forest, trees, progress, problem, news, burst, surprise, onUnwrap, since, listing, onSwitch, onLogged, onOpen, onListed, onVisit }: Props) {
   const { tree, season } = settings ?? snapshot.tree;
   const joined = forest !== null && forest.id !== null;
+  const forests = forest?.forests ?? [];
   const invited = forest?.invitations.length ?? 0;
   const cheers = joined ? forest.cheers : [];
 
   return (
     <main className="home">
       <section className="stage" aria-label="Forest">
-        <Grove trees={trees} scene={{ tree, season }} burst={burst} surprise={surprise} guest={progress?.guest ?? null} wrapped={onUnwrap !== undefined} welcome={progress?.welcomeBack ?? false} onVisit={onVisit} />
+        <Grove trees={trees} scene={{ tree, season }} burst={burst} surprise={surprise} guest={progress?.guest ?? null} wrapped={onUnwrap !== undefined} welcome={progress?.welcomeBack ?? false} onVisit={onVisit} onUpDown={forests.length > 1 ? (step) => onSwitch(beside(forests, forests.findIndex((one) => one.id === forest!.id), step)!.id, "forest") : undefined} />
         <Banner title={joined ? forest.title! : "Your forest"} detail={invited > 0 ? plural(invited, "invitation") : !joined ? "Add family or friends" : trees.length > 1 ? `${trees.length} trees growing` : "First tree here"} onOpen={forest && (() => onOpen("forests"))} />
         <Menu api={api} editable={settings !== null} onOpen={onOpen} />
         <p className="news" role="status">{news}</p>
@@ -103,14 +105,14 @@ function Banner({ title, detail, onOpen }: { title: string; detail: string; onOp
 }
 
 /** Your tree at the center, and the others around it in their usual order. */
-function centered(trees: ForestTree[]): ForestTree[] {
+export function centered(trees: ForestTree[]): ForestTree[] {
   const others = trees.filter((t) => !t.you);
   const middle = forestMiddle(trees.length);
   return [...others.slice(0, middle), ...trees.filter((t) => t.you), ...others.slice(middle)];
 }
 
 /** Everyone's trees in one landscape, with yours at the center. It scrolls sideways when the family outgrows the screen. */
-export function Grove({ trees: everyone, scene: { tree, season }, hour, burst, surprise = null, guest = null, wrapped = false, welcome = false, onVisit }: {
+export function Grove({ trees: everyone, scene: { tree, season }, hour, burst, surprise = null, guest = null, wrapped = false, welcome = false, onVisit, onUpDown }: {
   trees: ForestTree[];
   /** Your own tree sets the scenery. */
   scene: { tree: TreeKind; season: Season };
@@ -125,6 +127,8 @@ export function Grove({ trees: everyone, scene: { tree, season }, hour, burst, s
   welcome?: boolean;
   /** Without it, this is only a picture. */
   onVisit?: (tree: ForestTree) => void;
+  /** Goes to the next forest, or the one before. */
+  onUpDown?: (step: 1 | -1) => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -138,6 +142,7 @@ export function Grove({ trees: everyone, scene: { tree, season }, hour, burst, s
       onVisit(trees[Math.max(0, edges.findLastIndex((edge, i) => i < trees.length && (x - left) / width >= edge))]!);
     },
   } : null);
+  useSwipe(box, { onUpDown });
   const light = useLight(hour);
   const guestIn = useArrival(guest);
   const places = useRef<Placed[]>([]);
