@@ -36,37 +36,53 @@ jobs:
       - run: swift test --package-path ios/GrowKit
       - run: xcodebuild build -project ios/Grow.xcodeproj -scheme Grow -configuration Release -destination 'generic/platform=iOS' -quiet CODE_SIGNING_ALLOWED=NO
 
-  # Does this Dependabot PR fix a high or critical vulnerability, without adding another?
-  # A separate job, so it never runs code from the updated packages.
-  severity:
+  # Should this Dependabot PR merge itself? Yes when every update in it is a patch or a minor
+  # from 1.0 up (a 0.x minor can break), or when it fixes a high or critical vulnerability
+  # without adding another. A separate job, so it never runs code from the updated packages.
+  decide:
     if: github.event_name == 'pull_request' && github.actor == 'dependabot[bot]' && github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      fixes: ${{ steps.compare.outputs.fixes }}
+      merge: ${{ steps.minor.outputs.safe == 'true' || steps.compare.outputs.fixes == 'true' }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: meta
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+      - id: minor
+        run: |
+          safe=$(jq 'length > 0 and all(.[];
+            .updateType == "version-update:semver-patch" or
+            (.updateType == "version-update:semver-minor"
+              and ((.newVersion // "") | test("^v?[1-9]"))))' <<<"$UPDATES")
+          echo "safe=$safe" | tee -a "$GITHUB_OUTPUT"
+        env:
+          UPDATES: ${{ steps.meta.outputs.updated-dependencies-json }}
+      - if: steps.minor.outputs.safe != 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 2
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - if: steps.minor.outputs.safe != 'true'
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - id: compare
+        if: steps.minor.outputs.safe != 'true'
         run: |
           git worktree add --quiet ../base HEAD^1
           bash ../base/scripts/fixes-severe.sh ../base . | tee -a "$GITHUB_OUTPUT"
 
   merge:
-    needs: [check, severity]
-    if: needs.severity.outputs.fixes == 'true'
+    needs: [check, decide]
+    if: needs.decide.outputs.merge == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: write
       pull-requests: write
     steps:
-      # Merges only the commit that was tested.
+      # Merges only the commit that was tested. PAT_TOKEN (a Dependabot secret), when set, can
+      # merge Actions bumps and starts CI on master; GITHUB_TOKEN can do neither.
       - run: gh pr merge "$PR" --squash --match-head-commit "$HEAD_SHA"
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
           PR: ${{ github.event.pull_request.html_url }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
