@@ -46,17 +46,20 @@ jobs:
     outputs:
       merge: ${{ steps.minor.outputs.safe == 'true' || steps.compare.outputs.fixes == 'true' }}
     steps:
-      - id: meta
-        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+      # Each update's type and new version, from the front matter Dependabot puts in its commit
+      # message (fetch-metadata leaves the versions out of grouped PRs).
       - id: minor
         run: |
+          deps=$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA" --jq .commit.message |
+            sed -n '/^---$/,/^\.\.\.$/p' | yq -o=json '.["updated-dependencies"] // []')
           safe=$(jq 'length > 0 and all(.[];
-            .updateType == "version-update:semver-patch" or
-            (.updateType == "version-update:semver-minor"
-              and ((.newVersion // "") | test("^v?[1-9]"))))' <<<"$UPDATES")
+            ."update-type" == "version-update:semver-patch" or
+            (."update-type" == "version-update:semver-minor"
+              and (((."dependency-version" // "") | tostring) | test("^v?[1-9]"))))' <<<"$deps")
           echo "safe=$safe" | tee -a "$GITHUB_OUTPUT"
         env:
-          UPDATES: ${{ steps.meta.outputs.updated-dependencies-json }}
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
       - if: steps.minor.outputs.safe != 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
