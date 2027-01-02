@@ -2,7 +2,9 @@
 
 From the first TestFlight build to an app anyone can download. Written 2027-01-01, and updated the same day when L4 and L5 were built.
 
-**Now:** L1. Work through them in order, except where one says it can overlap. Tick items here, not in `TODO.md`.
+**Goal** (owner, 2027-01-01): family and friends install it from TestFlight. L6 and L7 are on hold, because no App Store listing is planned.
+
+**Now:** L2. Work through them in order, except where one says it can overlap. Tick items here, not in `TODO.md`.
 
 | Milestone | Who can get FitGrove when it's done | Waits for |
 |---|---|---|
@@ -23,9 +25,7 @@ The names start with L so they don't clash with M0 to M3 in `CLAUDE.md`.
 - [x] App record in App Store Connect, bundle ID `com.karwande.grow` (2026-12-30)
 - [x] First upload, 1.0 (261231.1704), without notifications (2026-12-31)
 - [x] Website side of reminders and "Your tree grew" released (2027-01-01)
-- [ ] **Owner:** unlock the Mac and check that Xcode, Settings, Accounts is signed in. The upload on 2027-01-01 failed because Xcode couldn't read the saved sign-in.
-- [ ] **Owner:** run `pnpm release:ios` in the Terminal app
-- [ ] **Owner:** read Apple's email about the build. Pass on any warning, above all about a missing privacy manifest (see L6).
+- [x] Upload 1.0 (270101.2311), with Continue with Apple and the Health screen. App Store Connect shows it as Ready to Submit (2027-01-01).
 
 **Done when:** App Store Connect lists a build newer than 261231.1704 as ready to test.
 
@@ -68,7 +68,7 @@ Today a person has one sign-in, so joining on a second phone cuts off the first.
 - [x] Disconnecting removes only that device's tokens
 - [x] Deleting a person deletes their tokens
 - [x] Tests: old tokens still work, and disconnecting one device leaves the others connected
-- [ ] **Owner:** approve the migration. Save a restore point first, and compare row counts afterwards.
+- [x] **Owner:** approve the migration. Applied 2027-01-01, and the row counts matched.
 
 **Done when:** one person is signed in on two devices, disconnects one, and the other still works. Nobody had to sign in again after the migration.
 
@@ -82,9 +82,9 @@ Until this is done, a public link lets people install FitGrove but not use it. D
 - [x] Web: **Continue with Apple** and **I have an invitation** on the first screen
 - [x] Web: **Protect your tree with Apple** for people who joined by invitation
 - [x] Rewrite the privacy policy for the public, and add a separate one for health data (`/health-privacy`)
-- [ ] **Owner:** choose a public contact address. The App Store page needs one, and both policies should have it. Until then they point to TestFlight feedback, which people without TestFlight can't use.
-- [ ] **Owner:** decide the open questions in `docs/health-data-laws.md` before sharing beyond people you know
-- [ ] **Owner:** approve the migration, then confirm Apple sign-in on a real iPhone
+- [x] **Owner:** choose a public contact address, countries and ages (2027-01-01, in `docs/health-data-laws.md`)
+- [ ] Before May 13, 2027: check the policies against India's new rules, also in `docs/health-data-laws.md`
+- [ ] **Owner:** confirm Apple sign-in on a real iPhone
 - [ ] **Owner:** reset both owner tokens. The write token was shown in a chat on 2026-12-30.
 - [ ] Upload a new build, add it to the external group, and raise the public link's tester limit
 
