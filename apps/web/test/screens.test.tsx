@@ -42,6 +42,8 @@ async function open(prepare: (sandbox: Sandbox) => void = () => {}, change: Part
   const onAdmin = vi.fn();
   render(<Grow token="secret" sandbox={sandbox} onLeave={onLeave} onAdmin={onAdmin} />);
   await waitFor(() => expect(screen.queryByText("Loading your tree")).toBeNull());
+  // The screen can show a moment before its touch listeners are attached.
+  await act(async () => {});
   return { sandbox, onLeave, onAdmin };
 }
 
